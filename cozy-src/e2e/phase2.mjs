@@ -217,6 +217,11 @@ check('worn look + outfit saved', sv.character.accessory.style === 'Bow' && sv.w
 await p.keyboard.press('Escape');
 
 // 6) Rent: bill 1 day early, pay once, overdue when unpaid, nothing confiscated
+await menu(p, 'house');
+await p.click('[data-testid=htab-rent]');
+check('auto-pay is on by default', await p.locator('[data-testid=autopay]').isChecked());
+await p.click('[data-testid=autopay]');
+await p.keyboard.press('Escape');
 await p.clock.fastForward(6 * DAY + 60_000);
 await p.waitForSelector('[data-testid=rent-banner]', { timeout: 15000 });
 check('rent notice appears before the due date', (await p.textContent('[data-testid=rent-banner]')).includes('200'));
@@ -242,6 +247,15 @@ check('cannot move house while overdue', await p.locator('[data-testid=move-2]')
 await p.click('[data-testid=htab-rent]');
 await p.click('[data-testid=pay-rent]');
 check('late payment clears overdue', (await p.textContent('[data-testid=rent-status]')).includes('ไม่มีค่าเช่าค้าง'));
+// auto-pay back on: the next bill is paid by itself
+await p.click('[data-testid=autopay]');
+const ca = await coins(p);
+const paidBefore = (await state(p)).save.house.rent.records.filter(r => r.status === 'paid').length;
+await p.clock.fastForward(7 * DAY);
+await p.waitForTimeout(6000);
+await p.clock.fastForward(6000);
+st = await state(p);
+check('auto-pay pays the next bill once', st.save.house.rent.records.filter(r => r.status === 'paid').length === paidBefore + 1 && ca - (await coins(p)) === 200, `${ca} -> ${await coins(p)}`);
 
 // 7) Shared home prep: simulated roommate, beds, offline sleeps in own bed
 await p.click('[data-testid=htab-members]');

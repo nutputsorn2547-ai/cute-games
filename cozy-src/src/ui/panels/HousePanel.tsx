@@ -66,7 +66,7 @@ export function HousePanel() {
             </Btn>
           )}
           <label className="mt-3 flex items-center gap-2 text-[15px]">
-            <input type="checkbox" checked={save.settings.autoPayRent} onChange={e => g.setSettings({ autoPayRent: e.target.checked })} className="size-5" />
+            <input type="checkbox" data-testid="autopay" checked={save.settings.autoPayRent} onChange={e => g.setSettings({ autoPayRent: e.target.checked })} className="size-5" />
             จ่ายอัตโนมัติเมื่อบิลมาถึงและเหรียญพอ
           </label>
           <Label>ประวัติการจ่าย</Label>
