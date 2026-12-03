@@ -7,11 +7,16 @@
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "models": "bash blender/build.sh"
+    "models": "bash blender/build.sh",
+    "gen:config": "rolldown scripts/gen-catalog.ts --platform node --format esm --file node_modules/.cache/gen-catalog.mjs && node node_modules/.cache/gen-catalog.mjs supabase/migrations/20261204000002_config.sql",
+    "db:start": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io supabase start -x studio,imgproxy,storage-api,edge-runtime,logflare,vector,supavisor,postgres-meta",
+    "db:reset": "SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io supabase db reset",
+    "test:server": "node supabase/tests/security.mjs http://127.0.0.1:54321 $(supabase status -o env | grep ^ANON_KEY | cut -d'\"' -f2)"
   },
   "dependencies": {
     "@react-three/drei": "10.7.9",
     "@react-three/fiber": "9.8.2",
+    "@supabase/supabase-js": "^2.86.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",
@@ -23,6 +28,7 @@
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
     "@vitejs/plugin-react": "6.3.1",
+    "supabase": "^2.67.1",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.1",
