@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CLOTH_COLORS, HAIR_COLORS, OUTFIT_SLOTS_MAX, SLOT_LABEL, SLOT_STYLES, clothingId, type Appearance, type ClothingSlot } from '../../config/character';
 import { lockedIn, type Outfit } from '../../core/shop';
 import { uid } from '../../lib/feedback';
@@ -42,6 +42,12 @@ export function WardrobePanel() {
   const locked = lockedIn(look, owned);
   const changed = useMemo(() => JSON.stringify(look) !== JSON.stringify(saved), [look, saved]);
   const colorKey = slot === 'hair' ? null : slot;
+  useEffect(() => {
+    // Escape closes the confirm first, then the wardrobe (same as the other panels)
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (buying) setBuying(null); else useGame.getState().setPanel(null); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [buying]);
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="ตู้เสื้อผ้า">
