@@ -30,6 +30,8 @@ async function ready(pg) {
 const state = pg => pg.evaluate(() => { const s = window.__cozyGame(); return { save: s.save, edit: s.edit, viewFloor: s.viewFloor }; });
 const stored = pg => pg.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), SAVE_KEY);
 const coins = async pg => Number((await pg.textContent('[data-testid=coins]')).replace(/[^\d]/g, ''));
+// test setup through the game's own Import Save (Settings) path, so the running app doesn't overwrite it
+const seedCoins = (pg, n) => pg.evaluate(async c => { const g = window.__cozyGame(); const d = JSON.parse(g.exportSave()); d.wallet.coins = c; await g.importSave(JSON.stringify(d)); }, n);
 const menu = async (pg, id) => { await pg.click('[data-testid=nav-menu]'); await pg.click(`[data-testid=nav-${id}]`); };
 const flushed = pg => pg.waitForFunction(k => { const s = window.__cozyGame(); const d = JSON.parse(localStorage.getItem(k) ?? 'null'); return d && JSON.stringify(d.house.layout) === JSON.stringify(s.save.house.layout) && d.wallet.coins === s.save.wallet.coins; }, SAVE_KEY, { timeout: 10000 });
 const screenOf = (pg, pos) => pg.evaluate(([x, y, z]) => window.__cozyProject(x, y, z), pos);
@@ -93,7 +95,7 @@ check('character saved', sv.character.name === 'มะปราง' && sv.charac
   `${sv.character.gender}/${sv.character.eyeStyle}/${sv.character.mouthStyle}`);
 
 // test setup: give the wallet enough coins for the shop/upgrade checks (a real player earns these by focusing)
-await p.evaluate(([k]) => { const d = JSON.parse(localStorage.getItem(k)); d.wallet.coins = 8000; localStorage.setItem(k, JSON.stringify(d)); }, [SAVE_KEY]);
+await seedCoins(p, 8000);
 await p.reload();
 await ready(p);
 check('creator not shown again after reload', await p.locator('[data-testid=creator]').count() === 0);
@@ -350,7 +352,7 @@ await ready(mp);
 const cbox = await mp.locator('[data-testid=creator] > div').last().boundingBox();
 check('creator fits phone width', !!cbox && cbox.x >= 0 && cbox.x + cbox.width <= 391);
 await mp.tap('[data-testid=char-save]');
-await mp.evaluate(([k]) => { const d = JSON.parse(localStorage.getItem(k)); d.wallet.coins = 500; localStorage.setItem(k, JSON.stringify(d)); }, [SAVE_KEY]);
+await seedCoins(mp, 500);
 await mp.reload();
 await ready(mp);
 await mp.tap('[data-testid=nav-shop]');
