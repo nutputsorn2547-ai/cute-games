@@ -105,9 +105,9 @@ export function Tabs<T extends string>({ value, onChange, items, testPrefix }: {
   );
 }
 
-export function Swatches({ colors, value, onPick, label }: { colors: string[]; value: string | null; onPick: (c: string) => void; label: string }) {
+export function Swatches({ colors, value, onPick, label, className = 'flex-wrap' }: { colors: string[]; value: string | null; onPick: (c: string) => void; label: string; className?: string }) {
   return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+    <div className={`flex gap-2 ${className}`} role="radiogroup" aria-label={label}>
       {colors.map(c => (
         <button
           key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} onClick={() => onPick(c)}

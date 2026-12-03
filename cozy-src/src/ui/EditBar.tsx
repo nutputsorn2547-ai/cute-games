@@ -35,31 +35,31 @@ export function EditBar() {
         <div className="mx-auto flex max-w-2xl flex-col gap-2 rounded-[26px] border-2 border-border bg-card/95 p-3 shadow-[var(--shadow-soft)] backdrop-blur">
           {sel && def && (
             <div className="flex flex-wrap items-center gap-2" data-testid="edit-selected">
-              <b className="mr-auto truncate">{def.name}</b>
+              <b className="mr-auto hidden truncate sm:block">{def.name}</b>
               <div className="flex gap-1" role="group" aria-label="เลื่อน">
-                <Btn className="min-h-10 px-3" aria-label="เลื่อนซ้าย" data-testid="nudge-left" onClick={() => g.editNudge(-1, 0)}>←</Btn>
-                <Btn className="min-h-10 px-3" aria-label="เลื่อนขึ้น" data-testid="nudge-up" onClick={() => g.editNudge(0, -1)}>↑</Btn>
-                <Btn className="min-h-10 px-3" aria-label="เลื่อนลง" data-testid="nudge-down" onClick={() => g.editNudge(0, 1)}>↓</Btn>
-                <Btn className="min-h-10 px-3" aria-label="เลื่อนขวา" data-testid="nudge-right" onClick={() => g.editNudge(1, 0)}>→</Btn>
+                <Btn className="min-h-10 px-2.5 sm:px-3" aria-label="เลื่อนซ้าย" data-testid="nudge-left" onClick={() => g.editNudge(-1, 0)}>←</Btn>
+                <Btn className="min-h-10 px-2.5 sm:px-3" aria-label="เลื่อนขึ้น" data-testid="nudge-up" onClick={() => g.editNudge(0, -1)}>↑</Btn>
+                <Btn className="min-h-10 px-2.5 sm:px-3" aria-label="เลื่อนลง" data-testid="nudge-down" onClick={() => g.editNudge(0, 1)}>↓</Btn>
+                <Btn className="min-h-10 px-2.5 sm:px-3" aria-label="เลื่อนขวา" data-testid="nudge-right" onClick={() => g.editNudge(1, 0)}>→</Btn>
               </div>
-              <Btn className="min-h-10" data-testid="edit-rotate" onClick={() => g.editRotate()}>⟳ หมุน 90°</Btn>
-              <Btn className="min-h-10" data-testid="edit-store" onClick={() => g.editStore()}>📦 เก็บ</Btn>
+              <Btn className="min-h-10" data-testid="edit-rotate" aria-label="หมุน 90 องศา" onClick={() => g.editRotate()}>⟳<span className="hidden sm:inline"> หมุน 90°</span></Btn>
+              <Btn className="min-h-10" data-testid="edit-store" aria-label="เก็บเข้าคลัง" onClick={() => g.editStore()}>📦<span className="hidden sm:inline"> เก็บ</span></Btn>
               {def.colorable && (
-                <div className="flex w-full items-center gap-2">
-                  <span className="text-sm text-soft">สี</span>
-                  <Swatches colors={ITEM_COLORS} value={color} onPick={c => g.editColor(c)} label="เลือกสีของชิ้นนี้" />
-                  <button type="button" className="text-sm text-soft underline" onClick={() => g.editColor(null)} data-testid="color-reset">สีเดิม</button>
+                <div className="flex w-full min-w-0 items-center gap-2">
+                  <span className="shrink-0 text-sm text-soft">สี</span>
+                  <Swatches colors={ITEM_COLORS} value={color} onPick={c => g.editColor(c)} label="เลือกสีของชิ้นนี้" className="no-scrollbar min-w-0 flex-nowrap overflow-x-auto p-1" />
+                  <button type="button" className="shrink-0 whitespace-nowrap text-sm text-soft underline" onClick={() => g.editColor(null)} data-testid="color-reset">สีเดิม</button>
                 </div>
               )}
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
             <Btn className="min-h-10" data-testid="edit-undo" disabled={!edit.undo.length} onClick={() => g.editUndo()}>↶ ย้อน</Btn>
-            <Btn className="min-h-10" data-testid="edit-add" onClick={() => g.setPanel('inventory')}>＋ ของในคลัง ({stored})</Btn>
+            <Btn className="min-h-10" data-testid="edit-add" onClick={() => g.setPanel('inventory')}>＋ คลัง ({stored})</Btn>
             {tpl.floors.length > 1 && (
               <Btn className="min-h-10" data-testid="edit-floor" onClick={() => g.setViewFloor((viewFloor + 1) % tpl.floors.length)}>ชั้น {viewFloor + 1}/{tpl.floors.length}</Btn>
             )}
-            <Btn className="min-h-10" variant="ghost" data-testid="edit-revert" disabled={!edit.dirty} onClick={() => g.editRevertAll()}>คืนค่าทั้งหมด</Btn>
+            <Btn className="min-h-10" variant="ghost" data-testid="edit-revert" disabled={!edit.dirty} onClick={() => g.editRevertAll()}>คืนค่า<span className="hidden sm:inline">ทั้งหมด</span></Btn>
             <span className="flex-1" />
             <Btn className="min-h-10" variant="ghost" data-testid="edit-cancel" onClick={() => (edit.dirty ? setLeave(true) : g.finishEdit(false))}>ยกเลิก</Btn>
             <Btn className="min-h-10" variant="primary" data-testid="edit-save" onClick={() => g.finishEdit(true)}>💾 บันทึก</Btn>

@@ -49,7 +49,9 @@ function CameraRig() {
   // a slightly more frontal angle makes the room narrower on screen, which suits phones
   const azimuth = portrait ? 0.62 : Math.PI / 4;
   // on phones the timer card sits on top, so frame the room a little lower
-  const TARGET = useMemo(() => new THREE.Vector3(cx, fl.elevation + (portrait ? 1.6 : 0.7) * Math.min(scale, 1.2), cz), [portrait, cx, cz, fl.elevation, scale]);
+  // while editing on a phone the toolbar sits at the bottom, so lift the room above it
+  const lift = portrait ? (editing ? -0.9 : 1.6) : 0.7;
+  const TARGET = useMemo(() => new THREE.Vector3(cx, fl.elevation + lift * Math.min(scale, 1.2), cz), [lift, cx, cz, fl.elevation, scale]);
   const fit = useMemo(() => {
     return (portrait
       ? Math.min(size.width / 7.7, size.height / 10)
