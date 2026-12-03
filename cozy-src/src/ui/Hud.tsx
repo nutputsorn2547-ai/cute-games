@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import { houseByLevel } from '../config/houses';
 import { formatClock, isPaused, progress, remainingMs } from '../core/pomodoro';
+import { rentStatus } from '../core/rent';
 import { useGame, type Panel } from '../state/store';
 import { Btn } from './kit';
 
@@ -121,13 +123,14 @@ export function TimerCard() {
   );
 }
 
-const NAV: { id: Exclude<Panel, null>; icon: string; label: string }[] = [
-  { id: 'focus', icon: '🍅', label: 'โฟกัส' },
-  { id: 'actions', icon: '🧸', label: 'กิจกรรม' },
-  { id: 'character', icon: '🎨', label: 'ตัวละคร' },
-  { id: 'stats', icon: '📊', label: 'สถิติ' },
-  { id: 'settings', icon: '⚙️', label: 'ตั้งค่า' },
+const NAV: { id: string; icon: string; label: string; panel?: Exclude<Panel, null> }[] = [
+  { id: 'focus', icon: '🍅', label: 'โฟกัส', panel: 'focus' },
+  { id: 'shop', icon: '🛍️', label: 'ร้านค้า', panel: 'shop' },
+  { id: 'edit', icon: '🛋️', label: 'จัดห้อง' },
+  { id: 'wardrobe', icon: '👗', label: 'ตู้เสื้อผ้า', panel: 'wardrobe' },
+  { id: 'more', icon: '☰', label: 'เพิ่มเติม', panel: 'more' },
 ];
+const SUB: Panel[] = ['actions', 'inventory', 'house', 'character', 'stats', 'settings'];
 
 export function BottomNav() {
   const panel = useGame(s => s.panel);
@@ -135,20 +138,56 @@ export function BottomNav() {
   return (
     <nav aria-label="เมนูหลัก" className="absolute inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(10px,env(safe-area-inset-bottom))]">
       <div className="flex w-full max-w-lg justify-between gap-1 rounded-[26px] border-2 border-border bg-card/95 p-1.5 shadow-[var(--shadow-soft)] backdrop-blur">
-        {NAV.map(n => (
-          <button
-            key={n.id}
-            type="button"
-            onClick={() => setPanel(panel === n.id ? null : n.id)}
-            aria-pressed={panel === n.id}
-            data-testid={`nav-${n.id}`}
-            className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-[20px] text-xs transition ${panel === n.id ? 'bg-primary text-on-primary' : 'text-text hover:bg-secondary'}`}
-          >
-            <span className="text-[22px] leading-none" aria-hidden>{n.icon}</span>
-            <span className="mt-1">{n.label}</span>
-          </button>
-        ))}
+        {NAV.map(n => {
+          const on = n.panel ? panel === n.panel || (n.id === 'more' && SUB.includes(panel)) : false;
+          return (
+            <button
+              key={n.id}
+              type="button"
+              onClick={() => (n.panel ? setPanel(on ? null : n.panel) : useGame.getState().startEdit())}
+              aria-pressed={on}
+              data-testid={`nav-${n.id === 'more' ? 'menu' : n.id}`}
+              className={`flex min-h-14 flex-1 flex-col items-center justify-center rounded-[20px] text-xs transition ${on ? 'bg-primary text-on-primary' : 'text-text hover:bg-secondary'}`}
+            >
+              <span className="text-[22px] leading-none" aria-hidden>{n.icon}</span>
+              <span className="mt-1">{n.label}</span>
+            </button>
+          );
+        })}
       </div>
     </nav>
+  );
+}
+
+/** Rent reminder + floor switch, under the top bar. */
+export function HouseStrip() {
+  const rent = useGame(s => s.save.house.rent);
+  const me = useGame(s => s.save.player.id);
+  const level = useGame(s => s.save.house.level);
+  const now = useGame(s => s.now);
+  const viewFloor = useGame(s => s.viewFloor);
+  const timerOn = useGame(s => s.save.timer.phase !== 'idle');
+  const { setPanel, setViewFloor } = useGame.getState();
+  const st = rentStatus(rent, me, now);
+  const floors = houseByLevel(level).floors.length;
+  const owe = st.state !== 'ok' && st.myShare != null && st.myShare.paidAt == null ? st : null;
+  if (!owe && floors < 2) return null;
+  return (
+    <div className={`pointer-events-none absolute left-4 z-20 flex flex-col items-start gap-2 ${timerOn ? 'top-[calc(200px+env(safe-area-inset-top))] sm:top-[calc(72px+env(safe-area-inset-top))]' : 'top-[calc(72px+env(safe-area-inset-top))]'}`}>
+      {owe && (
+        <button type="button" onClick={() => setPanel('house')} data-testid="rent-banner"
+          className={`pointer-events-auto rounded-2xl border-2 px-3 py-1.5 text-left text-sm shadow-[var(--shadow-soft)] ${owe.state === 'overdue' ? 'border-[#e0606f] bg-[#ffe3e6]' : 'border-border bg-card/95'}`}>
+          {owe.state === 'overdue' ? '⚠️ ค่าเช่าค้างชำระ' : '🧾 ค่าเช่ารอบใหม่'} · {owe.myShare?.amount} เหรียญ <u>จ่าย</u>
+        </button>
+      )}
+      {floors > 1 && (
+        <div className="pointer-events-auto flex overflow-hidden rounded-2xl border-2 border-border bg-card/95 text-sm shadow-[var(--shadow-soft)]" role="group" aria-label="ดูชั้น">
+          {Array.from({ length: floors }, (_, i) => (
+            <button key={i} type="button" onClick={() => setViewFloor(i)} aria-pressed={viewFloor === i} data-testid={`floor-${i}`}
+              className={`min-h-9 px-3 ${viewFloor === i ? 'bg-primary text-on-primary' : ''}`}>ชั้น {i + 1}</button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

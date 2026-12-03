@@ -4,22 +4,41 @@
  * them together, plays feedback and schedules autosave.
  */
 import { create } from 'zustand';
-import type { Appearance } from '../config/character';
+import { DEFAULT_APPEARANCE, type Appearance } from '../config/character';
 import { focusRewardCoins } from '../config/economy';
+import { FURNITURE } from '../config/furniture';
+import { houseByLevel } from '../config/houses';
 import { CUSTOM_LIMITS, PRESETS, TASK_NAME_MAX, HISTORY_LIMIT, type FocusActivity } from '../config/pomodoro';
 import type { ThemeSettings } from '../config/themes';
 import { applyTransaction } from '../core/economy';
+import {
+  assignBeds, inventoryOf, relocate, setBed as setBedRule, storeItem, validateLayout, type HouseMember, type Presence,
+} from '../core/house';
+import { evaluate, findFreeSpot, moveWithChildren, type Candidate, type Placement, type Verdict } from '../core/placement';
 import * as T from '../core/pomodoro';
-import { migrate, newSave, type SaveData, type Settings } from '../core/save/schema';
+import { accrueRent, markShare, payRentShare, rentStatus, resplitUnpaid, unpaidBill } from '../core/rent';
+import { migrate, newSave, sanitizeAppearance, type SaveData, type Settings } from '../core/save/schema';
 import { LocalSaveRepository, SAVE_KEY, type SaveRepository } from '../core/save/repository';
+import { buyClothing, buyItem, lockedIn, outfitFrom, saveOutfit, sellItem, wearOutfit, type Outfit } from '../core/shop';
 import type { SessionRecord } from '../core/stats';
 import { chime, notify, uid } from '../lib/feedback';
 
-export type Panel = null | 'focus' | 'stats' | 'settings' | 'actions' | 'character';
+export type Panel = null | 'focus' | 'stats' | 'settings' | 'actions' | 'character' | 'shop' | 'inventory' | 'wardrobe' | 'house' | 'more';
 export type CharacterCommand = 'sleep' | 'stretch' | 'drink' | 'read' | 'celebrate' | 'wander';
 
 export interface Toast { id: string; text: string; tone: 'info' | 'good' | 'warn' }
 export interface RewardInfo { sessionId: string; coins: number; minutes: number; task: string; whileAway: boolean }
+
+/** Edit Room session: changes live in `draft` until saved; every change can be undone. */
+export interface EditState {
+  draft: Placement[];
+  colors: Record<string, string | null>;
+  undo: { draft: Placement[]; colors: Record<string, string | null> }[];
+  selected: string | null;
+  /** candidate being dragged / rotated (shown as the green/red ghost) */
+  ghost: { cand: Candidate; verdict: Verdict } | null;
+  dirty: boolean;
+}
 
 interface State {
   loaded: boolean;
@@ -34,6 +53,11 @@ interface State {
   /** bumps when a focus completes, the character celebrates */
   celebrateAt: number;
   now: number;
+  /** floor shown in two-storey houses */
+  viewFloor: number;
+  edit: EditState | null;
+  /** purchase intents in flight (a second click is ignored) */
+  busy: string[];
 
   init(repo?: SaveRepository): Promise<void>;
   setPanel(p: Panel): void;
@@ -54,6 +78,43 @@ interface State {
   exportSave(): string;
   importSave(text: string): Promise<void>;
   resetSave(): Promise<void>;
+
+  // character + wardrobe
+  saveCharacter(a: Appearance): boolean;
+  buyClothing(id: string, intentId: string): boolean;
+  wearLook(a: Appearance): boolean;
+  saveOutfit(name: string, look: Appearance, id?: string): boolean;
+  deleteOutfit(id: string): void;
+  wearOutfit(o: Outfit): boolean;
+
+  // shop + inventory
+  buyItem(itemId: string, intentId: string): string | null;
+  sellItem(uid: string): void;
+  setItemScope(uid: string, scope: 'personal' | 'house'): void;
+  storeFromHouse(uid: string): void;
+
+  // edit room
+  setViewFloor(f: number): void;
+  startEdit(placeUid?: string): void;
+  editPlace(uid: string): void;
+  editSelect(uid: string | null): void;
+  editGhost(cand: Candidate | null): Verdict | null;
+  editCommitGhost(): boolean;
+  editNudge(dx: number, dz: number): void;
+  editRotate(): void;
+  editStore(): void;
+  editColor(color: string | null): void;
+  editUndo(): void;
+  editRevertAll(): void;
+  finishEdit(save: boolean): void;
+
+  // house
+  payRent(): void;
+  moveHouse(level: number): void;
+  addRoommate(): void;
+  removeMember(userId: string): void;
+  setPresence(userId: string, p: Presence): void;
+  setBed(userId: string, bedUid: string | null): void;
 }
 
 let repo: SaveRepository | null = null;
@@ -71,6 +132,8 @@ function storage() {
     return { getItem: (k: string) => memoryKV.get(k) ?? null, setItem: (k: string, v: string) => void memoryKV.set(k, v), removeItem: (k: string) => void memoryKV.delete(k) };
   }
 }
+
+const ROOMMATE_NAMES = ['น้องถั่วแดง', 'น้องพุดดิ้ง', 'น้องโมโม่'];
 
 export const useGame = create<State>((set, get) => {
   /** Apply timer events: rewards (idempotent), history, feedback. */
@@ -128,12 +191,69 @@ export const useGame = create<State>((set, get) => {
     set(s => ({ save: { ...s.save, timer } }));
   }
 
-  function guard(fn: () => void) {
+  function guard<R>(fn: () => R): R | undefined {
     try {
-      fn();
+      return fn();
     } catch (e) {
       get().toast((e as Error).message, 'warn');
+      return undefined;
     }
+  }
+
+  const patchSave = (fn: (s: SaveData) => SaveData) => set(st => ({ save: fn(st.save) }));
+
+  /** Rent: make the bill when it is time; roommates' simulated shares + auto-pay. */
+  function rentTick(now: number) {
+    const s = get().save;
+    const tpl = houseByLevel(s.house.level);
+    const ids = s.house.members.map(m => m.userId);
+    const r = accrueRent(s.house.rent, ids, tpl.rent, now);
+    if (!r.created) {
+      if (r.rent !== s.house.rent) patchSave(sv => ({ ...sv, house: { ...sv.house, rent: r.rent } }));
+      return;
+    }
+    let rent = r.rent;
+    // simulated roommates pay their own share (real members will pay from their own wallet in Phase 3)
+    for (const m of s.house.members) if (m.simulated) rent = markShare(rent, r.created.id, m.userId, now);
+    let wallet = s.wallet, transactions = s.transactions;
+    let auto = false;
+    const share = r.created.shares.find(x => x.userId === s.player.id);
+    if (s.settings.autoPayRent && share && wallet.coins >= share.amount) {
+      try {
+        const p = payRentShare(rent, wallet, transactions, r.created.id, s.player.id, now, uid('tx'));
+        rent = p.rent; wallet = p.wallet; transactions = p.transactions; auto = true;
+      } catch { /* stays unpaid, shown as due */ }
+    }
+    set({ save: { ...s, wallet, transactions, house: { ...s.house, rent } } });
+    if (auto) get().toast(`จ่ายค่าเช่าอัตโนมัติ ${share!.amount} เหรียญแล้ว`, 'info');
+    else {
+      get().toast(`บิลค่าเช่ามาแล้ว ${share?.amount ?? r.created.amount} เหรียญ · ไปที่เมนู บ้าน เพื่อจ่าย`, 'warn');
+      notify('ค่าเช่าครบกำหนดแล้ว', `ส่วนของคุณ ${share?.amount ?? r.created.amount} เหรียญ`);
+    }
+  }
+
+  let lastRentCheck = 0;
+
+  // ---------- edit helpers ----------
+  const tplNow = () => houseByLevel(get().save.house.level);
+  function pushUndo(e: EditState): EditState['undo'] {
+    return [...e.undo.slice(-40), { draft: e.draft, colors: e.colors }];
+  }
+  function editSet(fn: (e: EditState) => Partial<EditState> | null) {
+    const e = get().edit;
+    if (!e) return;
+    const p = fn(e);
+    if (p) set({ edit: { ...e, ...p } });
+  }
+  function commitVerdict(uidv: string, v: Verdict, floor: number) {
+    editSet(e => ({
+      undo: pushUndo(e),
+      draft: e.draft.some(p => p.uid === uidv)
+        ? moveWithChildren(e.draft, uidv, v, floor)
+        : [...e.draft, { uid: uidv, itemId: get().save.items.find(i => i.uid === uidv)!.itemId, floor, pos: v.pos, q: v.q, parent: v.parent }],
+      ghost: null,
+      dirty: true,
+    }));
   }
 
   return {
@@ -147,6 +267,9 @@ export const useGame = create<State>((set, get) => {
     command: null,
     celebrateAt: 0,
     now: Date.now(),
+    viewFloor: 0,
+    edit: null,
+    busy: [],
 
     async init(r) {
       repo = r ?? new LocalSaveRepository(storage());
@@ -156,21 +279,26 @@ export const useGame = create<State>((set, get) => {
         const res = await repo.load();
         data = res.data ?? newSave(now);
         if (res.warning) get().toast(res.warning, 'warn');
+        if (res.info) get().toast(res.info, 'good');
       } catch (e) {
         data = newSave(now);
         get().toast(`โหลดข้อมูลไม่สำเร็จ เริ่มใหม่ชั่วคราว: ${(e as Error).message}`, 'warn');
       }
-      set({ save: data, now, loaded: true });
+      set({ save: data, now, loaded: true, panel: data.flags.characterCreated ? null : 'character' });
       // finish whatever happened while the game was closed
       const r2 = T.tick(data.timer, now);
       if (r2.events.length) {
         setTimer(r2.state);
         handleEvents(r2.events, true);
       }
+      rentTick(now);
       startAutosave();
     },
 
-    setPanel(p) { set({ panel: p }); },
+    setPanel(p) {
+      if (get().edit && p && p !== 'inventory') { get().toast('บันทึกหรือยกเลิกการจัดห้องก่อนนะ', 'info'); return; }
+      set({ panel: p });
+    },
     toast(text, tone = 'info') {
       const id = uid('toast');
       set(s => ({ toasts: [...s.toasts.slice(-3), { id, text, tone }] }));
@@ -219,6 +347,7 @@ export const useGame = create<State>((set, get) => {
         setTimer(r.state);
         handleEvents(r.events, false);
       }
+      if (Math.abs(now - lastRentCheck) > 5000) { lastRentCheck = now; rentTick(now); }
       set({ now });
     },
 
@@ -230,32 +359,323 @@ export const useGame = create<State>((set, get) => {
       }
       set({ command: { cmd, at: Date.now() }, panel: null });
     },
-    setTheme(t) { set(s => ({ save: { ...s.save, settings: { ...s.save.settings, theme: { ...s.save.settings.theme, ...t } } } })); },
-    setSettings(p) { set(s => ({ save: { ...s.save, settings: { ...s.save.settings, ...p } } })); },
-    setAppearance(a) { set(s => ({ save: { ...s.save, character: { ...s.save.character, ...a } } })); },
+    setTheme(t) { patchSave(s => ({ ...s, settings: { ...s.settings, theme: { ...s.settings.theme, ...t } } })); },
+    setSettings(p) { patchSave(s => ({ ...s, settings: { ...s.settings, ...p } })); },
+    setAppearance(a) { patchSave(s => ({ ...s, character: sanitizeAppearance({ ...s.character, ...a }) })); },
 
     exportSave() { return JSON.stringify(get().save, null, 2); },
     async importSave(text) {
       const data = migrate(JSON.parse(text), Date.now());
-      set({ save: data });
+      set({ save: data, edit: null });
       await flush();
       get().toast('นำเข้าข้อมูลเรียบร้อย', 'good');
     },
     async resetSave() {
       if (repo) await repo.clear();
-      set({ save: newSave(Date.now()), reward: null, command: null });
+      set({ save: newSave(Date.now()), reward: null, command: null, edit: null, panel: 'character', viewFloor: 0 });
       await flush();
       get().toast('เริ่มเกมใหม่แล้ว', 'info');
     },
+
+    // ---------- character + wardrobe ----------
+    saveCharacter(a) {
+      const s = get().save;
+      const clean = sanitizeAppearance(a);
+      const locked = lockedIn(clean, s.wardrobe.owned);
+      if (locked.length) { get().toast('มีชุดที่ยังไม่ได้ซื้อ ไปซื้อที่ตู้เสื้อผ้าก่อนนะ', 'warn'); return false; }
+      set({
+        save: {
+          ...s, character: clean, flags: { ...s.flags, characterCreated: true },
+          house: { ...s.house, members: s.house.members.map(m => (m.userId === s.player.id ? { ...m, name: clean.name } : m)) },
+        },
+        panel: null,
+      });
+      get().toast('บันทึกตัวละครแล้ว', 'good');
+      return true;
+    },
+    buyClothing(id, intentId) {
+      if (get().busy.includes(intentId)) return false;
+      set(s => ({ busy: [...s.busy, intentId] }));
+      try {
+        const r = guard(() => {
+          const s = get().save;
+          return buyClothing({ wallet: s.wallet, transactions: s.transactions, owned: s.wardrobe.owned }, id, { intentId, now: Date.now(), txId: uid('tx') });
+        });
+        if (!r) return false;
+        patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, wardrobe: { ...s.wardrobe, owned: r.owned } }));
+        if (!r.duplicate) { get().toast('ซื้อแล้ว ใส่ได้เลย', 'good'); if (get().save.settings.sound) chime('coin', get().save.settings.volume); }
+        return true;
+      } finally {
+        set(s => ({ busy: s.busy.filter(b => b !== intentId) }));
+      }
+    },
+    wearLook(a) {
+      const s = get().save;
+      if (lockedIn(a, s.wardrobe.owned).length) { get().toast('ชุดนี้มีของที่ยังไม่ได้ซื้อ', 'warn'); return false; }
+      patchSave(sv => ({ ...sv, character: sanitizeAppearance({ ...sv.character, hairStyle: a.hairStyle, hairColor: a.hairColor, top: a.top, bottom: a.bottom, shoes: a.shoes, accessory: a.accessory }) }));
+      get().toast('เปลี่ยนชุดแล้ว', 'good');
+      return true;
+    },
+    saveOutfit(name, look, id) {
+      const r = guard(() => {
+        const s = get().save;
+        if (lockedIn(look, s.wardrobe.owned).length) throw new Error('บันทึกได้เฉพาะชุดที่มีครบแล้ว');
+        return saveOutfit(s.wardrobe.outfits, outfitFrom(look, id ?? uid('outfit'), name.trim().slice(0, 20) || 'ชุดของฉัน'));
+      });
+      if (!r) return false;
+      patchSave(s => ({ ...s, wardrobe: { ...s.wardrobe, outfits: r } }));
+      get().toast('บันทึกชุดแล้ว', 'good');
+      return true;
+    },
+    deleteOutfit(id) { patchSave(s => ({ ...s, wardrobe: { ...s.wardrobe, outfits: s.wardrobe.outfits.filter(o => o.id !== id) } })); },
+    wearOutfit(o) {
+      const r = guard(() => wearOutfit(get().save.character, o, get().save.wardrobe.owned));
+      if (!r) return false;
+      patchSave(s => ({ ...s, character: r }));
+      get().toast(`ใส่ชุด "${o.name}" แล้ว`, 'good');
+      return true;
+    },
+
+    // ---------- shop + inventory ----------
+    buyItem(itemId, intentId) {
+      if (get().busy.includes(intentId)) return null;
+      set(s => ({ busy: [...s.busy, intentId] }));
+      try {
+        const r = guard(() => {
+          const s = get().save;
+          return buyItem({ wallet: s.wallet, transactions: s.transactions, items: s.items }, itemId,
+            { intentId, ownerId: s.player.id, houseLevel: s.house.level, now: Date.now(), txId: uid('tx') });
+        });
+        if (!r) return null;
+        if (!r.duplicate) {
+          patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, items: r.items }));
+          get().toast(`ซื้อ ${FURNITURE[itemId].name} แล้ว อยู่ในคลังของ`, 'good');
+          if (get().save.settings.sound) chime('coin', get().save.settings.volume);
+        }
+        return r.item.uid;
+      } finally {
+        set(s => ({ busy: s.busy.filter(b => b !== intentId) }));
+      }
+    },
+    sellItem(uidv) {
+      const r = guard(() => {
+        const s = get().save;
+        return sellItem({ wallet: s.wallet, transactions: s.transactions, items: s.items }, uidv,
+          { placed: new Set(s.house.layout.map(p => p.uid)), userId: s.player.id, now: Date.now(), txId: uid('tx') });
+      });
+      if (!r) return;
+      patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, items: r.items }));
+      get().toast(`ขายแล้ว ได้คืน ${r.refund} เหรียญ`, 'good');
+    },
+    setItemScope(uidv, scope) {
+      patchSave(s => ({ ...s, items: s.items.map(i => (i.uid === uidv && !i.fixtureOf && i.ownerId === s.player.id ? { ...i, scope } : i)) }));
+    },
+    storeFromHouse(uidv) {
+      const s = get().save;
+      const r = storeItem(s.house.layout, uidv);
+      set({ save: { ...s, house: { ...s.house, layout: r.layout, members: assignBeds(s.house.members, r.layout) } } });
+      get().toast(r.stored.length > 1 ? `เก็บเข้าคลังแล้ว (รวมของที่วางอยู่บนนั้น ${r.stored.length - 1} ชิ้น)` : 'เก็บเข้าคลังแล้ว', 'good');
+    },
+
+    // ---------- edit room ----------
+    setViewFloor(f) { set({ viewFloor: Math.max(0, Math.min(tplNow().floors.length - 1, f)) }); },
+    startEdit(placeUid) {
+      const s = get().save;
+      if (!get().edit) {
+        const colors: Record<string, string | null> = {};
+        for (const i of s.items) colors[i.uid] = i.color;
+        set({ edit: { draft: s.house.layout, colors, undo: [], selected: null, ghost: null, dirty: false }, panel: null });
+      }
+      if (placeUid) get().editPlace(placeUid);
+    },
+    editPlace(uidv) {
+      const e = get().edit;
+      const s = get().save;
+      const it = s.items.find(i => i.uid === uidv);
+      if (!e || !it) return;
+      if (e.draft.some(p => p.uid === uidv)) { get().editSelect(uidv); return; }
+      const floor = get().viewFloor;
+      const tpl = tplNow();
+      const b = tpl.floors[floor].bounds;
+      const v = findFreeSpot(tpl, e.draft, uidv, it.itemId, floor, [(b.minX + b.maxX) / 2 + 0.5, (b.minZ + b.maxZ) / 2 + 0.5]);
+      if (!v) { get().toast('ไม่มีที่ว่างพอบนชั้นนี้ ลองเก็บของบางชิ้นก่อน', 'warn'); return; }
+      commitVerdict(uidv, v, floor);
+      set(st => ({ edit: st.edit && { ...st.edit, selected: uidv }, panel: null }));
+    },
+    editSelect(uidv) { editSet(() => ({ selected: uidv, ghost: null })); },
+    editGhost(cand) {
+      const e = get().edit;
+      if (!e) return null;
+      if (!cand) { set({ edit: { ...e, ghost: null } }); return null; }
+      const verdict = evaluate(tplNow(), e.draft, cand, { snap: true });
+      set({ edit: { ...e, ghost: { cand, verdict } } });
+      return verdict;
+    },
+    editCommitGhost() {
+      const e = get().edit;
+      if (!e?.ghost) return false;
+      const { cand, verdict } = e.ghost;
+      if (!verdict.ok) { get().toast(verdict.reason ?? 'วางตรงนี้ไม่ได้', 'warn'); set({ edit: { ...e, ghost: null } }); return false; }
+      commitVerdict(cand.uid, verdict, cand.floor);
+      return true;
+    },
+    editNudge(dx, dz) {
+      const e = get().edit;
+      const p = e?.draft.find(x => x.uid === e.selected);
+      if (!e || !p) return;
+      const base = e.ghost?.cand.uid === p.uid ? e.ghost.cand : { uid: p.uid, itemId: p.itemId, floor: p.floor, x: p.pos[0], y: p.pos[1], z: p.pos[2], q: p.q };
+      const wall = FURNITURE[p.itemId]?.placements.includes('wall');
+      // on a wall, "up/down" moves the item vertically
+      const cand = wall
+        ? { ...base, x: base.x + (base.q === 0 ? dx * 0.2 : 0), z: base.z + (base.q === 1 ? dx * 0.2 : 0), y: base.y - dz * 0.2 }
+        : { ...base, x: base.x + dx * 0.25, z: base.z + dz * 0.25 };
+      const v = get().editGhost(cand);
+      if (v?.ok) get().editCommitGhost();
+    },
+    editRotate() {
+      const e = get().edit;
+      const p = e?.draft.find(x => x.uid === e.selected);
+      if (!e || !p) return;
+      const base = e.ghost?.cand.uid === p.uid ? e.ghost.cand : { uid: p.uid, itemId: p.itemId, floor: p.floor, x: p.pos[0], y: p.pos[1], z: p.pos[2], q: p.q };
+      const wall = FURNITURE[p.itemId]?.placements.includes('wall');
+      const b = tplNow().floors[p.floor].bounds;
+      // wall items swap between the back wall and the left wall
+      const cand = wall
+        ? (base.q === 0 ? { ...base, q: 1, x: b.minX, z: b.minZ + 1 } : { ...base, q: 0, z: b.minZ, x: b.minX + 1 })
+        : { ...base, q: (base.q + 1) % 4 };
+      const v = get().editGhost(cand);
+      if (v?.ok) get().editCommitGhost();
+      else get().toast(`${v?.reason ?? 'หมุนตรงนี้ไม่ได้'} · ลากไปที่ว่างแล้วจะวางได้`, 'info');
+    },
+    editStore() {
+      editSet(e => {
+        if (!e.selected) return null;
+        const r = storeItem(e.draft, e.selected);
+        return { undo: pushUndo(e), draft: r.layout, selected: null, ghost: null, dirty: true };
+      });
+    },
+    editColor(color) {
+      editSet(e => (e.selected ? { undo: pushUndo(e), colors: { ...e.colors, [e.selected]: color }, dirty: true } : null));
+    },
+    editUndo() {
+      editSet(e => {
+        const last = e.undo[e.undo.length - 1];
+        if (!last) return null;
+        return { draft: last.draft, colors: last.colors, undo: e.undo.slice(0, -1), ghost: null, dirty: e.undo.length > 1 };
+      });
+    },
+    editRevertAll() {
+      const s = get().save;
+      const colors: Record<string, string | null> = {};
+      for (const i of s.items) colors[i.uid] = i.color;
+      editSet(() => ({ draft: s.house.layout, colors, undo: [], ghost: null, selected: null, dirty: false }));
+    },
+    finishEdit(saveIt) {
+      const e = get().edit;
+      if (!e) return;
+      if (saveIt) {
+        const s = get().save;
+        // final safety net: only valid placements are written to the save
+        const checked = validateLayout(houseByLevel(s.house.level), e.draft);
+        set({
+          save: {
+            ...s,
+            items: s.items.map(i => (i.uid in e.colors ? { ...i, color: e.colors[i.uid] } : i)),
+            house: { ...s.house, layout: checked.layout, members: assignBeds(s.house.members, checked.layout) },
+          },
+        });
+        get().toast(checked.stored.length ? `บันทึกแล้ว (${checked.stored.length} ชิ้นกลับเข้าคลัง)` : 'บันทึกการจัดห้องแล้ว', 'good');
+      }
+      set({ edit: null });
+    },
+
+    // ---------- house ----------
+    payRent() {
+      const s = get().save;
+      const bill = unpaidBill(s.house.rent);
+      if (!bill) { get().toast('ไม่มีค่าเช่าค้างจ่าย', 'info'); return; }
+      const r = guard(() => payRentShare(s.house.rent, s.wallet, s.transactions, bill.id, s.player.id, Date.now(), uid('tx')));
+      if (!r) return;
+      set({ save: { ...s, wallet: r.wallet, transactions: r.transactions, house: { ...s.house, rent: r.rent } } });
+      if (r.paid) get().toast(`จ่ายค่าเช่า ${r.paid} เหรียญแล้ว ขอบคุณนะ`, 'good');
+    },
+    moveHouse(level) {
+      const s = get().save;
+      const from = houseByLevel(s.house.level);
+      const to = houseByLevel(level);
+      if (to.level === from.level) return;
+      const st = rentStatus(s.house.rent, s.player.id, Date.now());
+      if (st.state === 'overdue') { get().toast('จ่ายค่าเช่าที่ค้างก่อนจึงจะย้ายบ้านได้', 'warn'); return; }
+      if (s.house.members.length > to.capacity) { get().toast(`บ้านนี้อยู่ได้ ${to.capacity} คน`, 'warn'); return; }
+      const cost = to.level > from.level ? to.upgradeCost : 0;
+      const r = guard(() => {
+        const pay = cost > 0
+          ? applyTransaction(s.wallet, s.transactions, { id: uid('tx'), kind: 'purchase', currency: 'coins', amount: -cost, refId: uid('move'), note: `ย้ายไป ${to.name}`, at: Date.now() })
+          : { wallet: s.wallet, log: s.transactions };
+        return { pay, moved: relocate(from, to, s.items, s.house.layout, s.player.id, Date.now()) };
+      });
+      if (!r) return;
+      const layout = r.moved.layout;
+      set({
+        save: {
+          ...s, wallet: r.pay.wallet, transactions: r.pay.log, items: r.moved.items,
+          house: {
+            ...s.house, level: to.level, layout,
+            members: assignBeds(s.house.members.map(m => ({ ...m, floor: 0, pos: null })), layout),
+            // the new rent applies from the next bill; the current cycle is unchanged
+            rent: { ...s.house.rent, amount: to.rent },
+          },
+        },
+        viewFloor: 0, panel: null,
+      });
+      get().toast(`ย้ายเข้า ${to.name} แล้ว!${r.moved.stored.length ? ` (${r.moved.stored.length} ชิ้นอยู่ในคลัง)` : ''}`, 'good');
+    },
+    addRoommate() {
+      const s = get().save;
+      const tpl = houseByLevel(s.house.level);
+      if (s.house.members.length >= tpl.capacity) { get().toast(`บ้านนี้อยู่ได้สูงสุด ${tpl.capacity} คน`, 'warn'); return; }
+      const n = s.house.members.filter(m => m.simulated).length;
+      const id = uid('sim');
+      const look: Appearance = {
+        ...DEFAULT_APPEARANCE, name: ROOMMATE_NAMES[n % ROOMMATE_NAMES.length], gender: n % 2 ? 'male' : 'female',
+        hairStyle: n % 2 ? 'Short' : 'Bun', hairColor: n % 2 ? '#3b2a26' : '#f2a7b8', eyeStyle: 'Sparkle',
+        top: { style: n % 2 ? 'Shirt' : 'TShirt', color: n % 2 ? '#a8c8f0' : '#f7d58b' }, bottom: { style: n % 2 ? 'Pants' : 'Skirt', color: '#c7b3e6' },
+        shoes: { style: 'Sneaker', color: '#ffffff' }, accessory: { style: n % 2 ? 'Glasses' : 'Bow', color: '#ff8fa3' },
+      };
+      const m: HouseMember = {
+        userId: id, characterId: `char-${id}`, name: look.name, role: 'member', presence: 'online', lastActiveAt: Date.now(),
+        activity: 'idle', room: null, floor: 0, bedUid: null, pos: null, appearance: look, simulated: true,
+      };
+      const members = assignBeds([...s.house.members, m], s.house.layout);
+      set({ save: { ...s, house: { ...s.house, members, rent: resplitUnpaid(s.house.rent, members.map(x => x.userId)) } } });
+      get().toast(`${look.name} ย้ายเข้ามาแล้ว (จำลอง)${members.find(x => x.userId === id)?.bedUid ? '' : ' · ยังไม่มีเตียง จะนอนที่มุมพักแทน'}`, 'good');
+    },
+    removeMember(userId) {
+      const s = get().save;
+      if (userId === s.player.id) return;
+      const members = s.house.members.filter(m => m.userId !== userId);
+      set({ save: { ...s, house: { ...s.house, members: assignBeds(members, s.house.layout), rent: resplitUnpaid(s.house.rent, members.map(x => x.userId)) } } });
+    },
+    setPresence(userId, presence) {
+      const s = get().save;
+      if (userId === s.player.id) return;
+      patchSave(sv => ({ ...sv, house: { ...sv.house, members: sv.house.members.map(m => (m.userId === userId ? { ...m, presence, lastActiveAt: Date.now(), activity: presence === 'offline' ? 'sleep' : 'idle' } : m)) } }));
+    },
+    setBed(userId, bedUid) {
+      patchSave(s => ({ ...s, house: { ...s.house, members: setBedRule(s.house.members, s.house.layout, userId, bedUid) } }));
+    },
   };
 });
+
+/** Stored items (not placed) of the current save. */
+export const selectInventory = (s: State) => inventoryOf(s.save.items, s.save.house);
 
 async function flush() {
   if (!repo) return;
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   useGame.setState({ saveStatus: 'saving' });
   try {
-    await repo.save(useGame.getState().save);
+    await repo.save({ ...useGame.getState().save, updatedAt: Date.now() });
     useGame.setState({ saveStatus: 'saved', saveError: null });
   } catch (e) {
     const msg = (e as Error).message;

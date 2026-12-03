@@ -13,6 +13,8 @@ npm run dev          # http://localhost:5173
 npm test             # unit tests (timer, economy, save, grid/A*, character brain)
 npm run build        # typecheck + build -> ../cozy/  (commit ../cozy ด้วย เพราะ GitHub Pages ไม่มีขั้น build)
 npx vite preview --port 4173 & node e2e/phase1.mjs http://127.0.0.1:4173/   # E2E ใน Chromium จริง
+node e2e/phase2.mjs http://127.0.0.1:4173/ [โฟลเดอร์ภาพ]                     # E2E Phase 2 (desktop + มือถือ touch)
+bash supabase/tests/run.sh   # ตรวจ SQL schema กับ PostgreSQL 16 ในเครื่อง (เตรียม Phase 3)
 npm run models       # ปั้นโมเดลใหม่ด้วย Blender (ต้องมี bpy: BLENDER_PY=/path/to/python)
 ```
 
@@ -23,12 +25,13 @@ blender/            สคริปต์ Blender (Python/bpy) ที่ปั�
   lib.py            helper: กล่องขอบมน (bevel + harden normals), ทรงกลม, ทรงกระบอก, export GLB
   character.py      ตัวละคร chibi แบบชิ้นส่วน (Hips/Chest/Head/Arm/Leg + Hair_*/Top_*/Bottom_*/Shoes_*)
   furniture.py      เฟอร์นิเจอร์ 1 object ต่อ 1 ชิ้นในแคตตาล็อก (ชื่อ object = model ใน config)
-  room.py           ห้องเช่า Level 1 (พื้นไม้ 12x12 ช่อง, ผนังตัดสองด้าน, หน้าต่าง, ม่าน)
+  house.py          บ้าน L1/L2/L3 จาก src/config/houseShapes.json (พื้น, ผนัง+หน้าต่าง, ฉากกั้น, ห้องน้ำ/ครัว, ระเบียง, บันได)
 src/config/         ข้อมูลเกมทั้งหมด (แก้ตัวเลขที่นี่ที่เดียว)
   economy.ts        รางวัล (25 นาที = 25, 50 นาที = 55), เงินเริ่มต้น, ค่าเช่า
   pomodoro.ts       preset 15/5, 25/5, 50/10, ขอบเขต custom
   furniture.ts      แคตตาล็อก: ราคา, footprint, จุดนั่ง/นอน, สีที่เปลี่ยนได้
-  houses.ts         บ้าน Level 1-3, ค่าเช่า, layout เริ่มต้น
+  houses.ts         บ้าน Level 1-3 (template): ค่าเช่า, ราคาอัปเกรด, ความจุ, ของติดบ้าน, layout เริ่มต้น
+  houseShapes.json  รูปทรงบ้าน (ชั้น/ผนัง/ฉากกั้น/รู/บันได) ใช้ร่วมกันทั้ง Blender และกติกาการวางของ
   character.ts      ตัวเลือกหน้าตา/ทรงผม/เสื้อผ้า/สี
   themes.ts         ธีม UI 4 แบบ (สว่าง + มืด) + การ resolve สี custom
 src/core/           กติกาเกมแบบ pure function + unit tests (ไม่มี React/three)
@@ -36,24 +39,32 @@ src/core/           กติกาเกมแบบ pure function + unit tests
   economy.ts        กระเป๋าเงิน + บันทึกธุรกรรม, กันจ่ายซ้ำด้วย refId, ห้ามติดลบ
   stats.ts          สถิติ/streak/7 วัน
   grid.ts           ตารางพื้น + A* (ใช้เดินตัวละคร และจะใช้ grid snap/collision ใน Phase 2)
-  save/             schema + migrate/sanitize + SaveRepository (localStorage ตอนนี้, Supabase ใน Phase 3)
+  placement.ts      กติกาวางของ: พื้น/บนโต๊ะ/ผนัง, snap, ชน, ห้ามลอย/จม/ทะลุผนัง, ของบนโต๊ะย้ายตามโต๊ะ
+  shop.ts           ซื้อ/ขาย/ตู้เสื้อผ้า (กันซื้อซ้ำด้วย intentId, ราคาจาก config)
+  rent.ts           บิลค่าเช่า 7 วัน, แจ้งล่วงหน้า 1 วัน, ค้างได้ไม่ยึดของ, ไม่ซ้อนบิล, แบ่งตามสมาชิก
+  house.ts          ของที่มี (ส่วนตัว/ส่วนกลาง), คลัง, สมาชิกบ้าน, เตียง 1 คน 1 เตียง, ย้ายบ้าน
+  save/             schema v2 + migrate v1->v2 (สำรองเซฟเดิมก่อน)/sanitize + SaveRepository (localStorage ตอนนี้, Supabase ใน Phase 3)
 src/state/store.ts  zustand store เชื่อม core -> UI, autosave (debounce + pagehide), sync ข้ามแท็บ
 src/game/           ฉาก 3D (React Three Fiber)
   Scene.tsx         กล้อง orthographic แบบบ้านตุ๊กตา, แสง, เงา
   Room.tsx          ห้อง + เฟอร์นิเจอร์จาก layout, นาฬิกาเดินตามเวลาจริง, จอคอมเรืองแสงตอนทำงาน
   Character.tsx     โหลดตัวละคร, ใส่หน้าตา/สี, เล่นท่าทาง, กะพริบตา, ของในมือ
-  brain.ts          พฤติกรรมตัวละคร (โฟกัส -> เดินไปนั่งโต๊ะ, พัก -> ลุกยืดเส้น, คำสั่งจากเมนู)
+  brain.ts          พฤติกรรมตัวละคร (โฟกัส, พัก, คำสั่ง, ขึ้นลงบันได, ออฟไลน์ -> ไปนอนเตียงตัวเอง, หลบกัน)
+  world.ts          สร้างแผนที่เดินได้ต่อชั้นจาก layout (ที่นั่ง/เตียง/โต๊ะทำงาน/มุมพัก)
   animation/poses.ts ท่าทาง procedural 11 แบบ + blending
   daylight.ts       แสงตามเวลาจริง (เช้า/กลางวัน/เย็น/กลางคืน)
-src/ui/             HUD, ตัวจับเวลา, เมนู, แผงต่างๆ, ธีม (CSS variables -> Tailwind)
+src/ui/             HUD, ตัวจับเวลา, เมนู, ธีม, EditBar (จัดห้อง), Preview (3D turntable)
+  panels/           Focus, Stats, Settings, Actions, CharacterCreator, Wardrobe, Shop, Inventory, House, More
 e2e/phase1.mjs      ทดสอบ acceptance criteria ของ Phase 1 ในเบราว์เซอร์จริง
+e2e/phase2.mjs      ทดสอบ acceptance criteria ของ Phase 2 (ลากของด้วยเมาส์และ touch จริง)
+supabase/           SQL schema + RLS + RPC สำหรับ Phase 3 (ยังไม่เชื่อมกับเกม) + สคริปต์ทดสอบ
 ```
 
 ### การเพิ่ม content
 - **เฟอร์นิเจอร์ใหม่**: เพิ่มฟังก์ชันใน `blender/furniture.py` (ตั้งชื่อ object) -> `npm run models` -> เพิ่ม entry ใน `src/config/furniture.ts`
 - **ทรงผม/เสื้อผ้าใหม่**: เพิ่ม mesh ชื่อ `Hair_<id>` / `Top_<id>` ฯลฯ ใน `blender/character.py` -> เพิ่ม id ใน `src/config/character.ts`
 - **ท่าทางใหม่**: เพิ่มฟังก์ชันใน `src/game/animation/poses.ts`
-- **บ้านใหม่**: เพิ่ม `blender/room_*.py` + entry ใน `src/config/houses.ts`
+- **บ้านใหม่**: เพิ่มรูปทรงใน `src/config/houseShapes.json` -> `python blender/house.py <id> <out.glb>` -> เพิ่ม entry ใน `src/config/houses.ts` (ระบบอื่นไม่ต้องแก้)
 - **ธีมสีใหม่**: เพิ่มใน `src/config/themes.ts`
 
 ## สถานะตาม Phase
@@ -75,12 +86,21 @@ e2e/phase1.mjs      ทดสอบ acceptance criteria ของ Phase 1 ใน
 - โมเดลรวม ~1.4 MB ยังไม่บีบอัด (bpy จาก pip ไม่มี Draco) — ทำต่อด้วย gltf-transform (meshopt/quantize) หรือ Blender ตัวเต็ม
 - แจ้งเตือนระบบทำงานเฉพาะตอนแท็บยังเปิดอยู่ (ต้องมี service worker/push ถ้าจะเตือนตอนปิดเบราว์เซอร์)
 
-### Phase 2: Life Simulation — ยังไม่เริ่ม
-Character Creator เต็มรูปแบบ (ทรงตา/ปาก/คิ้ว/เครื่องประดับ), Wardrobe, Furniture Shop, Inventory,
-วางเฟอร์นิเจอร์ (grid snap + collision ใช้ `core/grid.ts`), เปลี่ยนสีเฟอร์นิเจอร์/พื้น/ผนัง, ค่าเช่า (ไม่ยึดของ ไม่รีเซ็ต), อัปเกรดบ้าน L2/L3
+### Phase 2: Life Simulation — เสร็จแล้ว
+ทดสอบด้วย `e2e/phase2.mjs` + `e2e/phase1.mjs` (ของเดิมยังผ่าน) + unit tests 51 ข้อ + `supabase/tests/run.sh`
+
+- Character Creator พร้อม preview 3D: เพศ (ชาย/หญิง/Neutral), ผิว, ทรง/สีผม, ทรง/สีตา, คิ้ว, ปาก, เสื้อ, กางเกง/กระโปรง, รองเท้า, เครื่องประดับ, สุ่ม/รีเซ็ต/บันทึก/ยกเลิก
+- Wardrobe: ลองใส่ก่อนซื้อ, ของที่มี/ล็อก, ชุดสำเร็จรูป 4 แบบ, บันทึกชุดเอง
+- ร้านเฟอร์นิเจอร์ 13 หมวด 34 ชิ้น (โมเดล Blender ทุกชิ้น), preview 3D, ราคาจาก config, กันซื้อซ้ำ
+- Inventory: แท็บ/ฟิลเตอร์/เรียง, วาง/เก็บ/ขาย, ของส่วนตัว vs ส่วนกลาง
+- จัดห้อง: ลาก (เมาส์/touch), หมุน 90°, ปุ่มลูกศร, ghost เขียว/แดงพร้อมเหตุผล, snap, ชน, วางบนโต๊ะ/ผนัง, เปลี่ยนสี, undo, คืนค่าทั้งหมด
+- บ้าน L1 (ห้องเช่า + ห้องน้ำ), L2 (นั่งเล่น + ครัว), L3 (2 ชั้น + ระเบียง + บันได) — template เพิ่มได้โดยไม่แก้ระบบ
+- ค่าเช่าทุก 7 วัน: แจ้งล่วงหน้า, จ่าย/จ่ายอัตโนมัติ, ประวัติ, ค้างได้ (ไม่ยึดของ), ไม่ซ้อนบิล
+- เตรียมบ้านร่วม: ข้อมูลสมาชิกครบ, ออฟไลน์ -> เดินไปนอนเตียงตัวเอง, กลับมาออนไลน์ค่อยๆ ลุก, 1 เตียง 1 คน, ไม่มีเตียง -> มุมพัก (ตอนนี้เพื่อนร่วมบ้านเป็นแบบจำลองในเครื่อง)
+- Save v2 + migration จาก v1 (สำรองเซฟเดิมไว้ที่ `cozy-life:save:v1`)
 
 ### Phase 3: Multiplayer — ยังไม่เริ่ม (ต้องมีโปรเจกต์ Supabase)
-Supabase Auth, ตาราง + RLS ตามสเปก, RPC สำหรับธุรกรรมเงิน (complete_focus, purchase, pay_rent แบบ idempotent),
+Supabase Auth, เชื่อม `supabase/migrations` (ตาราง + RLS + RPC idempotent ที่ทดสอบกับ Postgres แล้ว) เข้ากับเกม,
 Realtime presence ในบ้านร่วม, แบ่งค่าเช่า 50:50 / % / fixed, สิทธิ์เจ้าของบ้าน/พื้นที่ส่วนกลาง
 `SaveRepository` ถูกออกแบบให้เพิ่ม `SupabaseSaveRepository` ได้โดยไม่แก้ UI
 

@@ -21,6 +21,15 @@ async function newPage(ctx) {
   return p;
 }
 
+// Phase 2: a brand-new save opens the Character Creator first; keep the default look
+async function passCreator(pg, tap = false) {
+  const c = pg.locator('[data-testid=creator]');
+  await c.waitFor({ timeout: 15000 });
+  await (tap ? pg.tap('[data-testid=char-save]') : pg.click('[data-testid=char-save]'));
+  await c.waitFor({ state: 'detached' });
+}
+const menu = async (pg, id) => { await pg.click('[data-testid=nav-menu]'); await pg.click(`[data-testid=nav-${id}]`); };
+
 const T0 = new Date('2026-12-03T10:00:00+07:00');
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 let p = await newPage(ctx);
@@ -28,6 +37,7 @@ await p.clock.install({ time: T0 });
 await p.goto(URL);
 await p.waitForSelector('canvas', { timeout: 20000 });
 await p.waitForFunction(() => !document.body.innerText.includes('กำลังจัดห้อง'), null, { timeout: 30000, polling: 250 });
+await passCreator(p);
 check('3D scene canvas renders', await p.locator('canvas').count() === 1);
 check('starting coins shown', (await p.textContent('[data-testid=coins]')) === '50');
 
@@ -89,13 +99,13 @@ await p.clock.fastForward(5 * 60_000);
 await p.click('[data-testid=cancel]');
 await p.click('[data-testid=confirm-cancel]');
 check('cancel keeps existing coins', (await p.textContent('[data-testid=coins]')) === '65');
-await p.click('[data-testid=nav-stats]');
+await menu(p, 'stats');
 const hist = await p.textContent('[data-testid=history]');
 check('history records completed + cancelled', hist.includes('+15') && hist.includes('ยกเลิก'));
 await p.keyboard.press('Escape');
 
 // theme change persists
-await p.click('[data-testid=nav-settings]');
+await menu(p, 'settings');
 await p.click('[data-testid=theme-lavender-dream]');
 await p.click('[data-testid=mode-dark]');
 const bg = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim());
@@ -108,7 +118,7 @@ await p.waitForSelector('[data-testid=coins]');
 const bg2 = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim());
 check('theme persists after refresh', bg2 === '#231f30', bg2);
 // custom colour
-await p.click('[data-testid=nav-settings]');
+await menu(p, 'settings');
 await p.locator('[data-testid=color-accent]').fill('#ff0000');
 const acc = await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--c-accent').trim());
 check('custom colour applies', acc === '#ff0000', acc);
@@ -131,7 +141,7 @@ check('coins after offline completion (65 + 25)', (await p.textContent('[data-te
 check('break also finished while away (idle)', await p.locator('[data-testid=open-focus]').count() === 1);
 
 // character actions
-await p.click('[data-testid=nav-actions]');
+await menu(p, 'actions');
 await p.click('[data-testid=act-sleep]');
 await p.waitForTimeout(300);
 check('action menu works', await p.locator('[role=dialog]').count() === 0);
@@ -141,6 +151,7 @@ await ctx.close();
 const mctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const mp = await newPage(mctx);
 await mp.goto(URL);
+await passCreator(mp, true);
 await mp.waitForSelector('[data-testid=open-focus]');
 const navBox = await mp.locator('nav').boundingBox();
 check('mobile nav fits screen', navBox && navBox.x >= 0 && navBox.x + navBox.width <= 390 && navBox.y + navBox.height <= 844);

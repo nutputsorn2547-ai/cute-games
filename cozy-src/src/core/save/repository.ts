@@ -3,10 +3,10 @@
  * implementation of the same interface (server stays the source of truth for
  * coins, the local copy becomes a cache).
  */
-import { migrate, type SaveData } from './schema';
+import { migrate, migrationStoredCount, SAVE_VERSION, type SaveData } from './schema';
 
 export interface SaveRepository {
-  load(): Promise<{ data: SaveData | null; warning?: string }>;
+  load(): Promise<{ data: SaveData | null; warning?: string; info?: string }>;
   save(data: SaveData): Promise<void>;
   clear(): Promise<void>;
 }
@@ -23,7 +23,7 @@ const BACKUP_KEY = 'cozy-life:save:backup';
 export class LocalSaveRepository implements SaveRepository {
   constructor(private kv: KV, private now: () => number = Date.now) {}
 
-  async load(): Promise<{ data: SaveData | null; warning?: string }> {
+  async load(): Promise<{ data: SaveData | null; warning?: string; info?: string }> {
     let text: string | null = null;
     try {
       text = this.kv.getItem(SAVE_KEY);
@@ -32,7 +32,16 @@ export class LocalSaveRepository implements SaveRepository {
     }
     if (!text) return this.loadBackup(null);
     try {
-      return { data: migrate(JSON.parse(text), this.now()) };
+      const raw = JSON.parse(text);
+      const v = typeof raw?.version === 'number' ? raw.version : 0;
+      const data = migrate(raw, this.now());
+      if (v < SAVE_VERSION) {
+        // keep the untouched old save next to the new one, just in case
+        try { this.kv.setItem(`${SAVE_KEY}:v${v}`, text); } catch { /* storage full */ }
+        const moved = migrationStoredCount(raw, this.now());
+        return { data, info: `อัปเดตเซฟเป็นเวอร์ชันใหม่แล้ว ของเดิมอยู่ครบ${moved ? ` (${moved} ชิ้นถูกเก็บเข้าคลังเพราะวางที่เดิมไม่ได้)` : ''}` };
+      }
+      return { data };
     } catch (e) {
       try { this.kv.setItem(`${SAVE_KEY}:corrupt:${this.now()}`, text); } catch { /* storage full */ }
       return this.loadBackup(`ไฟล์เซฟเสียหาย (${(e as Error).message}) เก็บสำเนาไว้แล้ว`);

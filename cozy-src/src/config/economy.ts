@@ -15,11 +15,18 @@ export const ECONOMY = {
     /** shorter custom sessions earn nothing (prevents 1-minute farming) */
     minMinutes: 5,
   },
-  /** Rent is introduced in Phase 2; values kept here so balance lives in one place. */
+  /**
+   * Rent. The amount per house lives in config/houses.ts. Missing rent NEVER removes
+   * furniture or progress: an unpaid bill only shows "overdue" and blocks moving house.
+   * A player who was away for weeks gets at most ONE bill (bills don't stack up).
+   */
   rent: {
+    /** one rent cycle, in in-game days */
     periodDays: 7,
-    /** Missing rent never removes furniture or progress (see design notes). */
-    graceDays: 7,
+    /** length of one in-game day (1 real day) */
+    dayMs: 24 * 60 * 60 * 1000,
+    /** the bill appears this many in-game days before it is due so it can be paid early */
+    noticeDays: 1,
   },
 } as const;
 

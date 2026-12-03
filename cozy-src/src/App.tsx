@@ -1,13 +1,19 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { useGame } from './state/store';
-import { BottomNav, TimerCard, TimerDriver, TopBar } from './ui/Hud';
+import { EditBar } from './ui/EditBar';
+import { BottomNav, HouseStrip, TimerCard, TimerDriver, TopBar } from './ui/Hud';
 import { LoadingOverlay, RewardModal, SceneBoundary, Toasts } from './ui/Overlays';
 import { ThemeApplier } from './ui/ThemeApplier';
 import { ActionsPanel } from './ui/panels/ActionsPanel';
-import { CharacterPanel } from './ui/panels/CharacterPanel';
+import { CharacterCreator } from './ui/panels/CharacterCreator';
 import { FocusPanel } from './ui/panels/FocusPanel';
+import { HousePanel } from './ui/panels/HousePanel';
+import { InventoryPanel } from './ui/panels/InventoryPanel';
+import { MorePanel } from './ui/panels/MorePanel';
 import { SettingsPanel } from './ui/panels/SettingsPanel';
+import { ShopPanel } from './ui/panels/ShopPanel';
 import { StatsPanel } from './ui/panels/StatsPanel';
+import { WardrobePanel } from './ui/panels/WardrobePanel';
 
 const Scene = lazy(() => import('./game/Scene'));
 
@@ -23,6 +29,7 @@ function hasWebGL(): boolean {
 export default function App() {
   const loaded = useGame(s => s.loaded);
   const panel = useGame(s => s.panel);
+  const editing = useGame(s => s.edit != null);
   useEffect(() => { void useGame.getState().init(); }, []);
   const webgl = hasWebGL();
 
@@ -43,11 +50,17 @@ export default function App() {
       {loaded && (
         <>
           <TopBar />
-          <TimerCard />
-          <BottomNav />
+          {!editing && <TimerCard />}
+          {!editing && <HouseStrip />}
+          {editing ? <EditBar /> : <BottomNav />}
           {panel === 'focus' && <FocusPanel />}
           {panel === 'actions' && <ActionsPanel />}
-          {panel === 'character' && <CharacterPanel />}
+          {panel === 'character' && <CharacterCreator />}
+          {panel === 'wardrobe' && <WardrobePanel />}
+          {panel === 'shop' && <ShopPanel />}
+          {panel === 'inventory' && <InventoryPanel />}
+          {panel === 'house' && <HousePanel />}
+          {panel === 'more' && <MorePanel />}
           {panel === 'stats' && <StatsPanel />}
           {panel === 'settings' && <SettingsPanel />}
           <RewardModal />

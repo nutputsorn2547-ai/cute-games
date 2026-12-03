@@ -158,7 +158,8 @@ describe('save system', () => {
     expect(d.wallet.coins).toBe(50);
     expect(d.character.skin).toMatch(/^#/);
     expect(d.character.name.length).toBeLessThanOrEqual(20);
-    expect(d.house.layout).toHaveLength(0);
+    expect(d.house.layout.some(p => p.uid === 'a')).toBe(false);
+    expect(d.items.some(i => i.itemId === 'nope')).toBe(false);
   });
 
   it('rejects saves from a newer game version', () => {
