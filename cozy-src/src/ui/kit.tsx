@@ -111,7 +111,7 @@ export function Swatches({ colors, value, onPick, label, className = 'flex-wrap'
       {colors.map(c => (
         <button
           key={c} type="button" role="radio" aria-checked={value === c} aria-label={c} onClick={() => onPick(c)}
-          className={`size-9 rounded-full border-2 transition ${value === c ? 'scale-110 border-text' : 'border-border'}`}
+          className={`size-9 shrink-0 rounded-full border-2 transition ${value === c ? 'scale-110 border-text' : 'border-border'}`}
           style={{ background: c }}
         />
       ))}
