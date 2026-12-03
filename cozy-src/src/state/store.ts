@@ -275,11 +275,12 @@ export const useGame = create<State>((set, get) => {
       repo = r ?? new LocalSaveRepository(storage());
       const now = Date.now();
       let data: SaveData;
+      let migrated = false;
       try {
         const res = await repo.load();
         data = res.data ?? newSave(now);
         if (res.warning) get().toast(res.warning, 'warn');
-        if (res.info) get().toast(res.info, 'good');
+        if (res.info) { get().toast(res.info, 'good'); migrated = true; }
       } catch (e) {
         data = newSave(now);
         get().toast(`โหลดข้อมูลไม่สำเร็จ เริ่มใหม่ชั่วคราว: ${(e as Error).message}`, 'warn');
@@ -293,6 +294,8 @@ export const useGame = create<State>((set, get) => {
       }
       rentTick(now);
       startAutosave();
+      // an older save was upgraded: write the new version now (the old one is already backed up)
+      if (migrated) await flush();
     },
 
     setPanel(p) {
