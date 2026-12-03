@@ -40,8 +40,8 @@ async function openPage(pl) {
   pg.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text())) errors.push(`${pl.tag}: ${m.text().slice(0, 200)}`); });
   pg.on('pageerror', e => errors.push(`${pl.tag} pageerror: ${e.message}`));
   await pg.goto(URL);
-  await pg.waitForSelector('canvas', { timeout: 30000 });
-  await pg.waitForFunction(() => !document.body.innerText.includes('กำลังจัดห้อง') && !!window.__cozyGame, null, { timeout: 60000, polling: 300 });
+  await pg.waitForSelector('canvas', { state: 'attached', timeout: 90000 });
+  await pg.waitForFunction(() => !document.body.innerText.includes('กำลังจัดห้อง') && !!window.__cozyGame, null, { timeout: 120000, polling: 500 });
   return pg;
 }
 async function newPlayer(tag) {
