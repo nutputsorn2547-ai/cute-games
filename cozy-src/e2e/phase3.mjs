@@ -203,7 +203,7 @@ await B.pg.waitForSelector('[data-testid=place-now]', { timeout: 15000 });
 await click(B, 'place-now');
 const placing = await until(async () => (await S(B)).edit?.selected, 6000);
 if (placing) { await click(B, 'edit-save'); await until(async () => !(await S(B)).edit, 10000); } else { await closePanel(B); const s = await S(B); if (s.edit) await click(B, 'edit-cancel'); }
-let bBed = await until(async () => { const s = await S(B); const it = s.snap.items.find(i => i.item_id === 'bed' && i.owner_id === B.id); return it && s.snap.placements.some(p => p.uid === it.uid) && it; }, 15000);
+let bBed = await until(async () => { const s = await S(B); return s.snap.items.find(i => i.item_id === 'bed' && i.owner_id === B.id && s.snap.placements.some(p => p.uid === i.uid)); }, 15000);
 if (bBed) {
   await click(B, 'nav-menu'); await click(B, 'nav-house'); await click(B, 'htab-members');
   await B.pg.selectOption(`[data-testid=member-${B.username}] [data-testid=bed-select]`, bBed.uid);
