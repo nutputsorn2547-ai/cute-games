@@ -2,6 +2,9 @@ import { useGame, type Panel } from '../../state/store';
 import { Dock } from '../kit';
 
 const ITEMS: { id: Exclude<Panel, null>; icon: string; label: string; hint: string }[] = [
+  { id: 'account', icon: '👤', label: 'บัญชี / ออนไลน์', hint: 'เข้าสู่ระบบ เล่นกับเพื่อน' },
+  { id: 'friends', icon: '👫', label: 'เพื่อน', hint: 'ค้นหา เพิ่มเพื่อน คำเชิญเข้าบ้าน' },
+  { id: 'chat', icon: '💬', label: 'แชทในบ้าน', hint: 'คุยกับคนในบ้าน' },
   { id: 'actions', icon: '🧸', label: 'กิจกรรม', hint: 'สั่งตัวละครนอน ยืดเส้น ดื่มน้ำ' },
   { id: 'inventory', icon: '📦', label: 'คลังของ', hint: 'ของที่ซื้อแล้ว วาง/เก็บ/ขาย' },
   { id: 'house', icon: '🏡', label: 'บ้านและค่าเช่า', hint: 'ข้อมูลบ้าน สมาชิก ค่าเช่า ย้ายบ้าน' },

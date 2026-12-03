@@ -1,0 +1,5 @@
+{
+  "_help": "Online play: put your Supabase project URL and its anon/publishable key here (both are public, never the service_role/secret key). Empty = single-player guest mode.",
+  "url": "",
+  "anonKey": ""
+}

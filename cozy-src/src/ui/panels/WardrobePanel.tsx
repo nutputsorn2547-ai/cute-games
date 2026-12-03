@@ -127,7 +127,7 @@ export function WardrobePanel() {
           body={<>ราคา {buying.price} เหรียญ · เหลือ {coins - buying.price} เหรียญ{coins < buying.price && <><br /><b>เหรียญไม่พอ</b> ไปโฟกัสสะสมก่อนนะ</>}</>}
           okLabel="ซื้อเลย" okTestId="confirm-buy-cloth" busy={busy.includes(intent.current) || coins < buying.price}
           onCancel={() => setBuying(null)}
-          onOk={() => { if (g.buyClothing(buying.id, intent.current)) setBuying(null); }}
+          onOk={async () => { if (await g.buyClothing(buying.id, intent.current)) setBuying(null); }}
         />
       )}
     </div>

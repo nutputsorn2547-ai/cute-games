@@ -3,11 +3,13 @@ import { FURNITURE } from '../../config/furniture';
 import { HOUSES, floorArea, houseByLevel } from '../../config/houses';
 import { bedsIn } from '../../core/house';
 import { rentStatus } from '../../core/rent';
+import { isOwner, useOnline } from '../../net/online';
 import { useGame } from '../../state/store';
+import { FundTab, HistoryTab, OnlineMembers, OnlineRent } from './HouseOnline';
 import { Btn, Confirm, Dock, Label, Tabs } from '../kit';
 import { fmtDate } from './itemText';
 
-type Tab = 'info' | 'rent' | 'members' | 'move';
+type Tab = 'info' | 'rent' | 'members' | 'move' | 'fund' | 'history';
 
 export function HousePanel() {
   const save = useGame(s => s.save);
@@ -22,12 +24,16 @@ export function HousePanel() {
   const owner = h.members.find(m => m.userId === h.ownerId);
   const beds = bedsIn(h.layout);
   const myShare = st.state !== 'ok' ? st.myShare : null;
+  const online = useOnline(s => s.mode === 'online');
+  const fund = useOnline(s => s.snap?.house.fund_coins ?? 0);
+  const canMove = online ? isOwner() : true;
 
   return (
     <Dock title="🏡 จัดการบ้าน" onClose={() => g.setPanel(null)} testId="house">
       <Tabs value={tab} onChange={setTab} testPrefix="htab" items={[
         { id: 'info', label: 'ข้อมูลบ้าน' }, { id: 'rent', label: `ค่าเช่า${st.state === 'overdue' ? ' ⚠️' : ''}` },
-        { id: 'members', label: 'สมาชิก' }, { id: 'move', label: 'ย้าย/อัปเกรด' },
+        { id: 'members', label: 'สมาชิก' }, ...(online ? [{ id: 'fund' as Tab, label: 'กองกลาง' }, { id: 'history' as Tab, label: 'ประวัติของ' }] : []),
+        { id: 'move', label: 'ย้าย/อัปเกรด' },
       ]} />
 
       {tab === 'info' && (
@@ -43,10 +49,16 @@ export function HousePanel() {
           <dt className="text-soft">ครบกำหนด</dt><dd className="m-0">{st.state === 'ok' ? fmtDate(st.nextDueAt) : fmtDate(st.bill.dueAt)}</dd>
           <dt className="text-soft">เฟอร์นิเจอร์</dt><dd className="m-0">วางอยู่ {h.layout.length} ชิ้น · ในคลัง {save.items.length - h.layout.length} ชิ้น</dd>
           <dt className="text-soft">เตียง</dt><dd className="m-0">{beds.length} เตียง</dd>
+          {online && <><dt className="text-soft">กองกลาง</dt><dd className="m-0">🏦 {fund}</dd></>}
         </dl>
       )}
 
-      {tab === 'rent' && (
+      {online && tab === 'rent' && <OnlineRent />}
+      {online && tab === 'members' && <OnlineMembers />}
+      {online && tab === 'fund' && <FundTab />}
+      {online && tab === 'history' && <HistoryTab />}
+
+      {!online && tab === 'rent' && (
         <div className="mt-3" data-testid="rent">
           <div className={`rounded-2xl p-3 ${st.state === 'overdue' ? 'bg-[#ffe3e6]' : 'bg-secondary'}`}>
             <div className="font-semibold" data-testid="rent-status">
@@ -82,7 +94,7 @@ export function HousePanel() {
         </div>
       )}
 
-      {tab === 'members' && (
+      {!online && tab === 'members' && (
         <div className="mt-3">
           <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="members">
             {h.members.map(m => (
@@ -129,7 +141,8 @@ export function HousePanel() {
         </div>
       )}
 
-      {tab === 'move' && (
+      {tab === 'move' && !canMove && <p className="mt-3 text-sm">เจ้าของบ้านเป็นคนย้าย/อัปเกรดบ้าน</p>}
+      {tab === 'move' && canMove && (
         <ul className="m-0 mt-3 flex list-none flex-col gap-2 p-0">
           {HOUSES.map(t => {
             const here = t.level === h.level;
@@ -154,7 +167,7 @@ export function HousePanel() {
       {moveTo != null && (
         <Confirm
           title={`ย้ายไป ${houseByLevel(moveTo).name}?`}
-          body={<>{moveTo > h.level ? `ใช้ ${houseByLevel(moveTo).upgradeCost} เหรียญ · ` : ''}ของทุกชิ้นของคุณย้ายไปด้วย ชิ้นที่วางที่เดิมไม่ได้จะเข้าไปอยู่ในคลัง (ไม่มีอะไรหาย) · ของติดบ้านเดิม (ห้องน้ำ/ครัว) อยู่ที่บ้านเดิม</>}
+          body={<>{moveTo > h.level ? `ใช้ ${houseByLevel(moveTo).upgradeCost} เหรียญ · ` : ''}{online && h.members.length > 1 ? 'ทุกคนในบ้านย้ายไปด้วยกัน · ' : ''}ของทุกชิ้นของคุณย้ายไปด้วย ชิ้นที่วางที่เดิมไม่ได้จะเข้าไปอยู่ในคลัง (ไม่มีอะไรหาย) · ของติดบ้านเดิม (ห้องน้ำ/ครัว) อยู่ที่บ้านเดิม</>}
           okLabel="ย้ายเลย" okTestId="confirm-move" onCancel={() => setMoveTo(null)} onOk={() => { g.moveHouse(moveTo); setMoveTo(null); }}
         />
       )}

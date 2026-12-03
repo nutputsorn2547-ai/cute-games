@@ -30,7 +30,7 @@ export interface BrainInputs {
   paused: boolean;
   activity: FocusActivity;
   celebrateAt: number;
-  command: { cmd: string; at: number } | null;
+  command: { cmd: string; at: number; target?: { x: number; z: number; floor: number } } | null;
   now: number;
   /** offline members go to bed */
   presence?: 'online' | 'offline';
@@ -40,7 +40,19 @@ export interface BrainInputs {
   restIndex?: number;
   /** positions of the other characters (avoidance) */
   others?: { x: number; z: number; floor: number }[];
+  /** stand still and do nothing on its own (a remote player whose stream has not arrived yet) */
+  hold?: boolean;
 }
+
+/** emote commands (Phase 3): animation + how long it plays */
+export const EMOTE_ANIMS: Record<string, { anim: AnimName; dur: number }> = {
+  wave: { anim: 'wave', dur: 2.6 },
+  hello: { anim: 'wai', dur: 3 },
+  heart: { anim: 'heart', dur: 2.8 },
+  clap: { anim: 'clap', dur: 2.6 },
+  cheer: { anim: 'celebrate', dur: 3 },
+  smile: { anim: 'smile', dur: 2.6 },
+};
 
 export interface BrainOutput {
   x: number; y: number; z: number;
@@ -113,6 +125,35 @@ export class CharacterBrain {
     }
   }
 
+  /** Jump to where a remote player was last seen (stream ended), standing. */
+  placeAt(x: number, z: number, floor: number) {
+    if (!this.world.floors[floor]) floor = 0;
+    this.floor = floor;
+    this.elev = this.world.floors[floor].elevation;
+    this.pos = [x, z];
+    this.mode = 'free'; this.y = 0; this.lie = 0; this.spot = null;
+    this.task = null; this.queue = []; this.goalKey = '';
+    this.unstick();
+  }
+
+  /** Begin the session asleep in this bed (a player coming back online wakes up from here). */
+  startAsleep(bedUid: string | null, restIndex = 0) {
+    // no own bed: the rest corner (same place an offline member without a bed sleeps)
+    const b = this.world.beds.find(x => x.uid === bedUid) ?? this.restSpot({ phase: 'idle', paused: false, activity: 'typing', celebrateAt: 0, command: null, now: 0, restIndex, others: [] });
+    if (!b) return;
+    this.floor = b.floor;
+    this.elev = this.world.floors[b.floor].elevation;
+    this.pos = [b.pos[0], b.pos[2]];
+    this.y = b.pos[1] - this.elev;
+    this.yaw = b.yaw;
+    this.lie = 1;
+    this.mode = 'lying';
+    this.spot = b;
+    this.anim = 'sleep';
+    this.wasOffline = true;
+    this.goalKey = '';
+  }
+
   /** Furniture moved: keep going but re-plan with the new grid. */
   setWorld(w: World) {
     this.world = w;
@@ -164,6 +205,7 @@ export class CharacterBrain {
       const target = this.bed(i) ?? this.restSpot(i);
       return { key: `offline-${target?.uid ?? 'none'}`, tasks: () => this.sleepTasks(target) };
     }
+    if (i.hold) return { key: 'hold', tasks: () => [{ k: 'stay', anim: () => 'idle' }] };
     if (this.wasOffline) {
       return {
         key: 'wake',
@@ -201,6 +243,22 @@ export class CharacterBrain {
           if (target) return { key, tasks: () => this.sleepTasks(target) };
           break;
         }
+        case 'sitWith': {
+          // the free seat closest to the friend (Sit Together)
+          const t = c.target;
+          const taken = (s: WorldSpot) => (i.others ?? []).some(o => o.floor === s.floor && Math.hypot(o.x - s.pos[0], o.z - s.pos[2]) < 0.35);
+          const seat = t ? w.seats.filter(s => !taken(s)).sort((a, b) =>
+            (a.floor !== t.floor ? 99 : 0) + Math.hypot(a.pos[0] - t.x, a.pos[2] - t.z) - (b.floor !== t.floor ? 99 : 0) - Math.hypot(b.pos[0] - t.x, b.pos[2] - t.z))[0] : null;
+          if (seat) {
+            return {
+              key, tasks: () => [
+                ...(this.mode === 'seated' && this.spot?.uid === seat.uid ? [] : [{ k: 'walk', to: seat.approach, floor: seat.floor } as Task, { k: 'sit', spot: seat } as Task]),
+                { k: 'act', anim: 'smile', dur: 3 }, { k: 'act', anim: 'sit', dur: 40 },
+              ],
+            };
+          }
+          break;
+        }
         case 'stretch': return { key, tasks: () => [{ k: 'act', anim: 'stretching', dur: 6, faceCamera: true }] };
         case 'drink': return { key, tasks: () => [{ k: 'act', anim: 'drinking', dur: 8, prop: 'mug', faceCamera: true }] };
         case 'celebrate': return { key, tasks: () => [{ k: 'act', anim: 'celebrate', dur: 4, faceCamera: true }] };
@@ -216,8 +274,15 @@ export class CharacterBrain {
           }
           break;
         }
-        default:
+        default: {
+          const em = EMOTE_ANIMS[c.cmd];
+          if (em) {
+            // seated: emote from the seat; standing: face the camera
+            if (this.mode === 'lying') break;
+            return { key, tasks: () => [{ k: 'act', anim: this.mode === 'seated' && em.anim === 'celebrate' ? 'clap' : em.anim, dur: em.dur, faceCamera: this.mode === 'free' }] };
+          }
           break;
+        }
       }
       this.consumedCmdAt = c.at;
     }
@@ -294,8 +359,9 @@ export class CharacterBrain {
       const wantsSameSeat = goal.key.startsWith('desk-') && this.mode === 'seated' && this.spot?.uid === goal.key.slice(5);
       const keepBed = this.mode === 'lying' && (goal.key.startsWith('offline') || (goal.key.startsWith('cmd-') && inputs.command?.cmd === 'sleep'));
       const waking = goal.key === 'wake';
+      const emote = goal.key.startsWith('cmd-') && !!inputs.command && inputs.command.cmd in EMOTE_ANIMS;
       this.goalKey = goal.key;
-      this.queue = [...(wantsSameSeat || keepBed || waking ? [] : this.exitTasks()), ...goal.tasks()];
+      this.queue = [...(wantsSameSeat || keepBed || waking || emote || goal.key === 'hold' ? [] : this.exitTasks()), ...goal.tasks()];
       this.next();
     }
     if (!this.task) {

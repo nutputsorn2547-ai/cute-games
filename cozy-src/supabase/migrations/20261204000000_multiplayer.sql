@@ -469,9 +469,18 @@ begin
   if b is not null then update public.house_members set bed_uid = b where house_id = p_house and user_id = p_user; end if;
 end $$;
 
-create function private.touch_layout(p_house uuid) returns bigint language sql security definer set search_path = public as $$
-  update public.houses set layout_version = layout_version + 1 where id = p_house returning layout_version
-$$;
+-- after every layout change: beds that were stored release their sleeper, members without a bed get a free one
+create function private.touch_layout(p_house uuid) returns bigint language plpgsql security definer set search_path = public as $$
+declare v bigint; m record;
+begin
+  update public.house_members hm set bed_uid = null
+   where hm.house_id = p_house and hm.bed_uid is not null and not exists (select 1 from public.placements p where p.uid = hm.bed_uid and p.house_id = p_house);
+  for m in select user_id from public.house_members where house_id = p_house and bed_uid is null order by joined_at loop
+    perform private.auto_bed(p_house, m.user_id);
+  end loop;
+  update public.houses set layout_version = layout_version + 1 where id = p_house returning layout_version into v;
+  return v;
+end $$;
 
 -- a member's personal items leave with them (stored); beds they used are released
 create function private.detach_member(p_house uuid, p_user uuid, p_to uuid) returns void

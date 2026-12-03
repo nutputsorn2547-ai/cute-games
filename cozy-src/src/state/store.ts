@@ -23,8 +23,38 @@ import { buyClothing, buyItem, lockedIn, outfitFrom, saveOutfit, sellItem, wearO
 import type { SessionRecord } from '../core/stats';
 import { chime, notify, uid } from '../lib/feedback';
 
-export type Panel = null | 'focus' | 'stats' | 'settings' | 'actions' | 'character' | 'shop' | 'inventory' | 'wardrobe' | 'house' | 'more';
-export type CharacterCommand = 'sleep' | 'stretch' | 'drink' | 'read' | 'celebrate' | 'wander';
+export type Panel = null | 'focus' | 'stats' | 'settings' | 'actions' | 'character' | 'shop' | 'inventory' | 'wardrobe' | 'house' | 'more'
+  | 'account' | 'friends' | 'chat';
+export type CharacterCommand = 'sleep' | 'stretch' | 'drink' | 'read' | 'celebrate' | 'wander'
+  // social (Phase 3)
+  | 'wave' | 'hello' | 'heart' | 'clap' | 'cheer' | 'smile' | 'sitWith';
+
+/**
+ * Online mode (Phase 3): the server owns coins, furniture, house, rent and clothing. While a
+ * bridge is set, those actions go to the server instead of the local rules; everything else
+ * (timer, settings, character brain) stays local. Guest mode never sets a bridge.
+ */
+export interface NetBridge {
+  buyItem(itemId: string, intentId: string, opts: { scope: 'personal' | 'house'; payFrom: 'personal' | 'fund' }): Promise<string | null>;
+  sellItem(uid: string): Promise<void>;
+  setItemScope(uid: string, scope: 'personal' | 'house'): Promise<void>;
+  /** null = this player may move / store / recolour it, else the reason why not */
+  canEdit(uid: string): string | null;
+  saveLayout(saved: Placement[], draft: Placement[], colors: Record<string, string | null>): Promise<'ok' | 'conflict' | 'error'>;
+  payRent(): Promise<void>;
+  moveHouse(level: number, layout: Placement[]): Promise<void>;
+  removeMember(userId: string): Promise<void>;
+  setBed(bedUid: string | null): Promise<void>;
+  buyClothing(id: string): Promise<boolean>;
+  saveProfile(a: Appearance): Promise<boolean>;
+  setAutoPay(on: boolean): Promise<void>;
+  focusStarted(sessionId: string, task: string, plannedMin: number): void;
+  focusCancelled(sessionId: string): void;
+  focusCompleted(sessionId: string): Promise<number | null>;
+}
+let net: NetBridge | null = null;
+export const netBridge = () => net;
+export function setNetBridge(b: NetBridge | null) { net = b; }
 
 export interface Toast { id: string; text: string; tone: 'info' | 'good' | 'warn' }
 export interface RewardInfo { sessionId: string; coins: number; minutes: number; task: string; whileAway: boolean }
@@ -49,7 +79,7 @@ interface State {
   toasts: Toast[];
   reward: RewardInfo | null;
   /** last character command from the actions menu (with a nonce so repeats retrigger) */
-  command: { cmd: CharacterCommand; at: number } | null;
+  command: { cmd: CharacterCommand; at: number; target?: { x: number; z: number; floor: number } } | null;
   /** bumps when a focus completes, the character celebrates */
   celebrateAt: number;
   now: number;
@@ -81,14 +111,14 @@ interface State {
 
   // character + wardrobe
   saveCharacter(a: Appearance): boolean;
-  buyClothing(id: string, intentId: string): boolean;
+  buyClothing(id: string, intentId: string): Promise<boolean>;
   wearLook(a: Appearance): boolean;
   saveOutfit(name: string, look: Appearance, id?: string): boolean;
   deleteOutfit(id: string): void;
   wearOutfit(o: Outfit): boolean;
 
   // shop + inventory
-  buyItem(itemId: string, intentId: string): string | null;
+  buyItem(itemId: string, intentId: string, opts?: { scope: 'personal' | 'house'; payFrom: 'personal' | 'fund' }): Promise<string | null>;
   sellItem(uid: string): void;
   setItemScope(uid: string, scope: 'personal' | 'house'): void;
   storeFromHouse(uid: string): void;
@@ -106,7 +136,7 @@ interface State {
   editColor(color: string | null): void;
   editUndo(): void;
   editRevertAll(): void;
-  finishEdit(save: boolean): void;
+  finishEdit(save: boolean): Promise<void>;
 
   // house
   payRent(): void;
@@ -118,6 +148,7 @@ interface State {
 }
 
 let repo: SaveRepository | null = null;
+let handleTimerEventsExternal: (ev: T.TimerEvent[]) => void = () => {};
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let applyingExternal = false;
 
@@ -145,8 +176,10 @@ export const useGame = create<State>((set, get) => {
         const minutes = Math.round(ev.focusMs / 60000);
         const coins = focusRewardCoins(minutes);
         let wallet = save.wallet, transactions = save.transactions;
+        // online: the server checks the real elapsed time and pays the reward (once)
+        if (net) void net.focusCompleted(ev.sessionId);
         try {
-          if (coins > 0) {
+          if (coins > 0 && !net) {
             const r = applyTransaction(wallet, transactions, {
               id: uid('tx'), kind: 'focus_reward', currency: 'coins', amount: coins, refId: ev.sessionId,
               note: `โฟกัส ${minutes} นาที${ev.task ? ` · ${ev.task}` : ''}`, at: ev.endedAt,
@@ -171,6 +204,7 @@ export const useGame = create<State>((set, get) => {
         }
       } else if (ev.type === 'focus-cancelled') {
         if (save.history.some(h => h.id === ev.sessionId)) continue;
+        net?.focusCancelled(ev.sessionId);
         const rec: SessionRecord = {
           id: ev.sessionId, task: ev.task, status: 'cancelled', plannedMin: Math.round(ev.focusMs / 60000),
           focusedMs: ev.workedMs, startedAt: ev.startedAt, endedAt: ev.endedAt, coins: 0,
@@ -204,6 +238,7 @@ export const useGame = create<State>((set, get) => {
 
   /** Rent: make the bill when it is time; roommates' simulated shares + auto-pay. */
   function rentTick(now: number) {
+    if (net) return; // online: the server issues bills (and pays auto-pay) on heartbeat
     const s = get().save;
     const tpl = houseByLevel(s.house.level);
     const ids = s.house.members.map(m => m.userId);
@@ -233,6 +268,7 @@ export const useGame = create<State>((set, get) => {
   }
 
   let lastRentCheck = 0;
+  handleTimerEventsExternal = ev => handleEvents(ev, true);
 
   // ---------- edit helpers ----------
   const tplNow = () => houseByLevel(get().save.house.level);
@@ -322,8 +358,9 @@ export const useGame = create<State>((set, get) => {
         if (timer.phase === 'break') timer = T.cancel(timer, Date.now()).state;
         const next = T.startFocus(timer, {
           task: o.task.trim().slice(0, TASK_NAME_MAX), activity: o.activity,
-          focusMs: focusMin * 60000, breakMs: breakMin * 60000, sessionId: uid('focus'),
+          focusMs: focusMin * 60000, breakMs: breakMin * 60000, sessionId: net ? crypto.randomUUID() : uid('focus'),
         }, Date.now());
+        if (net && next.phase === 'focus' && next.sessionId) net.focusStarted(next.sessionId, next.task, focusMin);
         set({
           save: {
             ...save, timer: next,
@@ -363,17 +400,22 @@ export const useGame = create<State>((set, get) => {
       set({ command: { cmd, at: Date.now() }, panel: null });
     },
     setTheme(t) { patchSave(s => ({ ...s, settings: { ...s.settings, theme: { ...s.settings.theme, ...t } } })); },
-    setSettings(p) { patchSave(s => ({ ...s, settings: { ...s.settings, ...p } })); },
+    setSettings(p) {
+      if (net && p.autoPayRent !== undefined) void net.setAutoPay(p.autoPayRent);
+      patchSave(s => ({ ...s, settings: { ...s.settings, ...p } }));
+    },
     setAppearance(a) { patchSave(s => ({ ...s, character: sanitizeAppearance({ ...s.character, ...a }) })); },
 
     exportSave() { return JSON.stringify(get().save, null, 2); },
     async importSave(text) {
+      if (net) { get().toast('ตอนเข้าสู่ระบบอยู่ นำเข้าไฟล์เซฟไม่ได้ (ข้อมูลอยู่บนเซิร์ฟเวอร์)', 'warn'); return; }
       const data = migrate(JSON.parse(text), Date.now());
       set({ save: data, edit: null });
       await flush();
       get().toast('นำเข้าข้อมูลเรียบร้อย', 'good');
     },
     async resetSave() {
+      if (net) { get().toast('ตอนเข้าสู่ระบบอยู่ ล้างข้อมูลบัญชีจากเครื่องไม่ได้', 'warn'); return; }
       if (repo) await repo.clear();
       set({ save: newSave(Date.now()), reward: null, command: null, edit: null, panel: 'character', viewFloor: 0 });
       await flush();
@@ -386,6 +428,10 @@ export const useGame = create<State>((set, get) => {
       const clean = sanitizeAppearance(a);
       const locked = lockedIn(clean, s.wardrobe.owned);
       if (locked.length) { get().toast('มีชุดที่ยังไม่ได้ซื้อ ไปซื้อที่ตู้เสื้อผ้าก่อนนะ', 'warn'); return false; }
+      if (net) {
+        void net.saveProfile(clean).then(ok => { if (ok) { set({ panel: null }); get().toast('บันทึกตัวละครแล้ว', 'good'); } });
+        return true;
+      }
       set({
         save: {
           ...s, character: clean, flags: { ...s.flags, characterCreated: true },
@@ -396,10 +442,15 @@ export const useGame = create<State>((set, get) => {
       get().toast('บันทึกตัวละครแล้ว', 'good');
       return true;
     },
-    buyClothing(id, intentId) {
+    async buyClothing(id, intentId) {
       if (get().busy.includes(intentId)) return false;
       set(s => ({ busy: [...s.busy, intentId] }));
       try {
+        if (net) {
+          const ok = await net.buyClothing(id);
+          if (ok) { get().toast('ซื้อแล้ว ใส่ได้เลย', 'good'); if (get().save.settings.sound) chime('coin', get().save.settings.volume); }
+          return ok;
+        }
         const r = guard(() => {
           const s = get().save;
           return buyClothing({ wallet: s.wallet, transactions: s.transactions, owned: s.wardrobe.owned }, id, { intentId, now: Date.now(), txId: uid('tx') });
@@ -416,6 +467,7 @@ export const useGame = create<State>((set, get) => {
       const s = get().save;
       if (lockedIn(a, s.wardrobe.owned).length) { get().toast('ชุดนี้มีของที่ยังไม่ได้ซื้อ', 'warn'); return false; }
       patchSave(sv => ({ ...sv, character: sanitizeAppearance({ ...sv.character, hairStyle: a.hairStyle, hairColor: a.hairColor, top: a.top, bottom: a.bottom, shoes: a.shoes, accessory: a.accessory }) }));
+      if (net) void net.saveProfile(get().save.character);
       get().toast('เปลี่ยนชุดแล้ว', 'good');
       return true;
     },
@@ -435,15 +487,24 @@ export const useGame = create<State>((set, get) => {
       const r = guard(() => wearOutfit(get().save.character, o, get().save.wardrobe.owned));
       if (!r) return false;
       patchSave(s => ({ ...s, character: r }));
+      if (net) void net.saveProfile(r);
       get().toast(`ใส่ชุด "${o.name}" แล้ว`, 'good');
       return true;
     },
 
     // ---------- shop + inventory ----------
-    buyItem(itemId, intentId) {
+    async buyItem(itemId, intentId, opts) {
       if (get().busy.includes(intentId)) return null;
       set(s => ({ busy: [...s.busy, intentId] }));
       try {
+        if (net) {
+          const u = await net.buyItem(itemId, intentId, opts ?? { scope: 'personal', payFrom: 'personal' });
+          if (u) {
+            get().toast(`ซื้อ ${FURNITURE[itemId].name} แล้ว อยู่ในคลังของ`, 'good');
+            if (get().save.settings.sound) chime('coin', get().save.settings.volume);
+          }
+          return u;
+        }
         const r = guard(() => {
           const s = get().save;
           return buyItem({ wallet: s.wallet, transactions: s.transactions, items: s.items }, itemId,
@@ -461,6 +522,7 @@ export const useGame = create<State>((set, get) => {
       }
     },
     sellItem(uidv) {
+      if (net) { void net.sellItem(uidv); return; }
       const r = guard(() => {
         const s = get().save;
         return sellItem({ wallet: s.wallet, transactions: s.transactions, items: s.items }, uidv,
@@ -471,11 +533,18 @@ export const useGame = create<State>((set, get) => {
       get().toast(`ขายแล้ว ได้คืน ${r.refund} เหรียญ`, 'good');
     },
     setItemScope(uidv, scope) {
+      if (net) { void net.setItemScope(uidv, scope); return; }
       patchSave(s => ({ ...s, items: s.items.map(i => (i.uid === uidv && !i.fixtureOf && i.ownerId === s.player.id ? { ...i, scope } : i)) }));
     },
     storeFromHouse(uidv) {
       const s = get().save;
       const r = storeItem(s.house.layout, uidv);
+      if (net) {
+        const why = net.canEdit(uidv);
+        if (why) { get().toast(why, 'warn'); return; }
+        void net.saveLayout(s.house.layout, r.layout, {}).then(res => { if (res === 'ok') get().toast('เก็บเข้าคลังแล้ว', 'good'); });
+        return;
+      }
       set({ save: { ...s, house: { ...s.house, layout: r.layout, members: assignBeds(s.house.members, r.layout) } } });
       get().toast(r.stored.length > 1 ? `เก็บเข้าคลังแล้ว (รวมของที่วางอยู่บนนั้น ${r.stored.length - 1} ชิ้น)` : 'เก็บเข้าคลังแล้ว', 'good');
     },
@@ -496,6 +565,8 @@ export const useGame = create<State>((set, get) => {
       const s = get().save;
       const it = s.items.find(i => i.uid === uidv);
       if (!e || !it) return;
+      const why = net?.canEdit(uidv);
+      if (why) { get().toast(why, 'warn'); return; }
       if (e.draft.some(p => p.uid === uidv)) { get().editSelect(uidv); return; }
       const floor = get().viewFloor;
       const tpl = tplNow();
@@ -505,10 +576,15 @@ export const useGame = create<State>((set, get) => {
       commitVerdict(uidv, v, floor);
       set(st => ({ edit: st.edit && { ...st.edit, selected: uidv }, panel: null }));
     },
-    editSelect(uidv) { editSet(() => ({ selected: uidv, ghost: null })); },
+    editSelect(uidv) {
+      const why = uidv ? net?.canEdit(uidv) : null;
+      if (why) { get().toast(why, 'warn'); editSet(() => ({ selected: null, ghost: null })); return; }
+      editSet(() => ({ selected: uidv, ghost: null }));
+    },
     editGhost(cand) {
       const e = get().edit;
       if (!e) return null;
+      if (cand && net?.canEdit(cand.uid)) return null;
       if (!cand) { set({ edit: { ...e, ghost: null } }); return null; }
       const verdict = evaluate(tplNow(), e.draft, cand, { snap: true });
       set({ edit: { ...e, ghost: { cand, verdict } } });
@@ -573,9 +649,22 @@ export const useGame = create<State>((set, get) => {
       for (const i of s.items) colors[i.uid] = i.color;
       editSet(() => ({ draft: s.house.layout, colors, undo: [], ghost: null, selected: null, dirty: false }));
     },
-    finishEdit(saveIt) {
+    async finishEdit(saveIt) {
       const e = get().edit;
       if (!e) return;
+      if (saveIt && net) {
+        if (get().busy.includes('layout')) return;
+        set(st => ({ busy: [...st.busy, 'layout'] }));
+        try {
+          const res = await net.saveLayout(get().save.house.layout, e.draft, e.colors);
+          if (res === 'ok') { get().toast('บันทึกการจัดห้องแล้ว', 'good'); set({ edit: null }); }
+          // someone else rearranged first: their version is loaded, start again from it
+          else if (res === 'conflict') set({ edit: null });
+        } finally {
+          set(st => ({ busy: st.busy.filter(b => b !== 'layout') }));
+        }
+        return;
+      }
       if (saveIt) {
         const s = get().save;
         // final safety net: only valid placements are written to the save
@@ -594,6 +683,7 @@ export const useGame = create<State>((set, get) => {
 
     // ---------- house ----------
     payRent() {
+      if (net) { void net.payRent(); return; }
       const s = get().save;
       const bill = unpaidBill(s.house.rent);
       if (!bill) { get().toast('ไม่มีค่าเช่าค้างจ่าย', 'info'); return; }
@@ -619,6 +709,7 @@ export const useGame = create<State>((set, get) => {
       });
       if (!r) return;
       const layout = r.moved.layout;
+      if (net) { void net.moveHouse(to.level, layout); set({ panel: null }); return; }
       set({
         save: {
           ...s, wallet: r.pay.wallet, transactions: r.pay.log, items: r.moved.items,
@@ -634,6 +725,7 @@ export const useGame = create<State>((set, get) => {
       get().toast(`ย้ายเข้า ${to.name} แล้ว!${r.moved.stored.length ? ` (${r.moved.stored.length} ชิ้นอยู่ในคลัง)` : ''}`, 'good');
     },
     addRoommate() {
+      if (net) { get().toast('ตอนออนไลน์ ชวนเพื่อนจริงได้ที่เมนู เพื่อน → ชวนเข้าบ้าน', 'info'); return; }
       const s = get().save;
       const tpl = houseByLevel(s.house.level);
       if (s.house.members.length >= tpl.capacity) { get().toast(`บ้านนี้อยู่ได้สูงสุด ${tpl.capacity} คน`, 'warn'); return; }
@@ -656,22 +748,60 @@ export const useGame = create<State>((set, get) => {
     removeMember(userId) {
       const s = get().save;
       if (userId === s.player.id) return;
+      if (net) { void net.removeMember(userId); return; }
       const members = s.house.members.filter(m => m.userId !== userId);
       set({ save: { ...s, house: { ...s.house, members: assignBeds(members, s.house.layout), rent: resplitUnpaid(s.house.rent, members.map(x => x.userId)) } } });
     },
     setPresence(userId, presence) {
       const s = get().save;
-      if (userId === s.player.id) return;
+      if (userId === s.player.id || net) return; // online status comes from the server only
       patchSave(sv => ({ ...sv, house: { ...sv.house, members: sv.house.members.map(m => (m.userId === userId ? { ...m, presence, lastActiveAt: Date.now(), activity: presence === 'offline' ? 'sleep' : 'idle' } : m)) } }));
     },
     setBed(userId, bedUid) {
+      if (net) {
+        if (userId !== get().save.player.id) { get().toast('เลือกเตียงได้เฉพาะของตัวเอง', 'info'); return; }
+        void net.setBed(bedUid); return;
+      }
       patchSave(s => ({ ...s, house: { ...s.house, members: setBedRule(s.house.members, s.house.layout, userId, bedUid) } }));
     },
   };
 });
 
 /** Stored items (not placed) of the current save. */
-export const selectInventory = (s: State) => inventoryOf(s.save.items, s.save.house);
+export const selectInventory = (s: State) => {
+  const inv = inventoryOf(s.save.items, s.save.house);
+  // online: other members' stored things are theirs, not shown in my storage
+  return net ? inv.filter(i => !(i.scope === 'personal' && i.ownerId !== s.save.player.id)) : inv;
+};
+
+/**
+ * Switch which save the game runs on (guest save <-> an account's local cache).
+ * The current one is written first; nothing of the other is touched.
+ */
+export async function switchSave(r: SaveRepository, fallback: (now: number) => SaveData, adjust?: (d: SaveData) => SaveData) {
+  if (saveTimer) await flush();
+  repo = r;
+  const now = Date.now();
+  let data: SaveData;
+  try { data = (await r.load()).data ?? fallback(now); } catch { data = fallback(now); }
+  if (adjust) data = adjust(data);
+  applyingExternal = true;
+  useGame.setState({ save: data, edit: null, reward: null, command: null, viewFloor: 0, now });
+  applyingExternal = false;
+  const t = T.tick(data.timer, now);
+  if (t.events.length) {
+    useGame.setState(st => ({ save: { ...st.save, timer: t.state } }));
+    handleTimerEventsExternal(t.events);
+  }
+  await flush();
+}
+
+/** Replace server-owned parts of the save without triggering anything else. */
+export function applyServerSave(fn: (s: SaveData) => SaveData) {
+  useGame.setState(st => ({ save: fn(st.save) }));
+}
+export function guestRepository(): SaveRepository { return new LocalSaveRepository(storage()); }
+export function accountRepository(userId: string): SaveRepository { return new LocalSaveRepository(storage(), Date.now, `cozy-life:account:${userId}`); }
 
 async function flush() {
   if (!repo) return;
@@ -704,7 +834,7 @@ function startAutosave() {
   });
   // another tab saved: adopt its state so two tabs never pay or overwrite each other
   window.addEventListener('storage', e => {
-    if (e.key !== SAVE_KEY || !e.newValue) return;
+    if (net || e.key !== SAVE_KEY || !e.newValue) return;
     try {
       applyingExternal = true;
       useGame.setState({ save: migrate(JSON.parse(e.newValue), Date.now()) });

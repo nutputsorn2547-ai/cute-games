@@ -4,6 +4,7 @@ import { formatClock, isPaused, progress, remainingMs } from '../core/pomodoro';
 import { rentStatus } from '../core/rent';
 import { useGame, type Panel } from '../state/store';
 import { Btn } from './kit';
+import { NetChip } from './Social';
 
 /** Drives the timer from wall-clock time (4x per second) and mirrors it in the tab title. */
 export function TimerDriver() {
@@ -38,6 +39,7 @@ export function TopBar() {
           <span className={`inline-block size-2 rounded-full ${status === 'error' ? 'bg-[#e0606f]' : status === 'saving' ? 'bg-accent' : 'bg-[#7cc48b]'}`} />
           {status === 'error' ? 'บันทึกไม่สำเร็จ' : status === 'saving' ? 'กำลังบันทึก…' : 'บันทึกอัตโนมัติ'}
         </div>
+        <NetChip />
       </div>
       <div className="pointer-events-auto flex gap-2">
         <div
@@ -130,7 +132,7 @@ const NAV: { id: string; icon: string; label: string; panel?: Exclude<Panel, nul
   { id: 'wardrobe', icon: '👗', label: 'ตู้เสื้อผ้า', panel: 'wardrobe' },
   { id: 'more', icon: '☰', label: 'เพิ่มเติม', panel: 'more' },
 ];
-const SUB: Panel[] = ['actions', 'inventory', 'house', 'character', 'stats', 'settings'];
+const SUB: Panel[] = ['actions', 'inventory', 'house', 'character', 'stats', 'settings', 'account', 'friends', 'chat'];
 
 export function BottomNav() {
   const panel = useGame(s => s.panel);

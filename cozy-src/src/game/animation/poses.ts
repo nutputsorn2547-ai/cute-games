@@ -10,7 +10,9 @@
  *  chest/head rotX > 0 leans/looks down-forward.
  */
 export type AnimName =
-  | 'idle' | 'walk' | 'sit' | 'typing' | 'reading' | 'drinking' | 'stretching' | 'yawn' | 'sleep' | 'celebrate' | 'lookAround';
+  | 'idle' | 'walk' | 'sit' | 'typing' | 'reading' | 'drinking' | 'stretching' | 'yawn' | 'sleep' | 'celebrate' | 'lookAround'
+  // social emotes (Phase 3)
+  | 'wave' | 'wai' | 'clap' | 'heart' | 'smile';
 
 export type V3 = [number, number, number];
 
@@ -138,6 +140,47 @@ const ANIMS: Record<AnimName, (t: number, p: Pose) => void> = {
     p.chest[1] = 0.15 * S(w * 0.5);
     p.eyes = 0.3;
     p.mouth = 2.0;
+  },
+  wave(t, p) {
+    ANIMS.idle(t, p);
+    p.armR = [-0.25, 0, 2.3 + 0.35 * S(t * 9)];
+    p.head[2] = -0.12;
+    p.eyes = 0.35;
+    p.mouth = 1.8;
+  },
+  /** Thai "sawasdee": palms together at the chest, a small bow */
+  wai(t, p) {
+    const k = Math.min(1, t / 0.6) * (t < 2.4 ? 1 : Math.max(0, 1 - (t - 2.4) / 0.5));
+    p.armL = [-1.35 * k, 0, 0.55 * k - 0.08];
+    p.armR = [-1.35 * k, 0, -0.55 * k + 0.08];
+    p.chest[0] = 0.22 * k;
+    p.head[0] = 0.25 * k;
+    p.eyes = 1 - 0.65 * k;
+  },
+  clap(t, p) {
+    ANIMS.idle(t, p);
+    const c = Math.abs(S(t * 8));
+    p.armL = [-1.2, 0, 0.15 + 0.45 * c];
+    p.armR = [-1.2, 0, -0.15 - 0.45 * c];
+    p.lift = 0.02 * c;
+    p.eyes = 0.35;
+    p.mouth = 1.8;
+  },
+  /** arms make a heart over the head */
+  heart(t, p) {
+    p.armL = [-0.15, 0, -2.55];
+    p.armR = [-0.15, 0, 2.55];
+    p.chest[2] = 0.08 * S(t * 2.4);
+    p.head[2] = 0.12 * S(t * 2.4);
+    p.eyes = 0.3;
+    p.mouth = 1.6;
+  },
+  smile(t, p) {
+    ANIMS.idle(t, p);
+    p.head[2] = 0.18 * S(t * 2.2);
+    p.chest[2] = 0.05 * S(t * 2.2);
+    p.eyes = 0.25;
+    p.mouth = 2.2;
   },
 };
 

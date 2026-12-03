@@ -1,10 +1,14 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { bootNet } from './net/online';
 import { useGame } from './state/store';
 import { EditBar } from './ui/EditBar';
 import { BottomNav, HouseStrip, TimerCard, TimerDriver, TopBar } from './ui/Hud';
 import { LoadingOverlay, RewardModal, SceneBoundary, Toasts } from './ui/Overlays';
 import { ThemeApplier } from './ui/ThemeApplier';
+import { ChatPanel, SocialDock, TakeoverOverlay } from './ui/Social';
+import { AccountPanel } from './ui/panels/AccountPanel';
 import { ActionsPanel } from './ui/panels/ActionsPanel';
+import { FriendsPanel } from './ui/panels/FriendsPanel';
 import { CharacterCreator } from './ui/panels/CharacterCreator';
 import { FocusPanel } from './ui/panels/FocusPanel';
 import { HousePanel } from './ui/panels/HousePanel';
@@ -30,7 +34,8 @@ export default function App() {
   const loaded = useGame(s => s.loaded);
   const panel = useGame(s => s.panel);
   const editing = useGame(s => s.edit != null);
-  useEffect(() => { void useGame.getState().init(); }, []);
+  // guest save first (instant, works offline), then the account if one is signed in
+  useEffect(() => { void useGame.getState().init().then(() => bootNet()); }, []);
   const webgl = hasWebGL();
 
   return (
@@ -63,6 +68,11 @@ export default function App() {
           {panel === 'more' && <MorePanel />}
           {panel === 'stats' && <StatsPanel />}
           {panel === 'settings' && <SettingsPanel />}
+          {panel === 'account' && <AccountPanel />}
+          {panel === 'friends' && <FriendsPanel />}
+          {panel === 'chat' && <ChatPanel />}
+          {!editing && !panel && <SocialDock />}
+          <TakeoverOverlay />
           <RewardModal />
         </>
       )}

@@ -4,6 +4,8 @@ import { Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { houseByLevel } from '../config/houses';
+import { rpc } from '../net/client';
+import { useOnline } from '../net/online';
 import { useGame } from '../state/store';
 import { HouseCharacter } from './Character';
 import { daylightAt } from './daylight';
@@ -18,18 +20,23 @@ const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i
 /** Orthographic "dollhouse" camera that keeps the whole room in frame on any screen. */
 /** Test probe (only with ?e2e in the URL): world -> screen point, so browser tests can drag real items. */
 function E2EProbe() {
-  const { camera, gl } = useThree();
+  const { camera, gl, scene } = useThree();
   useEffect(() => {
     if (!location.search.includes('e2e')) return;
-    const w = window as unknown as { __cozyProject?: (x: number, y: number, z: number) => [number, number]; __cozyGame?: typeof useGame.getState };
+    const w = window as unknown as {
+      __cozyProject?: (x: number, y: number, z: number) => [number, number]; __cozyGame?: typeof useGame.getState;
+      __cozyCount?: (name: string) => number; __cozyNet?: { rpc: typeof rpc; state: typeof useOnline.getState };
+    };
     w.__cozyGame = useGame.getState;
+    w.__cozyCount = name => scene.getObjectsByProperty('name', name).length;
+    w.__cozyNet = { rpc, state: useOnline.getState };
     w.__cozyProject = (x, y, z) => {
       const v = new THREE.Vector3(x, y, z).project(camera);
       const r = gl.domElement.getBoundingClientRect();
       return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
     };
-    return () => { delete w.__cozyProject; delete w.__cozyGame; };
-  }, [camera, gl]);
+    return () => { delete w.__cozyProject; delete w.__cozyGame; delete w.__cozyCount; delete w.__cozyNet; };
+  }, [camera, gl, scene]);
   return null;
 }
 
@@ -150,6 +157,8 @@ function World() {
   const playerId = useGame(s => s.save.player.id);
   const me = useGame(s => s.save.character);
   const viewFloor = useGame(s => s.viewFloor);
+  const online = useOnline(s => s.mode === 'online');
+  const wake = useOnline(s => s.wakeInBed);
   const house = houseByLevel(level);
   // characters react to furniture being moved live while editing
   const layout = draft ?? saved;
@@ -162,7 +171,7 @@ function World() {
       <Room house={house} />
       {members.map((m, i) => (
         <HouseCharacter
-          key={`${m.userId}-${level}`}
+          key={`${m.userId}-${level}-${online ? 'on' : 'off'}`}
           id={m.userId}
           world={world}
           appearance={m.userId === playerId ? me : m.appearance ?? me}
@@ -173,7 +182,10 @@ function World() {
           start={m.pos ? { floor: m.floor, x: m.pos[0], z: m.pos[2] } : null}
           viewFloor={viewFloor}
           label={m.userId === playerId ? undefined : `${m.name}${m.presence === 'offline' ? ' · ออฟไลน์' : ''}`}
-          onSync={sync}
+          onSync={online ? undefined : sync}
+          remote={online && m.userId !== playerId}
+          stream={online && m.userId === playerId}
+          startAsleep={online && (m.userId === playerId ? wake : m.presence === 'offline')}
         />
       ))}
     </>

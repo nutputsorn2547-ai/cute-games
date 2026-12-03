@@ -232,6 +232,16 @@ sb = await snap(B);
 check('removed member gets their own house back', sb.house.id === B.house && sb.members.length === 1);
 check("A's house no longer lists B", (await snap(A)).members.length === 1);
 
+// ---- beds follow the layout: storing your bed releases it, placing it again re-assigns it
+sa = await snap(A);
+const myBed = sa.members.find(m => m.user_id === A.id).bed_uid;
+const bedPl = sa.placements.find(p => p.uid === myBed);
+await rpc(A, 'save_layout', { p_expected_version: sa.house.layout_version, p_changes: [{ uid: myBed, placed: false }] });
+check('storing my bed releases it (fallback rest spot)', (await snap(A)).members.find(m => m.user_id === A.id).bed_uid === null);
+sa = await snap(A);
+await rpc(A, 'save_layout', { p_expected_version: sa.house.layout_version, p_changes: [{ uid: myBed, placed: true, floor: bedPl.floor, pos: bedPl.pos, q: bedPl.q, parent: null }] });
+check('placing it again gives it back to me', (await snap(A)).members.find(m => m.user_id === A.id).bed_uid === myBed);
+
 const failed = results.filter(x => !x.ok);
 console.log(`\n${results.length - failed.length}/${results.length} passed`);
 if (failed.length) console.log('FAILED:', failed.map(f => f.name).join(' | '));

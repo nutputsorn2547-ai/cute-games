@@ -14,7 +14,11 @@ npm test             # unit tests (timer, economy, save, grid/A*, character brai
 npm run build        # typecheck + build -> ../cozy/  (commit ../cozy ด้วย เพราะ GitHub Pages ไม่มีขั้น build)
 npx vite preview --port 4173 & node e2e/phase1.mjs http://127.0.0.1:4173/   # E2E ใน Chromium จริง
 node e2e/phase2.mjs http://127.0.0.1:4173/ [โฟลเดอร์ภาพ]                     # E2E Phase 2 (desktop + มือถือ touch)
-bash supabase/tests/run.sh   # ตรวจ SQL schema กับ PostgreSQL 16 ในเครื่อง (เตรียม Phase 3)
+npm run db:start     # Supabase ในเครื่อง (Docker): Postgres + Auth + Realtime + REST + Mailpit
+npm run db:reset     # ล้างแล้วลง migrations ใหม่ทั้งหมด
+npm run gen:config   # สร้าง supabase/migrations/*_config.sql จาก src/config (ราคา/บ้าน/ค่าตั้ง multiplayer)
+npm run test:server  # ทดสอบกติกา+ความปลอดภัยฝั่งเซิร์ฟเวอร์ ด้วยบัญชีจริง 3 บัญชี (Auth/RLS/RPC/Realtime)
+node e2e/phase3.mjs http://127.0.0.1:4173/ http://127.0.0.1:54321 <anonKey> [โฟลเดอร์ภาพ]   # E2E multiplayer หลายบัญชีหลายเบราว์เซอร์
 npm run models       # ปั้นโมเดลใหม่ด้วย Blender (ต้องมี bpy: BLENDER_PY=/path/to/python)
 ```
 
@@ -57,7 +61,18 @@ src/ui/             HUD, ตัวจับเวลา, เมนู, ธีม
   panels/           Focus, Stats, Settings, Actions, CharacterCreator, Wardrobe, Shop, Inventory, House, More
 e2e/phase1.mjs      ทดสอบ acceptance criteria ของ Phase 1 ในเบราว์เซอร์จริง
 e2e/phase2.mjs      ทดสอบ acceptance criteria ของ Phase 2 (ลากของด้วยเมาส์และ touch จริง)
-supabase/           SQL schema + RLS + RPC สำหรับ Phase 3 (ยังไม่เชื่อมกับเกม) + สคริปต์ทดสอบ
+src/config/multiplayer.ts  ค่าตั้ง multiplayer (timeout ออนไลน์, rate limit แชท, อายุคำเชิญ, ความถี่ส่งตำแหน่ง)
+src/net/            ชั้นออนไลน์ (Phase 3)
+  client.ts         Supabase client (URL + anon key เท่านั้น) จาก VITE_SUPABASE_* หรือ net-config.json
+  online.ts         บัญชี, snapshot จากเซิร์ฟเวอร์, heartbeat/สถานะ, Realtime channels, NetBridge ส่งทุก action ไป RPC
+  map.ts            แปลง snapshot -> SaveData ที่ฉากใช้อยู่แล้ว, diff การจัดห้อง -> save_layout
+  stream.ts         ส่งตำแหน่งตัวละคร (throttle) + interpolation ฝั่งรับ
+src/ui/Social.tsx   แชท, emote wheel, ปุ่มเพื่อน/แชท, สถานะการเชื่อมต่อ, หน้าต่าง "เล่นอยู่ที่อื่น"
+src/ui/panels/      + Account, Friends (เพื่อน/คำขอ/ค้นหา/Invitation Center), HouseOnline (สมาชิก/ค่าเช่า/กองกลาง/ประวัติ)
+public/net-config.json  ใส่ URL + anon key ของโปรเจกต์ Supabase เพื่อเปิดโหมดออนไลน์ (ว่าง = เล่นคนเดียว)
+supabase/migrations ตาราง + RLS + ฟังก์ชัน RPC (security definer ตรวจ auth.uid()) + config ที่ generate
+supabase/tests/security.mjs  ทดสอบกติกา/สิทธิ์/กันจ่ายซ้ำ ด้วยบัญชีจริงผ่าน API
+e2e/phase3.mjs      ทดสอบ 10 สถานการณ์ multiplayer ด้วยบัญชีแยก เบราว์เซอร์แยก
 ```
 
 ### การเพิ่ม content
@@ -99,10 +114,14 @@ supabase/           SQL schema + RLS + RPC สำหรับ Phase 3 (ยัง
 - เตรียมบ้านร่วม: ข้อมูลสมาชิกครบ, ออฟไลน์ -> เดินไปนอนเตียงตัวเอง, กลับมาออนไลน์ค่อยๆ ลุก, 1 เตียง 1 คน, ไม่มีเตียง -> มุมพัก (ตอนนี้เพื่อนร่วมบ้านเป็นแบบจำลองในเครื่อง)
 - Save v2 + migration จาก v1 (สำรองเซฟเดิมไว้ที่ `cozy-life:save:v1`)
 
-### Phase 3: Multiplayer — ยังไม่เริ่ม (ต้องมีโปรเจกต์ Supabase)
-Supabase Auth, เชื่อม `supabase/migrations` (ตาราง + RLS + RPC idempotent ที่ทดสอบกับ Postgres แล้ว) เข้ากับเกม,
-Realtime presence ในบ้านร่วม, แบ่งค่าเช่า 50:50 / % / fixed, สิทธิ์เจ้าของบ้าน/พื้นที่ส่วนกลาง
-`SaveRepository` ถูกออกแบบให้เพิ่ม `SupabaseSaveRepository` ได้โดยไม่แก้ UI
+### Phase 3: Multiplayer & Shared Life — เสร็จแล้ว (ต้องมีโปรเจกต์ Supabase เพื่อเปิดบนเว็บจริง)
+- บัญชี: สมัคร/เข้าสู่ระบบ/ออก/ลืมรหัสผ่าน, ชื่อผู้ใช้ไม่ซ้ำ, โปรไฟล์, นำข้อมูลเครื่องเข้าบัญชีได้ครั้งเดียว (เซฟ guest ไม่ถูกแตะ)
+- เพื่อน: ค้นหา, ขอ/รับ/ปฏิเสธ/ยกเลิก, ลบ, บล็อก, ปิดเสียงแชท, สถานะ ออนไลน์/ออฟไลน์/บ้านร่วม/โฟกัส/พัก แบบ realtime
+- คำเชิญ: ชวนจากรายชื่อเพื่อน, รหัส, ลิงก์ `?invite=CODE`; กันเชิญซ้ำ/บ้านเต็ม/หมดอายุ/อยู่หลายบ้าน, เจ้าของอนุมัติได้
+- บ้านร่วม realtime: ตำแหน่ง/ท่าทาง/อีโมตผ่าน Broadcast (ไม่เขียน DB ทุกเฟรม), เฟอร์นิเจอร์/ค่าเช่า/กองกลางผ่านเซิร์ฟเวอร์
+- ออฟไลน์: ตัวละครเดินไปนอนเตียงตัวเอง ห่มผ้า; กลับมาตื่นจากเตียงแล้วควบคุมได้; 1 ตัวละคร 1 ผู้ควบคุม
+- ค่าเช่าร่วม (เท่ากัน/%/กำหนดเอง), กองกลางบ้าน, สิทธิ์สมาชิก, ประวัติการจัดของ, แชท (กรองคำ+rate limit), อีโมต 7 แบบ
+- เปิดบนเว็บจริง: สร้างโปรเจกต์ Supabase → `supabase link` + `supabase db push` → ใส่ URL + anon key ใน `cozy/net-config.json`
 
 ### Phase 4: Expansion — ยังไม่เริ่ม
 เฟอร์นิเจอร์/บ้าน/เสื้อผ้าเพิ่ม, Achievement + Gems, Events, ท่าทางเพิ่ม

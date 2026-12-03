@@ -4,9 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BOTTOM_STYLES, type Appearance } from '../config/character';
 import { isPaused } from '../core/pomodoro';
+import { publishSelf, receiver, useOnline } from '../net/online';
+import type { Frame } from '../net/stream';
 import { useGame } from '../state/store';
 import { blendPose, restPose, samplePose, type AnimName, type Pose } from './animation/poses';
-import { CharacterBrain, type BrainInputs, type Prop } from './brain';
+import { CharacterBrain, type BrainInputs, type BrainOutput, type Prop } from './brain';
 import { MODEL_URLS, prepareClone, setMaterialColor } from './models';
 import { livePositions, othersOf } from './presence';
 import type { World } from './world';
@@ -130,7 +132,40 @@ function pickStart(world: World, others: { x: number; z: number; floor: number }
   return { floor: 0, x: p[0], z: p[1] };
 }
 
-const STATUS: Partial<Record<AnimName, string>> = { sleep: '💤', drinking: '☕', stretching: '🙆', yawn: '🥱', celebrate: '🎉' };
+const E2E = typeof location !== 'undefined' && location.search.includes('e2e');
+if (E2E) (window as unknown as { __cozyChars: Record<string, unknown> }).__cozyChars = {};
+
+const STATUS: Partial<Record<AnimName, string>> = {
+  sleep: '💤', drinking: '☕', stretching: '🙆', yawn: '🥱', celebrate: '🎉',
+  wave: '👋', wai: '🙏', clap: '👏', heart: '💖', smile: '😊',
+};
+
+/** Soft quilt laid over a sleeping character (child of the body, so it follows the lying pose). */
+function Blanket({ on, color }: { on: () => boolean; color: string }) {
+  const g = useRef<THREE.Group>(null);
+  const k = useRef(0);
+  useFrame((_, dt) => {
+    k.current += ((on() ? 1 : 0) - k.current) * (1 - Math.exp(-3 * dt));
+    const v = k.current;
+    if (!g.current) return;
+    g.current.visible = v > 0.02;
+    // unfolds from the feet up to the chest
+    g.current.scale.set(1, Math.max(0.01, v), 1);
+  });
+  return (
+    <group ref={g} visible={false}>
+      <mesh position={[0, 0.36, 0.2]} castShadow>
+        <boxGeometry args={[0.86, 0.74, 0.16]} />
+        <meshStandardMaterial color={color} roughness={0.95} />
+      </mesh>
+      {/* folded top edge */}
+      <mesh position={[0, 0.74, 0.23]} castShadow>
+        <boxGeometry args={[0.9, 0.12, 0.2]} />
+        <meshStandardMaterial color="#fffaf2" roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
 
 export interface CharacterProps {
   id: string;
@@ -145,6 +180,12 @@ export interface CharacterProps {
   viewFloor: number;
   label?: string;
   onSync?: (id: string, s: { floor: number; pos: [number, number, number]; activity: string }) => void;
+  /** online: another real player, driven by their broadcast state (and by the brain while offline) */
+  remote?: boolean;
+  /** begin asleep in the own bed (offline housemate / the player coming back online) */
+  startAsleep?: boolean;
+  /** online: the local player's state is broadcast to housemates */
+  stream?: boolean;
 }
 
 /** A character living in the house, driven by its own brain. */
@@ -155,7 +196,11 @@ export function HouseCharacter(props: CharacterProps) {
   const body = useRef<THREE.Group>(null);
   const bubble = useRef<THREE.Group>(null);
   // a new arrival never appears on top of someone: start on a free cell away from the others
-  const brain = useMemo(() => new CharacterBrain(world, Math.random, props.start ?? pickStart(world, othersOf(id))), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const brain = useMemo(() => {
+    const b = new CharacterBrain(world, Math.random, props.start ?? pickStart(world, othersOf(id)));
+    if (props.startAsleep) b.startAsleep(props.bedUid, props.restIndex);
+    return b;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => brain.setWorld(world), [brain, world]);
   useEffect(() => {
     if (import.meta.env.DEV && player) (window as unknown as { __brain: CharacterBrain }).__brain = brain;
@@ -166,6 +211,12 @@ export function HouseCharacter(props: CharacterProps) {
   const [status, setStatus] = useState<AnimName>('idle');
   const [hidden, setHidden] = useState(false);
   const lastSync = useRef(0);
+  const streamed = useRef<Frame | null>(null);
+  const said = useOnline(s => s.said[id]);
+  const [, bump] = useState(0);
+  // speech bubble disappears after a while
+  useEffect(() => { if (!said) return; const t = setTimeout(() => bump(x => x + 1), 6000); return () => clearTimeout(t); }, [said]);
+  const lying = useRef(false);
 
   useFrame((_, dt) => {
     const g = useGame.getState();
@@ -174,10 +225,29 @@ export function HouseCharacter(props: CharacterProps) {
     const inputs: BrainInputs = player
       ? { phase: timer.phase, paused: isPaused(timer), activity: timer.activity, celebrateAt: g.celebrateAt, command: g.command, now: Date.now(), bedUid: P.bedUid, restIndex: P.restIndex, others: othersOf(id) }
       : { phase: 'idle', paused: false, activity: 'reading', celebrateAt: 0, command: null, now: Date.now(), presence: P.presence, bedUid: P.bedUid, restIndex: P.restIndex, others: othersOf(id) };
-    // sub-step so slow devices (or a long frame) keep real-time pace without skipping path corners
-    let left = Math.min(dt, 1.5);
-    let out = brain.update(Math.min(left, 0.1), inputs);
-    for (left -= 0.1; left > 0; left -= 0.1) out = brain.update(Math.min(left, 0.1), inputs);
+    let out: BrainOutput;
+    const f = P.remote && P.presence === 'online' ? receiver.sample(id, Date.now()) : null;
+    if (f) {
+      // another player's own state, interpolated
+      streamed.current = f;
+      out = { x: f.x, y: f.y, z: f.z, yaw: f.yaw, floor: f.floor, lie: f.lie, anim: f.anim, prop: f.prop, mode: f.lie > 0.5 ? 'lying' : f.anim === 'sit' || f.anim === 'typing' || f.anim === 'reading' ? 'seated' : 'free', moving: f.anim === 'walk' };
+    } else {
+      if (streamed.current) {
+        // stream ended (went offline / connection lost): continue from where they were last seen
+        const l = streamed.current;
+        streamed.current = null;
+        brain.placeAt(l.x, l.z, l.floor);
+      }
+      // online but nothing received yet: stand still (never invent movement for a real player)
+      if (P.remote && P.presence === 'online') inputs.hold = true;
+      // sub-step so slow devices (or a long frame) keep real-time pace without skipping path corners
+      let left = Math.min(dt, 1.5);
+      out = brain.update(Math.min(left, 0.1), inputs);
+      for (left -= 0.1; left > 0; left -= 0.1) out = brain.update(Math.min(left, 0.1), inputs);
+    }
+    if (P.stream) publishSelf({ x: out.x, y: out.y, z: out.z, yaw: out.yaw, lie: out.lie, floor: out.floor, anim: out.anim, prop: out.prop });
+    lying.current = out.mode === 'lying' && out.anim === 'sleep';
+    if (E2E) (window as unknown as { __cozyChars: Record<string, unknown> }).__cozyChars[id] = { x: out.x, y: out.y, z: out.z, lie: out.lie, anim: out.anim, floor: out.floor, streamed: !!f };
     livePositions.set(id, { x: out.x, z: out.z, floor: out.floor });
     const r = root.current, bd = body.current;
     if (!r || !bd) return;
@@ -203,16 +273,19 @@ export function HouseCharacter(props: CharacterProps) {
   });
 
   const icon = STATUS[status];
+  const bubbleText = said && Date.now() - said.at < 6000 ? said.body : null;
   return (
     <group ref={root} name={`character:${id}`}>
       <group ref={body}>
         <primitive object={model} />
+        <Blanket on={() => lying.current} color={appearance.top.color} />
       </group>
       <group ref={bubble}>
-        {!hidden && (icon || props.label) && (
+        {!hidden && (icon || props.label || bubbleText) && (
           <Html center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
             <div className="flex flex-col items-center gap-0.5">
-              {icon && <div className={`bubble ${status === 'sleep' ? 'bubble-zzz' : ''}`}>{icon}</div>}
+              {bubbleText && <div className="max-w-44 rounded-2xl bg-card px-2.5 py-1 text-center text-xs text-text shadow" data-testid={`say-${id}`}>{bubbleText}</div>}
+              {icon && <div className={`bubble ${status === 'sleep' ? 'bubble-zzz' : ''}`} data-testid={`emote-${id}`} data-anim={status}>{icon}</div>}
               {props.label && <div className="whitespace-nowrap rounded-full bg-card/90 px-2 py-0.5 text-[11px] font-medium text-text shadow">{props.label}</div>}
             </div>
           </Html>
