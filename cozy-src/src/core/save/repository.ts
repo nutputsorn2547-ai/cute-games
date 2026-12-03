@@ -1,0 +1,75 @@
+/**
+ * Storage abstraction. Phase 1 saves to localStorage; Phase 3 adds a Supabase
+ * implementation of the same interface (server stays the source of truth for
+ * coins, the local copy becomes a cache).
+ */
+import { migrate, type SaveData } from './schema';
+
+export interface SaveRepository {
+  load(): Promise<{ data: SaveData | null; warning?: string }>;
+  save(data: SaveData): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface KV {
+  getItem(k: string): string | null;
+  setItem(k: string, v: string): void;
+  removeItem(k: string): void;
+}
+
+export const SAVE_KEY = 'cozy-life:save';
+const BACKUP_KEY = 'cozy-life:save:backup';
+
+export class LocalSaveRepository implements SaveRepository {
+  constructor(private kv: KV, private now: () => number = Date.now) {}
+
+  async load(): Promise<{ data: SaveData | null; warning?: string }> {
+    let text: string | null = null;
+    try {
+      text = this.kv.getItem(SAVE_KEY);
+    } catch {
+      return { data: null, warning: 'เบราว์เซอร์นี้ไม่อนุญาตให้บันทึกข้อมูล (เช่น โหมดไม่ระบุตัวตน) ความคืบหน้าจะหายเมื่อปิดหน้า' };
+    }
+    if (!text) return this.loadBackup(null);
+    try {
+      return { data: migrate(JSON.parse(text), this.now()) };
+    } catch (e) {
+      try { this.kv.setItem(`${SAVE_KEY}:corrupt:${this.now()}`, text); } catch { /* storage full */ }
+      return this.loadBackup(`ไฟล์เซฟเสียหาย (${(e as Error).message}) เก็บสำเนาไว้แล้ว`);
+    }
+  }
+
+  private loadBackup(warning: string | null): { data: SaveData | null; warning?: string } {
+    try {
+      const b = this.kv.getItem(BACKUP_KEY);
+      if (b) {
+        const data = migrate(JSON.parse(b), this.now());
+        return { data, warning: warning ? `${warning} · กู้คืนจากสำเนาสำรองล่าสุด` : undefined };
+      }
+    } catch { /* ignore broken backup */ }
+    return { data: null, warning: warning ?? undefined };
+  }
+
+  async save(data: SaveData): Promise<void> {
+    const text = JSON.stringify({ ...data, updatedAt: this.now() });
+    try {
+      const prev = this.kv.getItem(SAVE_KEY);
+      this.kv.setItem(SAVE_KEY, text);
+      if (prev) this.kv.setItem(BACKUP_KEY, prev);
+    } catch (e) {
+      throw new Error(`บันทึกไม่สำเร็จ: ${(e as Error).message}`);
+    }
+  }
+
+  async clear(): Promise<void> {
+    this.kv.removeItem(SAVE_KEY);
+    this.kv.removeItem(BACKUP_KEY);
+  }
+}
+
+export class MemoryKV implements KV {
+  map = new Map<string, string>();
+  getItem(k: string) { return this.map.get(k) ?? null; }
+  setItem(k: string, v: string) { this.map.set(k, v); }
+  removeItem(k: string) { this.map.delete(k); }
+}
