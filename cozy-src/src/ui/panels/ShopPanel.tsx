@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { FURNITURE_LIST, SHOP_CATEGORIES, type ShopCategory } from '../../config/furniture';
+import { SHOP_LIST as FURNITURE_LIST, SHOP_CATEGORIES, type ShopCategory } from '../../config/furniture';
 import { itemLockReason } from '../../core/shop';
 import { uid } from '../../lib/feedback';
 import { myPerms, useOnline } from '../../net/online';

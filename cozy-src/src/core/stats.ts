@@ -9,6 +9,10 @@ export interface SessionRecord {
   startedAt: number;
   endedAt: number;
   coins: number;
+  /** keystrokes typed in the game while focusing at the computer (count only, never the keys) */
+  keys?: number;
+  /** focus reward multiplier from food effects (Phase 4) */
+  factor?: number;
 }
 
 export interface FocusStats {

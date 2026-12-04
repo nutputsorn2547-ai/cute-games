@@ -12,7 +12,9 @@
 export type AnimName =
   | 'idle' | 'walk' | 'sit' | 'typing' | 'reading' | 'drinking' | 'stretching' | 'yawn' | 'sleep' | 'celebrate' | 'lookAround'
   // social emotes (Phase 3)
-  | 'wave' | 'wai' | 'clap' | 'heart' | 'smile';
+  | 'wave' | 'wai' | 'clap' | 'heart' | 'smile'
+  // daily life (Phase 4)
+  | 'phone' | 'phoneStand' | 'watch' | 'gaming' | 'paint' | 'chess' | 'knit' | 'garden' | 'cook' | 'eat' | 'petting' | 'hungry';
 
 export type V3 = [number, number, number];
 
@@ -181,6 +183,115 @@ const ANIMS: Record<AnimName, (t: number, p: Pose) => void> = {
     p.chest[2] = 0.05 * S(t * 2.2);
     p.eyes = 0.25;
     p.mouth = 2.2;
+  },
+  // ------------------------------------------------------------ daily life (Phase 4)
+  /** seated, phone in both hands, thumbs scrolling, a giggle now and then */
+  phone(t, p) {
+    ANIMS.sit(t, p);
+    p.armL = [-1.25, 0, 0.42];
+    p.armR = [-1.3 + 0.04 * S(t * 6), 0, -0.4];
+    p.head[0] = 0.34;
+    p.chest[0] = 0.12;
+    const giggle = S(t * 0.5) > 0.9;
+    p.mouth = giggle ? 2 : 1.1;
+    p.eyes = giggle ? 0.35 : 1;
+  },
+  phoneStand(t, p) {
+    ANIMS.idle(t, p);
+    p.armL = [-1.25, 0, 0.42];
+    p.armR = [-1.3 + 0.04 * S(t * 6), 0, -0.4];
+    p.head[0] = 0.32;
+  },
+  /** leaning back on the sofa watching, laughing at the funny bits */
+  watch(t, p) {
+    ANIMS.sit(t, p);
+    p.chest[0] = -0.12;
+    p.head[0] = -0.06 + 0.02 * S(t * 0.7);
+    p.armL = [-0.4, 0, 0.25];
+    p.armR = [-0.4, 0, -0.25];
+    const laugh = S(t * 0.42) > 0.88;
+    if (laugh) { p.chest[0] = -0.05 + 0.05 * S(t * 18); p.mouth = 2.3; p.eyes = 0.3; }
+  },
+  gaming(t, p) {
+    ANIMS.typing(t * 1.6, p);
+    p.chest[2] = 0.08 * S(t * 1.3);
+    p.head[2] = 0.1 * S(t * 1.3);
+    p.mouth = S(t * 0.6) > 0.8 ? 2 : 1.2;
+  },
+  /** standing at the easel: brush strokes with the right hand, palette in the left */
+  paint(t, p) {
+    ANIMS.idle(t, p);
+    p.armL = [-0.9, 0, 0.5];
+    const stroke = S(t * 2.6);
+    p.armR = [-1.6 + 0.25 * stroke, 0, -0.25 + 0.2 * S(t * 1.3)];
+    p.head[0] = 0.05;
+    p.head[1] = 0.12 * S(t * 0.4);
+  },
+  /** chin on hand, thinking, then a move */
+  chess(t, p) {
+    ANIMS.sit(t, p);
+    p.chest[0] = 0.2;
+    p.head[0] = 0.25;
+    const c = t % 8;
+    if (c < 6) { p.armL = [-1.9, 0, 0.55]; p.armR = [-0.9, 0, -0.2]; p.head[2] = 0.08; }
+    else { const k = S(((c - 6) / 2) * Math.PI); p.armR = [-0.9 - 0.7 * k, 0, -0.2]; p.armL = [-0.6, 0, 0.2]; }
+  },
+  knit(t, p) {
+    ANIMS.sit(t, p);
+    p.armL = [-1.15 + 0.08 * S(t * 7), 0, 0.42];
+    p.armR = [-1.15 + 0.08 * S(t * 7 + Math.PI), 0, -0.42];
+    p.head[0] = 0.3;
+    p.chest[0] = 0.1;
+  },
+  /** leaning over the potting table, digging and patting the soil */
+  garden(t, p) {
+    ANIMS.idle(t, p);
+    p.chest[0] = 0.3;
+    p.head[0] = 0.25;
+    const dig = S(t * 3);
+    p.armR = [-1.0 + 0.3 * dig, 0, -0.2];
+    p.armL = [-0.9 - 0.15 * dig, 0, 0.25];
+  },
+  /** stirring the pan */
+  cook(t, p) {
+    ANIMS.idle(t, p);
+    p.chest[0] = 0.12;
+    p.head[0] = 0.18;
+    p.armR = [-1.2 + 0.12 * S(t * 5), 0.15 * S(t * 5 + 1.5), -0.25];
+    p.armL = [-0.95, 0, 0.3];
+  },
+  /** seated meal: spoon to mouth, chewing */
+  eat(t, p) {
+    ANIMS.sit(t, p);
+    const c = (t % 2.4) / 2.4;
+    const bite = c < 0.35 ? Math.min(1, c / 0.15) : c < 0.5 ? 1 - (c - 0.35) / 0.15 : 0;
+    p.armL = [-1.0, 0, 0.35];
+    p.armR = [-0.9 - 1.0 * bite, 0, -0.2 - 0.3 * bite];
+    p.head[0] = 0.12 - 0.12 * bite;
+    p.mouth = bite > 0.6 ? 2 : 1 + 0.5 * Math.abs(S(t * 9));
+    p.eyes = c > 0.5 && c < 0.8 ? 0.35 : 1;
+  },
+  /** crouching down to pet an animal */
+  petting(t, p) {
+    p.lift = -0.14;
+    p.legL = [-0.9, 0, 0];
+    p.legR = [-0.9, 0, 0];
+    p.chest[0] = 0.35;
+    p.head[0] = 0.2;
+    p.armR = [-1.0 + 0.25 * S(t * 4), 0, -0.1];
+    p.armL = [-0.4, 0, 0.15];
+    p.eyes = 0.35;
+    p.mouth = 1.8;
+  },
+  /** hand on the tummy, a sad little sway */
+  hungry(t, p) {
+    ANIMS.idle(t, p);
+    p.armL = [-0.75, 0, 0.6];
+    p.armR = [-0.7, 0, -0.55];
+    p.head[0] = 0.22;
+    p.head[2] = 0.1 * S(t * 1.5);
+    p.eyes = 0.6;
+    p.mouth = 0.7;
   },
 };
 

@@ -439,4 +439,332 @@ for fn in (bed_cloud, desk_small, stool, armchair, laptop, dresser, beanbag, cof
 for fn in (bed, desk, chair, computer, wardrobe, bookshelf, plant, rug, lamp_desk, clock, mug, book, sofa):
     fn()
 
+
+# ---------------------------------------------------------------- Phase 4: daily life
+TILE = mat('Tile', '#f4f7f6', 0.4)
+TILE_B = mat('TileBlue', '#a9cfe6', 0.4)
+SAGE = mat('Paint', '#ffd6a5', 0.6)          # same recolorable name as the other kitchen units
+CERAMIC = mat('Ceramic', '#fffaf0', 0.3)
+CLAY = mat('Clay', '#c98a62', 0.85)
+STONE = mat('Stone', '#9c958f', 0.8)
+IRON = mat('Iron', '#45414a', 0.45, metal=0.3)
+COPPER = mat('Copper', '#d99368', 0.4, metal=0.3)
+FLAME = mat('Flame', '#7fc2ff', 0.3, emit=1.2)
+TVSCREEN = mat('TVScreen', '#3a4a66', 0.25, emit=0.25)
+CANVAS = mat('Canvas', '#fffdf6', 0.95)       # recolorable (crafted paintings)
+YARN = mat('Yarn', '#f6a6c1', 1.0)            # recolorable (knitted doll)
+YARN2 = mat('Yarn2', '#fbd3e1', 1.0)
+GLASS = mat('Glass', '#dff3ff', 0.05)
+CHESS_W = mat('ChessW', '#fff8ec', 0.5)
+CHESS_B = mat('ChessB', '#5b4a44', 0.5)
+CUSHION = mat('Cushion', '#ffe0a3', 1.0)
+FEED = mat('Feed', '#c58b4e', 0.9)
+SAND = mat('Sand', '#f1dfb4', 1.0)
+BASIL = mat('Basil', '#4f9c5c', 0.8)
+CHILI = mat('Chili', '#e2524f', 0.6)
+
+
+def kitchen_en():
+    # English country kitchen: painted cabinets, butcher-block top, ceramic sink, range with hob, tiles
+    p = [rbox('cab', (1.6, 0.6, 0.82), (0, 0.02, 0.45), SAGE, 0.03),
+         rbox('plinth', (1.56, 0.56, 0.06), (0, 0.03, 0.03), WOOD_D, 0.01),
+         rbox('top', (1.66, 0.66, 0.06), (0, 0, 0.89), WOOD_L, 0.02),
+         rbox('splash', (1.66, 0.04, 0.5), (0, 0.31, 1.17), TILE, 0.01)]
+    for i in range(6):
+        for j in range(3):
+            p.append(rbox('tile', (0.25, 0.01, 0.14), (-0.69 + i * 0.276, 0.285, 0.99 + j * 0.16), TILE_B if (i + j) % 2 else TILE, 0.004))
+    # doors with cup handles
+    for x in (-0.6, -0.2, 0.2):
+        p.append(rbox('door', (0.36, 0.02, 0.62), (x, -0.29, 0.44), PAINT2, 0.02))
+        p.append(rbox('handle', (0.1, 0.02, 0.02), (x, -0.31, 0.7), COPPER, 0.008))
+    # range: oven door + hob
+    p += [rbox('oven', (0.36, 0.02, 0.5), (0.6, -0.29, 0.4), mat('OvenGlass', '#5b5560', 0.2), 0.02),
+          rbox('ovenh', (0.3, 0.03, 0.025), (0.6, -0.32, 0.7), COPPER, 0.01)]
+    for dx in (-0.1, 0.1):
+        for dy in (-0.1, 0.12):
+            p.append(cyl('burner', 0.075, 0.012, (0.6 + dx, dy, 0.925), BURNER, verts=16, bevel=0.004))
+    # belfast sink + tap
+    p += [rbox('sink', (0.46, 0.4, 0.16), (-0.45, -0.05, 0.86), CERAMIC, 0.04),
+          rbox('basin', (0.38, 0.32, 0.02), (-0.45, -0.05, 0.935), WATER, 0.008),
+          cyl('tap', 0.015, 0.22, (-0.45, 0.2, 1.03), COPPER, verts=8, bevel=0.005),
+          rbox('spout', (0.03, 0.14, 0.025), (-0.45, 0.13, 1.13), COPPER, 0.01),
+          # kettle + bread board
+          cyl('kettle', 0.08, 0.14, (0.15, 0.05, 0.99), mat('Kettle', '#e88f8f', 0.4), verts=16, bevel=0.04),
+          torus('kh', 0.05, 0.01, (0.15, 0.05, 1.08), STEEL, rot=(deg(90), 0, 0), maj_seg=12, min_seg=6),
+          rbox('board', (0.3, 0.2, 0.025), (-0.05, -0.1, 0.93), WOOD, 0.01),
+          ball('loaf', 1.0, (-0.05, -0.1, 0.97), mat('Bread', '#e7b47a', 0.9), scale=(0.11, 0.07, 0.05), seg=14, rings=8)]
+    return join('kitchen_en', p)
+
+
+def kitchen_th():
+    # Thai kitchen: tiled concrete counter, two gas burners with a wok, clay mortar, hanging ladles
+    p = [rbox('counter', (1.6, 0.62, 0.84), (0, 0.02, 0.42), TILE, 0.02),
+         rbox('top', (1.64, 0.66, 0.05), (0, 0, 0.865), mat('Granite', '#d9d4cc', 0.5), 0.015)]
+    for i in range(8):
+        for j in range(4):
+            if (i + j) % 2:
+                p.append(rbox('t', (0.19, 0.01, 0.19), (-0.7 + i * 0.2, -0.295, 0.12 + j * 0.2), TILE_B, 0.003))
+    # open shelf with pots underneath
+    p += [rbox('gap', (0.6, 0.02, 0.5), (0.45, -0.3, 0.42), WOOD_D, 0.01),
+          cyl('pot1', 0.12, 0.16, (0.32, -0.08, 0.35), CLAY, verts=16, bevel=0.03),
+          cyl('pot2', 0.1, 0.13, (0.58, -0.08, 0.33), STEEL, verts=16, bevel=0.02),
+          # burners + wok
+          rbox('hob', (0.7, 0.4, 0.06), (0.4, -0.02, 0.92), IRON, 0.02)]
+    for x in (0.23, 0.57):
+        p.append(torus('ring', 0.08, 0.012, (x, -0.02, 0.955), IRON, maj_seg=16, min_seg=6))
+        p.append(cyl('flame', 0.05, 0.01, (x, -0.02, 0.955), FLAME, verts=12, bevel=0.003))
+    p += [ball('wok', 1.0, (0.23, -0.02, 1.02), IRON, scale=(0.19, 0.19, 0.07), seg=20, rings=10),
+          cyl('wokh', 0.015, 0.2, (0.07, -0.02, 1.06), WOOD_D, verts=8, rot=(0, deg(90), 0), bevel=0.005),
+          # clay mortar + pestle, chilli + basil
+          cone('mortar', 0.1, 0.13, 0.13, (-0.45, -0.05, 0.955), CLAY, verts=16, bevel=0.02),
+          cyl('pestle', 0.018, 0.18, (-0.42, -0.05, 1.05), WOOD, verts=8, rot=(deg(20), 0, 0), bevel=0.008),
+          ball('chili1', 1.0, (-0.2, -0.15, 0.905), CHILI, scale=(0.05, 0.012, 0.012), seg=8, rings=6),
+          ball('chili2', 1.0, (-0.18, -0.12, 0.905), CHILI, scale=(0.045, 0.012, 0.012), seg=8, rings=6, rot=(0, 0, 0.5)),
+          ball('basil', 1.0, (-0.1, 0.05, 0.92), BASIL, scale=(0.08, 0.06, 0.04), seg=10, rings=6),
+          # back rail with hanging tools
+          rbox('wall', (1.64, 0.04, 0.55), (0, 0.31, 1.16), TILE, 0.01),
+          cyl('rail', 0.012, 1.3, (0, 0.27, 1.3), STEEL, verts=8, rot=(0, deg(90), 0), bevel=0.004)]
+    for x in (-0.5, -0.3, -0.1):
+        p.append(cyl('tool', 0.01, 0.25, (x, 0.26, 1.17), WOOD_D, verts=6, bevel=0.003))
+        p.append(ball('ladle', 1.0, (x, 0.25, 1.04), STEEL, scale=(0.045, 0.045, 0.02), seg=10, rings=6))
+    return join('kitchen_th', p)
+
+
+def wok():
+    p = [ball('pan', 1.0, (0, 0, 0.06), IRON, scale=(0.17, 0.17, 0.06), seg=20, rings=10),
+         cyl('rim', 0.17, 0.01, (0, 0, 0.1), IRON, verts=24, bevel=0.003),
+         cyl('handle', 0.016, 0.2, (0.25, 0, 0.1), WOOD_D, verts=8, rot=(0, deg(90), 0), bevel=0.006),
+         ball('food', 1.0, (0, 0, 0.09), mat('Stirfry', '#e9a85a', 0.8), scale=(0.11, 0.11, 0.025), seg=12, rings=6),
+         ball('green', 1.0, (0.03, 0.02, 0.105), BASIL, scale=(0.04, 0.03, 0.012), seg=8, rings=6)]
+    return join('wok', p)
+
+
+def gas_stove():
+    p = [rbox('body', (0.52, 0.32, 0.1), (0, 0, 0.05), STEEL, 0.02),
+         rbox('top', (0.5, 0.3, 0.01), (0, 0, 0.105), IRON, 0.004),
+         rbox('knobs', (0.4, 0.02, 0.04), (0, -0.165, 0.05), DARK, 0.008)]
+    for x in (-0.13, 0.13):
+        p.append(torus('ring', 0.06, 0.01, (x, 0, 0.12), IRON, maj_seg=14, min_seg=6))
+        p.append(cyl('flame', 0.04, 0.008, (x, 0, 0.118), FLAME, verts=12, bevel=0.003))
+        p.append(ball('knob', 0.018, (x, -0.18, 0.05), STEEL, seg=8, rings=6))
+    p.append(cyl('pot', 0.09, 0.1, (0.13, 0, 0.18), mat('PotRed', '#ef8f86', 0.5), verts=16, bevel=0.02))
+    return join('gas_stove', p)
+
+
+def tv():
+    p = [rbox('stand', (1.2, 0.42, 0.42), (0, 0.02, 0.23), WOOD, 0.04),
+         rbox('shelf', (1.1, 0.02, 0.3), (0, -0.19, 0.23), WOOD_D, 0.01),
+         rbox('foot', (0.3, 0.18, 0.03), (0, 0.06, 0.455), METAL, 0.01),
+         rbox('neck', (0.06, 0.04, 0.14), (0, 0.08, 0.53), METAL, 0.015),
+         rbox('frame', (1.02, 0.06, 0.6), (0, 0.06, 0.86), mat('TVFrame', '#4b4650', 0.4), 0.03, 4),
+         rbox('screen', (0.94, 0.01, 0.52), (0, 0.025, 0.86), TVSCREEN, 0.006),
+         ball('cat', 1.0, (0.35, 0.0, 0.83), mat('TVPic', '#ffd6a5', 0.3, emit=0.6), scale=(0.08, 0.01, 0.07), seg=10, rings=6),
+         ball('sun', 0.06, (-0.3, 0.0, 1.0), mat('TVPic2', '#fff1b8', 0.3, emit=0.6), scale=(1, 0.15, 1), seg=10, rings=6),
+         rbox('console', (0.24, 0.16, 0.05), (-0.3, -0.04, 0.47), WHITE, 0.015)]
+    return join('tv', p)
+
+
+def sofa_big():
+    p = [rbox('base', (2.1, 0.88, 0.3), (0, 0, 0.25), SOFA, 0.1, 4),
+         rbox('back', (2.1, 0.24, 0.55), (0, 0.32, 0.6), SOFA, 0.11, 4),
+         rbox('armL', (0.24, 0.88, 0.4), (-0.95, 0, 0.47), SOFA, 0.11, 4),
+         rbox('armR', (0.24, 0.88, 0.4), (0.95, 0, 0.47), SOFA, 0.11, 4)]
+    for x in (-0.55, 0, 0.55):
+        p.append(rbox('cush', (0.55, 0.66, 0.14), (x, -0.08, 0.46), SOFA2, 0.06, 4))
+    p += [rbox('pillow1', (0.36, 0.12, 0.32), (-0.62, 0.15, 0.68), CUSHION, 0.06, 4, rot=(deg(-12), 0, deg(8))),
+          rbox('pillow2', (0.34, 0.12, 0.3), (0.62, 0.15, 0.67), FABRIC2, 0.06, 4, rot=(deg(-12), 0, deg(-8)))]
+    for x in (-0.95, 0.95):
+        for y in (-0.33, 0.33):
+            p.append(cyl('foot', 0.04, 0.1, (x, y, 0.05), WOOD_D, verts=10))
+    return join('sofa_big', p)
+
+
+def easel():
+    import math
+    p = [cyl('legL', 0.02, 1.5, (-0.25, 0.05, 0.72), WOOD, verts=8, rot=(deg(-6), deg(-9), 0), bevel=0.006),
+         cyl('legR', 0.02, 1.5, (0.25, 0.05, 0.72), WOOD, verts=8, rot=(deg(-6), deg(9), 0), bevel=0.006),
+         cyl('legB', 0.018, 1.45, (0, 0.28, 0.68), WOOD, verts=8, rot=(deg(18), 0, 0), bevel=0.006),
+         rbox('ledge', (0.6, 0.08, 0.03), (0, -0.02, 0.62), WOOD_D, 0.01),
+         rbox('canvas', (0.56, 0.03, 0.62), (0, 0.0, 0.95), CANVAS, 0.012),
+         ball('blob1', 1.0, (-0.1, -0.02, 1.02), mat('Paint1', '#f4a3b5', 0.8), scale=(0.1, 0.01, 0.08), seg=10, rings=6),
+         ball('blob2', 1.0, (0.1, -0.02, 0.88), mat('Paint3', '#9fd0e8', 0.8), scale=(0.12, 0.01, 0.07), seg=10, rings=6),
+         ball('blob3', 0.05, (0.12, -0.02, 1.1), mat('Paint4', '#ffe08a', 0.8), scale=(1, 0.2, 1), seg=10, rings=6),
+         # palette on the ledge
+         ball('palette', 1.0, (0.18, -0.05, 0.645), WOOD_L, scale=(0.1, 0.07, 0.01), seg=14, rings=6)]
+    for i, m in enumerate(('#f4a3b5', '#9fd0e8', '#ffe08a', '#b6dba0')):
+        a = i / 4 * math.tau
+        p.append(ball('dab', 0.014, (0.18 + math.cos(a) * 0.05, -0.05 + math.sin(a) * 0.035, 0.655), mat(f'Dab{i}', m, 0.6), seg=6, rings=4))
+    return join('easel', p)
+
+
+def chess_table():
+    # small table with a board (back) and a stool in front: the character sits on the stool
+    p = [cyl('top', 0.32, 0.04, (0, 0.22, 0.6), WOOD, verts=24, bevel=0.015),
+         cyl('stem', 0.04, 0.56, (0, 0.22, 0.3), WOOD_D, verts=10, bevel=0.01),
+         cyl('foot', 0.2, 0.03, (0, 0.22, 0.015), WOOD_D, verts=20, bevel=0.01),
+         rbox('board', (0.36, 0.36, 0.02), (0, 0.22, 0.63), CHESS_W, 0.006)]
+    for i in range(4):
+        for j in range(4):
+            if (i + j) % 2:
+                p.append(rbox('sq', (0.088, 0.088, 0.004), (-0.132 + i * 0.088, 0.088 + j * 0.088, 0.641), CHESS_B, 0.001))
+    for k, (x, y) in enumerate(((-0.13, 0.1), (-0.04, 0.12), (0.06, 0.1), (0.12, 0.33), (-0.08, 0.34), (0.02, 0.31))):
+        m = CHESS_W if k < 3 else CHESS_B
+        p.append(cone('piece', 0.02, 0.008, 0.05, (x, y, 0.665), m, verts=10, bevel=0.004))
+        p.append(ball('ph', 0.013, (x, y, 0.698), m, seg=8, rings=6))
+    # stool
+    p += [cyl('seat', 0.2, 0.06, (0, -0.32, 0.44), CUSHION, verts=20, bevel=0.025)]
+    for a in (0, 2.1, 4.2):
+        import math
+        p.append(cyl('sleg', 0.022, 0.41, (math.cos(a) * 0.13, -0.32 + math.sin(a) * 0.13, 0.205), WOOD_D, verts=8, bevel=0.006))
+    return join('chess_table', p)
+
+
+def knit_corner():
+    # rocking chair + yarn basket: knitting corner
+    p = [rbox('seat', (0.56, 0.5, 0.07), (0, 0, 0.4), WOOD, 0.03),
+         rbox('cushion', (0.5, 0.46, 0.07), (0, -0.01, 0.46), YARN2, 0.035, 4),
+         rbox('back', (0.56, 0.06, 0.6), (0, 0.24, 0.75), WOOD, 0.03),
+         rbox('backc', (0.46, 0.05, 0.42), (0, 0.2, 0.74), YARN2, 0.03, 4),
+         rbox('armL', (0.06, 0.46, 0.05), (-0.3, 0, 0.62), WOOD_D, 0.02),
+         rbox('armR', (0.06, 0.46, 0.05), (0.3, 0, 0.62), WOOD_D, 0.02)]
+    for x in (-0.24, 0.24):
+        for y in (-0.18, 0.18):
+            p.append(cyl('leg', 0.022, 0.4, (x, y, 0.2), WOOD_D, verts=8, bevel=0.006))
+    # basket with yarn balls
+    p += [cyl('basket', 0.15, 0.16, (0.48, -0.12, 0.08), mat('Wicker', '#d8b27c', 0.95), verts=16, bevel=0.03),
+          ball('yarn1', 0.07, (0.45, -0.1, 0.19), YARN, seg=12, rings=8),
+          ball('yarn2', 0.06, (0.53, -0.16, 0.18), mat('YarnB', '#9fd0e8', 1.0), seg=12, rings=8),
+          ball('yarn3', 0.055, (0.5, -0.04, 0.2), mat('YarnY', '#ffe08a', 1.0), seg=12, rings=8)]
+    # footstool
+    p += [rbox('stool', (0.36, 0.28, 0.2), (0, -0.48, 0.1), YARN2, 0.07, 4)]
+    return join('knit_corner', p)
+
+
+def garden_table():
+    p = [rbox('top', (1.0, 0.5, 0.05), (0, 0, 0.8), WOOD_L, 0.02),
+         rbox('shelf', (0.92, 0.44, 0.03), (0, 0, 0.25), WOOD, 0.01),
+         rbox('soilbox', (0.4, 0.3, 0.08), (-0.25, 0.0, 0.86), WOOD_D, 0.015),
+         rbox('soil', (0.36, 0.26, 0.02), (-0.25, 0.0, 0.9), SOIL, 0.006),
+         cone('pot1', 0.06, 0.075, 0.1, (0.15, 0.08, 0.875), POT, verts=14, bevel=0.012),
+         ball('sprout', 1.0, (0.15, 0.08, 0.95), LEAF, scale=(0.05, 0.05, 0.04), seg=10, rings=6),
+         cone('pot2', 0.05, 0.065, 0.09, (0.33, -0.08, 0.87), POT, verts=14, bevel=0.012),
+         ball('succ', 1.0, (0.33, -0.08, 0.93), CACTUS, scale=(0.05, 0.05, 0.03), seg=10, rings=6),
+         ball('jar', 1.0, (0.35, 0.12, 0.92), GLASS, scale=(0.07, 0.07, 0.09), seg=14, rings=8),
+         cyl('jarsand', 0.055, 0.03, (0.35, 0.12, 0.86), SAND, verts=12, bevel=0.006),
+         rbox('trowel', (0.18, 0.04, 0.015), (-0.05, -0.17, 0.835), STEEL, 0.006),
+         cone('wcan', 0.06, 0.05, 0.12, (-0.25, 0.0, 0.32), mat('Can', '#9fd0e8', 0.5), verts=14, bevel=0.015)]
+    legs4(p, 0.96, 0.46, 0.78, 0.025)
+    return join('garden_table', p)
+
+
+def mini_fridge():
+    p = [rbox('body', (0.52, 0.5, 0.84), (0, 0, 0.42), PAINT, 0.06, 4),
+         rbox('door', (0.48, 0.03, 0.78), (0, -0.255, 0.43), PAINT2, 0.03),
+         rbox('h', (0.03, 0.03, 0.2), (0.18, -0.28, 0.55), STEEL, 0.012),
+         ball('magnet', 1.0, (-0.1, -0.272, 0.62), mat('MagnetY', '#ffe08a', 0.6), scale=(0.035, 0.01, 0.035), seg=10, rings=6)]
+    return join('mini_fridge', p)
+
+
+def pet_bed():
+    p = [cyl('ring', 0.32, 0.16, (0, 0.02, 0.08), CUSHION, verts=28, bevel=0.07, scale=(1.05, 0.85, 1)),
+         cyl('inner', 0.25, 0.06, (0, 0.02, 0.09), mat('PetIn', '#fff4dc', 1.0), verts=24, bevel=0.025, scale=(1.05, 0.85, 1)),
+         ball('bone', 1.0, (-0.08, 0.05, 0.13), WHITE, scale=(0.06, 0.02, 0.015), seg=8, rings=6),
+         # bowl in front
+         cone('bowl', 0.08, 0.06, 0.05, (0.3, -0.22, 0.025), mat('Bowl', '#a8cfe0', 0.4), verts=16, bevel=0.012),
+         cyl('kibble', 0.055, 0.01, (0.3, -0.22, 0.05), FEED, verts=12, bevel=0.003)]
+    return join('pet_bed', p)
+
+
+def pet_tank():
+    p = [rbox('stand', (0.9, 0.42, 0.42), (0, 0, 0.21), WOOD, 0.03),
+         rbox('base', (0.86, 0.4, 0.04), (0, 0, 0.44), DARK, 0.01),
+         rbox('glass', (0.84, 0.38, 0.42), (0, 0, 0.67), GLASS, 0.02),
+         rbox('sand', (0.8, 0.34, 0.06), (0, 0, 0.49), SAND, 0.01),
+         rbox('lid', (0.86, 0.4, 0.03), (0, 0, 0.895), DARK, 0.01),
+         ball('rock', 1.0, (-0.2, 0.05, 0.53), STONE, scale=(0.12, 0.08, 0.05), seg=12, rings=6),
+         ball('plant', 1.0, (0.25, 0.08, 0.6), LEAF, scale=(0.06, 0.06, 0.1), seg=10, rings=6),
+         cyl('water', 0.1, 0.02, (0.05, -0.05, 0.53), WATER, verts=16, bevel=0.005)]
+    return join('pet_tank', p)
+
+
+def bird_cage():
+    import math
+    p = [cyl('pole', 0.025, 1.0, (0, 0, 0.5), METAL, verts=8, bevel=0.008),
+         cyl('foot', 0.2, 0.03, (0, 0, 0.015), METAL, verts=20, bevel=0.01),
+         cyl('floor', 0.22, 0.03, (0, 0, 1.0), WOOD_L, verts=24, bevel=0.01),
+         ball('dome', 1.0, (0, 0, 1.3), METAL, scale=(0.02, 0.02, 0.02), seg=8, rings=6),
+         torus('ringTop', 0.2, 0.008, (0, 0, 1.3), METAL, maj_seg=24, min_seg=6),
+         torus('hook', 0.04, 0.008, (0, 0, 1.48), METAL, rot=(deg(90), 0, 0), maj_seg=12, min_seg=6),
+         cyl('perch', 0.01, 0.34, (0, 0, 1.12), WOOD_D, verts=6, rot=(0, deg(90), 0), bevel=0.003)]
+    for i in range(12):
+        a = i / 12 * math.tau
+        p.append(cyl('bar', 0.006, 0.44, (math.cos(a) * 0.21, math.sin(a) * 0.21, 1.22), METAL, verts=6, bevel=0.002))
+    p.append(cone('roof', 0.22, 0.02, 0.2, (0, 0, 1.4), METAL, verts=24, bevel=0.01))
+    return join('bird_cage', p)
+
+
+# crafted during breaks
+def painting():
+    # hangs on a wall like the frame: origin at the wall surface
+    p = [rbox('frame', (0.52, 0.04, 0.42), (0, -0.02, 0), WOOD_D, 0.015),
+         rbox('canvas', (0.44, 0.01, 0.34), (0, -0.041, 0), CANVAS, 0.004),
+         ball('sunp', 0.05, (-0.1, -0.047, 0.07), ART3, scale=(1, 0.15, 1), seg=12, rings=6),
+         ball('cloud', 1.0, (0.08, -0.047, 0.08), WHITE, scale=(0.08, 0.01, 0.03), seg=10, rings=6),
+         rbox('sea', (0.4, 0.01, 0.1), (0, -0.047, -0.1), ART2, 0.03),
+         ball('boat', 1.0, (0.06, -0.049, -0.05), ART1, scale=(0.05, 0.01, 0.02), seg=10, rings=6)]
+    return join('painting', p)
+
+
+def knit_doll():
+    p = [ball('body', 1.0, (0, 0, 0.1), YARN, scale=(0.09, 0.08, 0.1), seg=16, rings=10),
+         ball('head', 0.08, (0, 0, 0.25), YARN, seg=16, rings=10),
+         ball('earL', 1.0, (-0.04, 0, 0.36), YARN, scale=(0.02, 0.015, 0.06), seg=10, rings=6),
+         ball('earR', 1.0, (0.04, 0, 0.36), YARN, scale=(0.02, 0.015, 0.06), seg=10, rings=6),
+         ball('cheekL', 0.015, (-0.045, -0.068, 0.23), YARN2, seg=8, rings=6),
+         ball('cheekR', 0.015, (0.045, -0.068, 0.23), YARN2, seg=8, rings=6),
+         ball('eyeL', 0.01, (-0.028, -0.075, 0.26), DARK, seg=6, rings=4),
+         ball('eyeR', 0.01, (0.028, -0.075, 0.26), DARK, seg=6, rings=4),
+         torus('scarf', 0.07, 0.018, (0, 0, 0.18), YARN2, maj_seg=16, min_seg=6)]
+    return join('knit_doll', p)
+
+
+def terrarium():
+    p = [ball('jar', 1.0, (0, 0, 0.12), GLASS, scale=(0.1, 0.1, 0.12), seg=18, rings=10),
+         cyl('sand', 0.085, 0.04, (0, 0, 0.04), SAND, verts=16, bevel=0.01),
+         cyl('cork', 0.045, 0.03, (0, 0, 0.245), WOOD_L, verts=12, bevel=0.008),
+         ball('s1', 1.0, (-0.03, 0.01, 0.08), CACTUS, scale=(0.03, 0.03, 0.04), seg=10, rings=6),
+         ball('s2', 1.0, (0.035, -0.01, 0.075), LEAF, scale=(0.03, 0.03, 0.02), seg=10, rings=6),
+         ball('pebble', 0.015, (0.01, 0.04, 0.065), STONE, seg=6, rings=4)]
+    return join('terrarium', p)
+
+
+# hand props (attached to the character's right hand by the game, never placed)
+def props():
+    out = []
+    out.append(join('prop_phone', [rbox('ph', (0.07, 0.012, 0.13), (0, 0, 0), mat('PhoneCase', '#ff9fb5', 0.5), 0.012),
+                                   rbox('scr', (0.058, 0.002, 0.11), (0, -0.007, 0), mat('PhoneScr', '#bfe6ff', 0.2, emit=0.6), 0.002)]))
+    out.append(join('prop_brush', [cyl('h', 0.008, 0.2, (0, 0, 0.0), WOOD, verts=6, bevel=0.003),
+                                   cone('tip', 0.01, 0.002, 0.04, (0, 0, 0.12), mat('Paint1', '#f4a3b5', 0.8), verts=6, bevel=0.002)]))
+    out.append(join('prop_needles', [cyl('n1', 0.005, 0.24, (-0.02, 0, 0), STEEL, verts=6, rot=(0, deg(30), 0), bevel=0.002),
+                                     cyl('n2', 0.005, 0.24, (0.02, 0, 0), STEEL, verts=6, rot=(0, deg(-30), 0), bevel=0.002),
+                                     ball('work', 1.0, (0, 0, -0.06), YARN, scale=(0.06, 0.02, 0.04), seg=10, rings=6)]))
+    out.append(join('prop_spatula', [cyl('h', 0.01, 0.22, (0, 0, 0), WOOD_D, verts=6, bevel=0.003),
+                                     rbox('blade', (0.06, 0.01, 0.07), (0, 0, 0.13), STEEL, 0.006)]))
+    out.append(join('prop_bowl', [cone('b', 0.07, 0.045, 0.05, (0, 0, 0), CERAMIC, verts=16, bevel=0.01),
+                                  ball('rice', 1.0, (0, 0, 0.025), WHITE, scale=(0.06, 0.06, 0.025), seg=12, rings=6),
+                                  cyl('chop', 0.004, 0.2, (0.03, 0, 0.06), WOOD, verts=5, rot=(deg(30), 0, 0), bevel=0.001)]))
+    out.append(join('prop_pad', [rbox('pad', (0.14, 0.06, 0.03), (0, 0, 0), mat('Pad', '#c7b3e6', 0.4), 0.015),
+                                 ball('bA', 0.008, (0.04, -0.01, 0.017), FLOWER, seg=6, rings=4),
+                                 ball('bB', 0.008, (-0.04, -0.01, 0.017), mat('Dab1', '#9fd0e8', 0.6), seg=6, rings=4)]))
+    out.append(join('prop_trowel', [cyl('h', 0.01, 0.1, (0, 0, 0), WOOD, verts=6, bevel=0.003),
+                                    rbox('blade', (0.045, 0.008, 0.08), (0, 0, 0.09), STEEL, 0.008)]))
+    out.append(join('prop_chess', [cone('k', 0.02, 0.008, 0.05, (0, 0, 0), CHESS_W, verts=10, bevel=0.004),
+                                   ball('kh', 0.013, (0, 0, 0.033), CHESS_W, seg=8, rings=6)]))
+    return out
+
+
+for fn in (kitchen_en, kitchen_th, wok, gas_stove, tv, sofa_big, easel, chess_table, knit_corner, garden_table,
+           mini_fridge, pet_bed, pet_tank, bird_cage, painting, knit_doll, terrarium, props):
+    fn()
+
 export_glb(OUT)

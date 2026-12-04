@@ -15,6 +15,7 @@ interface Funds { wallet: Wallet; transactions: Transaction[] }
 export function itemLockReason(itemId: string, houseLevel: number): string | null {
   const d = FURNITURE[itemId];
   if (!d) return 'ไม่มีสินค้านี้';
+  if (d.crafted) return 'ของชิ้นนี้ตัวละครทำเองระหว่างพัก ซื้อไม่ได้';
   if (d.minLevel && houseLevel < d.minLevel) return `ปลดล็อกเมื่อย้ายไปบ้านเลเวล ${d.minLevel}`;
   return null;
 }
@@ -47,7 +48,8 @@ export function sellItem(s: Funds & { items: OwnedItem[] }, uid: string, o: { pl
   if (o.placed.has(uid)) throw new ShopError('เก็บของเข้าคลังก่อนจึงจะขายได้');
   if (it.fixtureOf) throw new ShopError('ของติดบ้านขายไม่ได้');
   if (it.ownerId !== o.userId) throw new ShopError('ขายได้เฉพาะของของตัวเอง');
-  const refund = Math.floor(it.pricePaid * SELL_RATIO);
+  // handmade things (painted / knitted / planted in breaks) sell for their full value
+  const refund = FURNITURE[it.itemId]?.crafted ? it.pricePaid : Math.floor(it.pricePaid * SELL_RATIO);
   const res = applyTransaction(s.wallet, s.transactions, {
     id: o.txId, kind: 'sale', currency: 'coins', amount: refund, refId: `sell:${uid}`,
     note: `ขาย ${FURNITURE[it.itemId]?.name ?? it.itemId}`, at: o.now,

@@ -6,7 +6,8 @@
 import { create } from 'zustand';
 import { DEFAULT_APPEARANCE, type Appearance } from '../config/character';
 import { focusRewardCoins } from '../config/economy';
-import { FURNITURE } from '../config/furniture';
+import { FURNITURE, type LeisureId, type PetSpecies } from '../config/furniture';
+import { LEISURE_BY_ID, MEALS, PET_LIMITS, PETS } from '../config/life';
 import { houseByLevel } from '../config/houses';
 import { CUSTOM_LIMITS, PRESETS, TASK_NAME_MAX, HISTORY_LIMIT, type FocusActivity } from '../config/pomodoro';
 import type { ThemeSettings } from '../config/themes';
@@ -22,12 +23,17 @@ import { LocalSaveRepository, SAVE_KEY, type SaveRepository } from '../core/save
 import { buyClothing, buyItem, lockedIn, outfitFrom, saveOutfit, sellItem, wearOutfit, type Outfit } from '../core/shop';
 import type { SessionRecord } from '../core/stats';
 import { chime, notify, uid } from '../lib/feedback';
+import * as L from '../core/life';
 
 export type Panel = null | 'focus' | 'stats' | 'settings' | 'actions' | 'character' | 'shop' | 'inventory' | 'wardrobe' | 'house' | 'more'
-  | 'account' | 'friends' | 'chat';
+  | 'account' | 'friends' | 'chat'
+  // daily life (Phase 4)
+  | 'life' | 'leisure';
 export type CharacterCommand = 'sleep' | 'stretch' | 'drink' | 'read' | 'celebrate' | 'wander'
   // social (Phase 3)
-  | 'wave' | 'hello' | 'heart' | 'clap' | 'cheer' | 'smile' | 'sitWith';
+  | 'wave' | 'hello' | 'heart' | 'clap' | 'cheer' | 'smile' | 'sitWith'
+  // daily life (Phase 4)
+  | 'meal' | 'petPlay';
 
 /**
  * Online mode (Phase 3): the server owns coins, furniture, house, rent and clothing. While a
@@ -57,7 +63,11 @@ export const netBridge = () => net;
 export function setNetBridge(b: NetBridge | null) { net = b; }
 
 export interface Toast { id: string; text: string; tone: 'info' | 'good' | 'warn' }
-export interface RewardInfo { sessionId: string; coins: number; minutes: number; task: string; whileAway: boolean }
+export interface RewardInfo {
+  sessionId: string; coins: number; minutes: number; task: string; whileAway: boolean;
+  /** Phase 4: base reward before food effects, the multiplier and keystrokes */
+  base?: number; factor?: number; keys?: number;
+}
 
 /** Edit Room session: changes live in `draft` until saved; every change can be undone. */
 export interface EditState {
@@ -79,7 +89,7 @@ interface State {
   toasts: Toast[];
   reward: RewardInfo | null;
   /** last character command from the actions menu (with a nonce so repeats retrigger) */
-  command: { cmd: CharacterCommand; at: number; target?: { x: number; z: number; floor: number } } | null;
+  command: { cmd: CharacterCommand; at: number; target?: { x: number; z: number; floor: number }; meal?: L.MealRecord['source']; petId?: string } | null;
   /** bumps when a focus completes, the character celebrates */
   celebrateAt: number;
   now: number;
@@ -88,6 +98,10 @@ interface State {
   edit: EditState | null;
   /** purchase intents in flight (a second click is ignored) */
   busy: string[];
+  /** last key pressed while focusing at the computer (on-screen keyboard) */
+  lastKey: { key: string; at: number } | null;
+  /** the player tapped a pet: it plays (cleared after a few seconds) */
+  petJoy: { id: string; at: number } | null;
 
   init(repo?: SaveRepository): Promise<void>;
   setPanel(p: Panel): void;
@@ -145,6 +159,17 @@ interface State {
   removeMember(userId: string): void;
   setPresence(userId: string, p: Presence): void;
   setBed(userId: string, bedUid: string | null): void;
+
+  // daily life (Phase 4)
+  pressKey(key: string): void;
+  setLeisure(id: LeisureId | null): void;
+  setMealPrefs(p: Partial<L.MealPrefs>): void;
+  buyGroceries(cart: Record<string, number>, intentId: string): boolean;
+  adoptPet(species: PetSpecies, name: string, intentId: string): boolean;
+  buyPetFood(packs: number, intentId: string): boolean;
+  playPet(id: string): void;
+  renamePet(id: string, name: string): void;
+  releasePet(id: string): void;
 }
 
 let repo: SaveRepository | null = null;
@@ -165,6 +190,9 @@ function storage() {
 }
 
 const ROOMMATE_NAMES = ['น้องถั่วแดง', 'น้องพุดดิ้ง', 'น้องโมโม่'];
+const MEAL_LABEL = (m: L.MealRecord) => MEALS[m.slot]?.label ?? 'มื้ออาหาร';
+/** where each pet is right now (written by the 3D scene, read when the character goes to play) */
+export const petPositions = new Map<string, { x: number; z: number; floor: number }>();
 
 export const useGame = create<State>((set, get) => {
   /** Apply timer events: rewards (idempotent), history, feedback. */
@@ -174,7 +202,12 @@ export const useGame = create<State>((set, get) => {
       if (ev.type === 'focus-completed') {
         if (save.history.some(h => h.id === ev.sessionId)) continue;
         const minutes = Math.round(ev.focusMs / 60000);
-        const coins = focusRewardCoins(minutes);
+        const base = focusRewardCoins(minutes);
+        // Phase 4: what the character ate changes the reward (single-player; online the server pays)
+        const nut = !net && save.settings.lifeSim ? L.nutrition(save.life) : null;
+        const factor = nut && !nut.settling ? nut.factor : 1;
+        const coins = L.applyFactor(base, factor);
+        const keys = L.sessionKeys(save.life, ev.sessionId);
         let wallet = save.wallet, transactions = save.transactions;
         // online: the server checks the real elapsed time and pays the reward (once)
         if (net) void net.focusCompleted(ev.sessionId);
@@ -192,10 +225,11 @@ export const useGame = create<State>((set, get) => {
         const rec: SessionRecord = {
           id: ev.sessionId, task: ev.task, status: 'completed', plannedMin: minutes,
           focusedMs: ev.focusMs, startedAt: ev.startedAt, endedAt: ev.endedAt, coins,
+          ...(keys ? { keys } : {}), ...(factor !== 1 ? { factor } : {}),
         };
         set({
           save: { ...save, wallet, transactions, history: [rec, ...save.history].slice(0, HISTORY_LIMIT) },
-          reward: { sessionId: ev.sessionId, coins, minutes, task: ev.task, whileAway },
+          reward: { sessionId: ev.sessionId, coins, minutes, task: ev.task, whileAway, base, factor, keys },
           celebrateAt: Date.now(),
         });
         if (!whileAway) {
@@ -208,6 +242,7 @@ export const useGame = create<State>((set, get) => {
         const rec: SessionRecord = {
           id: ev.sessionId, task: ev.task, status: 'cancelled', plannedMin: Math.round(ev.focusMs / 60000),
           focusedMs: ev.workedMs, startedAt: ev.startedAt, endedAt: ev.endedAt, coins: 0,
+          ...(L.sessionKeys(save.life, ev.sessionId) ? { keys: L.sessionKeys(save.life, ev.sessionId) } : {}),
         };
         set({ save: { ...save, history: [rec, ...save.history].slice(0, HISTORY_LIMIT) } });
         get().toast('ยกเลิกรอบนี้แล้ว เหรียญที่มีอยู่ไม่หายนะ', 'info');
@@ -267,6 +302,72 @@ export const useGame = create<State>((set, get) => {
     }
   }
 
+  /**
+   * Daily life (Phase 4, single-player): meals at meal times, pets eating, crafting in breaks.
+   * Online the server owns the coins, so these stay off there (the UI says so).
+   */
+  let lastLifeCheck = 0;
+  let lastCraftAt = 0;
+  function lifeTick(now: number, whileAway: boolean) {
+    if (net) return;
+    const s = get().save;
+    let { life, wallet, transactions } = s;
+    const layout = s.house.layout;
+    const pets = L.assignPetHomes(life.pets, layout);
+    if (pets.some((p, i) => p !== life.pets[i])) life = { ...life, pets };
+    const notes: { text: string; tone: Toast['tone'] }[] = [];
+    let meal: L.MealRecord | null = null;
+    if (s.settings.lifeSim) {
+      const wasHungry = L.petsHungry(life);
+      life = L.feedPets(life, now);
+      if (L.petsHungry(life) && life.prefs.petFoodAuto) {
+        try {
+          const r = L.buyPetFood({ wallet, transactions, life }, 1, { intentId: uid('petfood'), txId: uid('tx'), now });
+          wallet = r.wallet; transactions = r.transactions; life = r.life;
+          notes.push({ text: `ซื้ออาหารสัตว์อัตโนมัติ 1 ถุง (${PET_LIMITS.foodPackPrice} เหรียญ)`, tone: 'info' });
+        } catch { /* not enough coins: the pets stay hungry */ }
+      }
+      if (!wasHungry && L.petsHungry(life)) {
+        notes.push({ text: 'อาหารสัตว์หมดแล้ว! สัตว์เลี้ยงหิว ซื้อได้ที่เมนู ชีวิตประจำวัน → สัตว์เลี้ยง', tone: 'warn' });
+        if (!whileAway) notify('สัตว์เลี้ยงหิวแล้ว 🐾', 'อาหารสัตว์หมด ซื้อเพิ่มได้ในเกม');
+      }
+      const r = L.settleMeals({ wallet, transactions, life }, { now, tools: L.toolsInHouse(layout), txId: () => uid('tx') });
+      wallet = r.wallet; transactions = r.transactions; life = r.life;
+      if (r.eaten.length) {
+        meal = r.eaten[r.eaten.length - 1];
+        const skipped = r.eaten.filter(e => e.source === 'skip').length;
+        if (!whileAway) {
+          notes.push(meal.source === 'skip'
+            ? { text: `${MEAL_LABEL(meal)}: ไม่มีอะไรกิน 😢 ไม่มีของในตู้เย็นและซื้อไม่ได้`, tone: 'warn' }
+            : { text: `${MEAL_LABEL(meal)}: ${meal.source === 'cook' ? 'ทำ' : meal.source === 'takeaway' ? `ซื้อ (${meal.cost} เหรียญ) ` : ''}${meal.name}${meal.extra ? ` + ${meal.extra}` : ''}`, tone: 'good' });
+        } else if (r.eaten.length) {
+          notes.push({ text: `ระหว่างที่ไม่อยู่ ตัวละครกินไป ${r.eaten.length - skipped} มื้อ${skipped ? ` อด ${skipped} มื้อ` : ''}`, tone: skipped ? 'warn' : 'info' });
+        }
+      }
+    } else {
+      // relaxed mode: keep the clocks moving so switching back on never settles the past
+      life = { ...life, mealCheckedAt: now, petFoodAt: now };
+    }
+    // crafting: break time spent on a hobby turns into items
+    let items = s.items;
+    const t = s.timer;
+    const leisure = life.leisure;
+    const crafting = s.settings.lifeSim && t.phase === 'break' && !T.isPaused(t) && leisure && LEISURE_BY_ID[leisure].craft
+      && L.leisureAvailable(leisure, L.leisureSpots(layout));
+    if (crafting && lastCraftAt) {
+      const r = L.addCraftTime(life, items, { activity: leisure!, ms: Math.min(now - lastCraftAt, 65_000), now, ownerId: s.player.id, rnd: Math.random });
+      life = r.life; items = r.items;
+      for (const m of r.made) notes.push({ text: `✨ ${FURNITURE[m.itemId].name} เสร็จแล้ว! เก็บไว้ในคลัง (วางหรือขายได้ ${FURNITURE[m.itemId].price} เหรียญ)`, tone: 'good' });
+    }
+    lastCraftAt = crafting ? now : 0;
+    if (life !== s.life || wallet !== s.wallet || items !== s.items) {
+      set({ save: { ...get().save, life, wallet, transactions, items } });
+    }
+    for (const n of notes) get().toast(n.text, n.tone);
+    // show the meal: cook / order, then sit down and eat (waits until a focus ends)
+    if (meal && !whileAway) set({ command: { cmd: 'meal', at: Date.now(), meal: meal.source } });
+  }
+
   let lastRentCheck = 0;
   handleTimerEventsExternal = ev => handleEvents(ev, true);
 
@@ -306,6 +407,8 @@ export const useGame = create<State>((set, get) => {
     viewFloor: 0,
     edit: null,
     busy: [],
+    lastKey: null,
+    petJoy: null,
 
     async init(r) {
       repo = r ?? new LocalSaveRepository(storage());
@@ -329,6 +432,7 @@ export const useGame = create<State>((set, get) => {
         handleEvents(r2.events, true);
       }
       rentTick(now);
+      lifeTick(now, true);
       startAutosave();
       // an older save was upgraded: write the new version now (the old one is already backed up)
       if (migrated) await flush();
@@ -388,6 +492,8 @@ export const useGame = create<State>((set, get) => {
         handleEvents(r.events, false);
       }
       if (Math.abs(now - lastRentCheck) > 5000) { lastRentCheck = now; rentTick(now); }
+      // whole seconds are plenty for meals / pets / crafting (and the hidden-tab catch-up counts as away)
+      if (Math.abs(now - lastLifeCheck) > 1000) { const away = now - lastLifeCheck > 120_000 && lastLifeCheck > 0; lastLifeCheck = now; lifeTick(now, away); }
       set({ now });
     },
 
@@ -757,6 +863,83 @@ export const useGame = create<State>((set, get) => {
       if (userId === s.player.id || net) return; // online status comes from the server only
       patchSave(sv => ({ ...sv, house: { ...sv.house, members: sv.house.members.map(m => (m.userId === userId ? { ...m, presence, lastActiveAt: Date.now(), activity: presence === 'offline' ? 'sleep' : 'idle' } : m)) } }));
     },
+    // ---------- daily life (Phase 4) ----------
+    pressKey(key) {
+      const s = get().save;
+      const t = s.timer;
+      if (t.phase !== 'focus' || T.isPaused(t) || t.activity !== 'typing' || !t.sessionId) return;
+      set({ save: { ...s, life: L.countKey(s.life, t.sessionId) }, lastKey: { key, at: Date.now() } });
+    },
+    setLeisure(id) {
+      patchSave(s => ({ ...s, life: { ...s.life, leisure: id } }));
+      lastCraftAt = 0;
+      if (id) {
+        const sp = L.leisureSpots(get().save.house.layout);
+        const def = LEISURE_BY_ID[id];
+        if (!L.leisureAvailable(id, sp)) get().toast(`${def.icon} ${def.label}: ${def.needs} (ตอนนี้จะพักแบบอื่นไปก่อน)`, 'info');
+        else get().toast(`ตอนพัก ตัวละครจะ${def.label} ${def.icon}${def.craft ? ` · ทุก ${def.craft.minutes} นาทีได้ของ 1 ชิ้น` : ''}`, 'good');
+      }
+    },
+    setMealPrefs(p) { patchSave(s => ({ ...s, life: { ...s.life, prefs: { ...s.life.prefs, ...p } } })); },
+    buyGroceries(cart, intentId) {
+      if (net) { get().toast('ระบบอาหารใช้ได้ในโหมดเล่นคนเดียวก่อนนะ', 'info'); return false; }
+      const r = guard(() => {
+        const s = get().save;
+        return L.buyGroceries({ wallet: s.wallet, transactions: s.transactions, life: s.life }, cart,
+          { capacity: L.fridgeCapacity(s.house.layout), intentId, txId: uid('tx'), now: Date.now() });
+      });
+      if (!r) return false;
+      patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, life: r.life }));
+      if (r.cost) { get().toast(`ซื้อของเข้าตู้เย็นแล้ว (${r.cost} เหรียญ)`, 'good'); if (get().save.settings.sound) chime('coin', get().save.settings.volume); }
+      return true;
+    },
+    adoptPet(species, name, intentId) {
+      if (net) { get().toast('สัตว์เลี้ยงใช้ได้ในโหมดเล่นคนเดียวก่อนนะ', 'info'); return false; }
+      const r = guard(() => {
+        const s = get().save;
+        return L.adoptPet({ wallet: s.wallet, transactions: s.transactions, life: s.life }, species, name,
+          { layout: s.house.layout, intentId, txId: uid('tx'), now: Date.now() });
+      });
+      if (!r) return false;
+      patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, life: r.life }));
+      get().toast(`${PETS[species].icon} ${r.pet.name} มาอยู่บ้านแล้ว! แถมอาหาร 1 ถุง (กินได้ 2 วัน)`, 'good');
+      if (get().save.settings.sound) chime('coin', get().save.settings.volume);
+      return true;
+    },
+    buyPetFood(packs, intentId) {
+      if (net) return false;
+      const r = guard(() => {
+        const s = get().save;
+        return L.buyPetFood({ wallet: s.wallet, transactions: s.transactions, life: L.feedPets(s.life, Date.now()) }, packs, { intentId, txId: uid('tx'), now: Date.now() });
+      });
+      if (!r) return false;
+      patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, life: r.life }));
+      get().toast(`ซื้ออาหารสัตว์ ${packs} ถุงแล้ว 🐾`, 'good');
+      return true;
+    },
+    playPet(id) {
+      const s = get().save;
+      const now = Date.now();
+      const r = L.playWithPet(s.settings.lifeSim ? s.life : { ...s.life, petFood: Math.max(1, s.life.petFood) }, id, now);
+      if (!r.ok) { get().toast(r.reason!, 'info'); return; }
+      patchSave(sv => ({ ...sv, life: { ...sv.life, pets: r.life.pets } }));
+      set({ petJoy: { id, at: now } });
+      // the character comes over to pet it (unless busy focusing)
+      const ph = s.timer;
+      const pos = petPositions.get(id);
+      if (pos && !(ph.phase === 'focus' && !T.isPaused(ph))) set({ command: { cmd: 'petPlay', at: now, target: pos, petId: id }, panel: null });
+    },
+    renamePet(id, name) {
+      const n = name.trim().slice(0, 16);
+      if (!n) return;
+      patchSave(s => ({ ...s, life: { ...s.life, pets: s.life.pets.map(p => (p.id === id ? { ...p, name: n } : p)) } }));
+    },
+    releasePet(id) {
+      const p = get().save.life.pets.find(x => x.id === id);
+      patchSave(s => ({ ...s, life: { ...s.life, pets: s.life.pets.filter(x => x.id !== id) } }));
+      if (p) get().toast(`${p.name} ไปอยู่บ้านใหม่ที่อบอุ่นแล้ว 💌`, 'info');
+    },
+
     setBed(userId, bedUid) {
       if (net) {
         if (userId !== get().save.player.id) { get().toast('เลือกเตียงได้เฉพาะของตัวเอง', 'info'); return; }

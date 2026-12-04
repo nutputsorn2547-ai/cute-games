@@ -13,13 +13,16 @@ import type { SessionRecord } from '../stats';
 import { assignBeds, instantiate, placeAll, validateLayout, type HouseMember, type HouseState, type OwnedItem } from '../house';
 import type { Placement, Vec3 } from '../placement';
 import { newRent, RENT_HISTORY_LIMIT, type RentRecord, type RentState } from '../rent';
+import { newLife, sanitizeLife, type LifeState } from '../life';
 import type { Outfit } from '../shop';
 
 /**
  * v1: Phase 1 (house.layout of {uid, defId, pos, q}, empty inventory)
  * v2: Phase 2 (owned items, placements with floors/parents, members, rent, wardrobe)
+ * v3: Phase 4 daily life (fridge + meals, pets, break activities + crafting, keystrokes).
+ *     Older saves get a fresh life state (with a free first day), nothing else changes.
  */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export interface Settings {
   theme: ThemeSettings;
@@ -31,6 +34,10 @@ export interface Settings {
   customBreakMin: number;
   /** pay rent automatically when a bill arrives and coins are enough */
   autoPayRent: boolean;
+  /** Phase 4: meals, hunger and pet food run on their own (off = relaxed mode, nothing is eaten or charged) */
+  lifeSim: boolean;
+  /** Phase 4: on-screen keyboard while focusing at the computer */
+  showKeyboard: boolean;
 }
 
 export interface SaveData {
@@ -49,6 +56,8 @@ export interface SaveData {
   items: OwnedItem[];
   house: HouseState;
   settings: Settings;
+  /** Phase 4: food, pets, hobbies */
+  life: LifeState;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -60,6 +69,8 @@ export const DEFAULT_SETTINGS: Settings = {
   customFocusMin: 30,
   customBreakMin: 5,
   autoPayRent: true,
+  lifeSim: true,
+  showKeyboard: true,
 };
 
 const randomId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -107,6 +118,7 @@ export function newSave(now: number, playerId = randomId('player')): SaveData {
     items,
     house,
     settings: structuredClone(DEFAULT_SETTINGS),
+    life: newLife(now),
   };
 }
 
@@ -169,6 +181,8 @@ function sanitizeHistory(v: unknown): SessionRecord[] {
     startedAt: num(s.startedAt, 0),
     endedAt: num(s.endedAt, 0),
     coins: Math.round(num(s.coins, 0, 0, 1e6)),
+    ...(typeof s.keys === 'number' ? { keys: Math.round(num(s.keys, 0, 0, 1e7)) } : {}),
+    ...(typeof s.factor === 'number' ? { factor: num(s.factor, 1, 0.1, 3) } : {}),
   }));
 }
 
@@ -297,6 +311,8 @@ function sanitizeSettings(raw: unknown): Settings {
     customFocusMin: Math.round(num(s.customFocusMin, DEFAULT_SETTINGS.customFocusMin, 1, 180)),
     customBreakMin: Math.round(num(s.customBreakMin, DEFAULT_SETTINGS.customBreakMin, 1, 60)),
     autoPayRent: s.autoPayRent !== false,
+    lifeSim: s.lifeSim !== false,
+    showKeyboard: s.showKeyboard !== false,
   };
 }
 
@@ -388,6 +404,7 @@ export function migrate(input: unknown, now: number): SaveData {
       rent: sanitizeRent(houseRaw.rent, tpl.rent, now),
     },
     settings: sanitizeSettings(raw.settings),
+    life: sanitizeLife(raw.life, now),
   };
 }
 

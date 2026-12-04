@@ -24,12 +24,16 @@ export function Btn({ variant = 'soft', className = '', children, ...rest }: But
 /** Bottom sheet on phones, floating card on wider screens. Esc / backdrop closes. */
 export function Sheet({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // focus the sheet once when it opens; re-running this on every render (the parent passes a
+  // new onClose each time) used to steal focus from inputs after every keystroke
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
     window.addEventListener('keydown', k);
-    ref.current?.focus();
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus();
     return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
+  }, []);
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" aria-label="ปิด" className="absolute inset-0 cursor-default bg-black/20" onClick={onClose} />

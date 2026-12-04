@@ -22,7 +22,8 @@ const lines: string[] = [
 ];
 
 lines.push('insert into public.catalog_items(id, name, category, kind, price, min_level, placements, footprint, height, surface_top, colorable, is_bed) values');
-const rows: string[] = FURNITURE_LIST.map(d =>
+// crafted items are made during breaks (single-player); the server never sells them
+const rows: string[] = FURNITURE_LIST.filter(d => !d.crafted).map(d =>
   `  (${q(d.id)}, ${q(d.name)}, ${q(d.category)}, ${q(d.kind)}, ${d.price}, ${d.minLevel ?? 1}, array[${d.placements.map(q).join(',')}]::text[], array[${d.footprint.join(',')}]::real[], ${d.height}, ${n(d.surfaceTop)}, ${d.colorable?.length ? 'true' : 'false'}, ${d.lie ? 'true' : 'false'})`);
 for (const slot of Object.keys(SLOT_STYLES) as ClothingSlot[]) {
   for (const s of SLOT_STYLES[slot]) {

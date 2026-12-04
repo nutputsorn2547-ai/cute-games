@@ -8,7 +8,7 @@
  */
 export type ShopCategory =
   | 'beds' | 'desks' | 'chairs' | 'computers' | 'wardrobes' | 'sofas' | 'tables'
-  | 'cabinets' | 'lighting' | 'plants' | 'decorations' | 'bathroom' | 'kitchen';
+  | 'cabinets' | 'lighting' | 'plants' | 'decorations' | 'bathroom' | 'kitchen' | 'hobby' | 'pets' | 'crafted';
 
 export const SHOP_CATEGORIES: { id: ShopCategory; label: string; icon: string }[] = [
   { id: 'beds', label: 'เตียง', icon: '🛏️' },
@@ -24,7 +24,15 @@ export const SHOP_CATEGORIES: { id: ShopCategory; label: string; icon: string }[
   { id: 'decorations', label: 'ของตกแต่ง', icon: '🧸' },
   { id: 'bathroom', label: 'ห้องน้ำ', icon: '🛁' },
   { id: 'kitchen', label: 'ห้องครัว', icon: '🍳' },
+  { id: 'hobby', label: 'งานอดิเรก', icon: '🎨' },
+  { id: 'pets', label: 'บ้านสัตว์เลี้ยง', icon: '🐾' },
 ];
+
+/** Things the character can do in a break (or free time), unlocked by furniture. */
+export type LeisureId = 'phone' | 'tv' | 'pcMovie' | 'pcGame' | 'draw' | 'chess' | 'knit' | 'garden' | 'read' | 'nap';
+/** Cooking equipment an item provides. */
+export type CookTool = 'heat' | 'wok' | 'oven';
+export type PetSpecies = 'dog' | 'cat' | 'turtle' | 'snake' | 'bird';
 
 /** Inventory tab an item belongs to. */
 export type ItemKind = 'furniture' | 'decoration' | 'other';
@@ -69,6 +77,18 @@ export interface FurnitureDef {
   minLevel?: number;
   /** a desk the character works at (seat is the closest chair) */
   workDesk?: boolean;
+  /** where the character stands to use it (easel, kitchen, garden table); local, y = 0 */
+  stand?: { pos: [number, number, number]; yaw: number };
+  /** break activities this item unlocks */
+  leisure?: LeisureId[];
+  /** cooking equipment it provides */
+  cook?: CookTool[];
+  /** fridge: how many food portions it keeps */
+  fridge?: number;
+  /** pet home: which species can live in it (one pet per home) */
+  petHome?: PetSpecies[];
+  /** made by the character during breaks: never sold in the shop, sells back at full value */
+  crafted?: boolean;
 }
 
 /** Colours offered for recolorable items. */
@@ -126,13 +146,41 @@ const list: FurnitureDef[] = [
   { id: 'sink', name: 'อ่างล้างหน้า + กระจก', model: 'sink', category: 'bathroom', kind: 'furniture', price: 90, footprint: [0.65, 0.47], height: 1.7, placements: ['floor'], colorable: ['Paint', 'Paint2'] },
   { id: 'bathtub', name: 'อ่างอาบน้ำฟองฟู', model: 'bathtub', category: 'bathroom', kind: 'furniture', price: 260, footprint: [1.55, 0.8], height: 0.7, placements: ['floor'], minLevel: 2 },
   // kitchen
-  { id: 'fridge', name: 'ตู้เย็นพาสเทล', model: 'fridge', category: 'kitchen', kind: 'furniture', price: 220, footprint: [0.7, 0.66], height: 1.72, placements: ['floor'], colorable: ['Paint', 'Paint2'], minLevel: 2 },
-  { id: 'stove', name: 'เตาพร้อมเตาอบ', model: 'stove', category: 'kitchen', kind: 'furniture', price: 180, footprint: [0.95, 0.65], height: 1.05, placements: ['floor'], colorable: ['Paint', 'Paint2'], minLevel: 2 },
+  { id: 'fridge', name: 'ตู้เย็นพาสเทล', model: 'fridge', category: 'kitchen', kind: 'furniture', price: 220, footprint: [0.7, 0.66], height: 1.72, placements: ['floor'], colorable: ['Paint', 'Paint2'], minLevel: 2, fridge: 24 },
+  { id: 'stove', name: 'เตาพร้อมเตาอบ', model: 'stove', category: 'kitchen', kind: 'furniture', price: 180, footprint: [0.95, 0.65], height: 1.05, placements: ['floor'], colorable: ['Paint', 'Paint2'], minLevel: 2, cook: ['heat', 'oven'], stand: { pos: [0, 0, 0.62], yaw: Math.PI } },
+  // Phase 4: kitchens + cooking
+  { id: 'mini_fridge', name: 'ตู้เย็นมินิ', model: 'mini_fridge', category: 'kitchen', kind: 'furniture', price: 130, footprint: [0.52, 0.52], height: 0.85, placements: ['floor'], surfaceTop: 0.85, colorable: ['Paint', 'Paint2'], fridge: 10 },
+  { id: 'gas_stove', name: 'เตาแก๊สตั้งโต๊ะ', model: 'gas_stove', category: 'kitchen', kind: 'furniture', price: 90, footprint: [0.55, 0.36], height: 0.22, placements: ['surface'], cook: ['heat'] },
+  { id: 'wok', name: 'กระทะจีน', model: 'wok', category: 'kitchen', kind: 'other', price: 45, footprint: [0.5, 0.36], height: 0.12, placements: ['surface'], cook: ['wok'] },
+  { id: 'kitchen_th', name: 'ครัวไทย (เตาแก๊ส + ครก + กระทะ)', model: 'kitchen_th', category: 'kitchen', kind: 'furniture', price: 450, footprint: [1.64, 0.66], height: 1.45, placements: ['floor'], minLevel: 2, cook: ['heat', 'wok'], stand: { pos: [0.23, 0, 0.62], yaw: Math.PI } },
+  { id: 'kitchen_en', name: 'ครัวอังกฤษ (ซิงก์ + เตาอบ)', model: 'kitchen_en', category: 'kitchen', kind: 'furniture', price: 520, footprint: [1.66, 0.66], height: 1.42, placements: ['floor'], minLevel: 2, colorable: ['Paint', 'Paint2'], cook: ['heat', 'oven'], stand: { pos: [0.5, 0, 0.62], yaw: Math.PI } },
+  // Phase 4: living room + hobbies
+  { id: 'tv', name: 'ทีวีพร้อมตู้วาง', model: 'tv', category: 'hobby', kind: 'furniture', price: 260, footprint: [1.2, 0.45], height: 1.2, placements: ['floor'], leisure: ['tv'] },
+  { id: 'sofa_big', name: 'โซฟาตัวใหญ่ 3 ที่นั่ง', model: 'sofa_big', category: 'sofas', kind: 'furniture', price: 300, footprint: [2.1, 0.9], height: 0.85, placements: ['floor'], sit: { pos: [0, 0.28, 0.06], yaw: 0, approach: [0, 0, 0.8] }, colorable: ['Sofa', 'Sofa2'] },
+  { id: 'easel', name: 'ขาตั้งวาดรูป', model: 'easel', category: 'hobby', kind: 'furniture', price: 120, footprint: [0.7, 0.6], height: 1.5, placements: ['floor'], leisure: ['draw'], stand: { pos: [0, 0, 0.62], yaw: Math.PI } },
+  { id: 'chess_table', name: 'โต๊ะหมากรุก', model: 'chess_table', category: 'hobby', kind: 'furniture', price: 150, footprint: [0.7, 1.06], height: 0.72, placements: ['floor'], leisure: ['chess'], sit: { pos: [0, 0.24, 0.32], yaw: Math.PI, approach: [0, 0, 0.86] } },
+  { id: 'knit_corner', name: 'มุมถักไหมพรม', model: 'knit_corner', category: 'hobby', kind: 'furniture', price: 140, footprint: [1.3, 1.25], height: 1.05, placements: ['floor'], leisure: ['knit'], sit: { pos: [0, 0.26, 0.02], yaw: 0, approach: [-0.95, 0, 0.2] }, colorable: ['Yarn2'] },
+  { id: 'garden_table', name: 'โต๊ะทำสวนจิ๋ว', model: 'garden_table', category: 'hobby', kind: 'furniture', price: 110, footprint: [1.0, 0.5], height: 0.95, placements: ['floor'], leisure: ['garden'], stand: { pos: [0, 0, 0.58], yaw: Math.PI } },
+  // Phase 4: pet homes (one pet per home)
+  { id: 'pet_bed', name: 'เบาะนอนหมา/แมว + ชามข้าว', model: 'pet_bed', category: 'pets', kind: 'furniture', price: 80, footprint: [0.8, 0.66], height: 0.2, placements: ['floor'], petHome: ['dog', 'cat'], colorable: ['Cushion'] },
+  { id: 'pet_tank', name: 'ตู้เลี้ยงเต่า/งู', model: 'pet_tank', category: 'pets', kind: 'furniture', price: 180, footprint: [0.9, 0.42], height: 0.92, placements: ['floor'], petHome: ['turtle', 'snake'] },
+  { id: 'bird_cage', name: 'กรงนก', model: 'bird_cage', category: 'pets', kind: 'furniture', price: 120, footprint: [0.5, 0.5], height: 1.5, placements: ['floor'], petHome: ['bird'] },
+  // Phase 4: made during breaks (not in the shop)
+  { id: 'painting', name: 'ภาพวาดฝีมือตัวเอง', model: 'painting', category: 'crafted', kind: 'decoration', price: 30, footprint: [0.52, 0.06], height: 0.42, placements: ['wall'], wallOffset: 0, colorable: ['Canvas'], crafted: true },
+  { id: 'knit_doll', name: 'ตุ๊กตาไหมพรมกระต่าย', model: 'knit_doll', category: 'crafted', kind: 'decoration', price: 25, footprint: [0.2, 0.2], height: 0.38, placements: ['surface', 'floor'], colorable: ['Yarn', 'Yarn2'], crafted: true },
+  { id: 'terrarium', name: 'สวนขวดจิ๋ว', model: 'terrarium', category: 'crafted', kind: 'decoration', price: 20, footprint: [0.22, 0.22], height: 0.27, placements: ['surface'], crafted: true },
 ];
 
 export const FURNITURE: Record<string, FurnitureDef> = Object.fromEntries(list.map(d => [d.id, d]));
 export const FURNITURE_LIST = list;
 
-/** Props the character holds (not placeable). */
-export const PROPS = { mug: 'mug', book: 'book' } as const;
+/** Props the character holds (not placeable): prop name -> object in furniture.glb. */
+export const PROPS = {
+  mug: 'mug', book: 'book', phone: 'prop_phone', brush: 'prop_brush', needles: 'prop_needles', spatula: 'prop_spatula',
+  bowl: 'prop_bowl', pad: 'prop_pad', trowel: 'prop_trowel', chess: 'prop_chess',
+} as const;
+export type PropName = keyof typeof PROPS;
+
+/** Items sold in the shop (crafted ones are only made by the character). */
+export const SHOP_LIST = list.filter(d => !d.crafted);
 

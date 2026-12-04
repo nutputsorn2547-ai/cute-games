@@ -68,7 +68,7 @@ describe('save v2 + migration from Phase 1', () => {
 
   it('keeps everything from a Phase 1 save', () => {
     const d = migrate(structuredClone(PHASE1_SAVE), T0);
-    expect(d.version).toBe(2);
+    expect(d.version).toBe(SAVE_VERSION);
     expect(d.wallet.coins).toBe(140);
     expect(d.history).toHaveLength(1);
     expect(d.transactions).toHaveLength(1);
