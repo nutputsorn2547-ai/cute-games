@@ -29,7 +29,7 @@ export function KeyboardOverlay() {
   useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.isComposing && e.key === 'Process') return;
+      if (e.repeat || (e.isComposing && e.key === 'Process') || MODIFIERS.has(e.key)) return;
       // e.code is the physical key, so the light also works with a Thai layout
       useGame.getState().pressKey(e.code || e.key);
     };
@@ -94,6 +94,8 @@ export function KeyboardOverlay() {
   );
 }
 
+/** Shift / Ctrl / Alt alone are not keystrokes (Shift+A counts once, as A) */
+const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph', 'Fn']);
 const CODE: Record<string, string> = {
   Space: ' ', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/',

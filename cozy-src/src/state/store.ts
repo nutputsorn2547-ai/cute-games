@@ -904,8 +904,9 @@ export const useGame = create<State>((set, get) => {
           { layout: s.house.layout, intentId, txId: uid('tx'), now: Date.now() });
       });
       if (!r) return false;
+      const gift = r.life.petFood > get().save.life.petFood;
       patchSave(s => ({ ...s, wallet: r.wallet, transactions: r.transactions, life: r.life }));
-      get().toast(`${PETS[species].icon} ${r.pet.name} มาอยู่บ้านแล้ว! แถมอาหาร 1 ถุง (กินได้ 2 วัน)`, 'good');
+      get().toast(`${PETS[species].icon} ${r.pet.name} มาอยู่บ้านแล้ว!${gift ? ' แถมอาหาร 1 ถุง' : ' อย่าลืมซื้ออาหารเพิ่มนะ'}`, 'good');
       if (get().save.settings.sound) chime('coin', get().save.settings.volume);
       return true;
     },

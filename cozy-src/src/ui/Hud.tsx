@@ -189,7 +189,7 @@ function LifeChip() {
   return (
     <div className="pointer-events-auto flex flex-wrap gap-1.5" data-testid="life-chip">
       {n.effects.map(e => (
-        <button key={e} type="button" onClick={() => open('food')} title={LIFE.effects[e].hint}
+        <button key={e} type="button" onClick={() => open('food')} title={LIFE.effects[e].hint} data-testid={`effect-${e}`}
           className={`rounded-2xl border-2 px-2.5 py-1 text-sm shadow-[var(--shadow-soft)] ${LIFE.effects[e].reward > 0 ? 'border-border bg-card/95' : 'border-[#f0c2ca] bg-[#fff0f2] text-[#4a3b40]'}`}>
           {LIFE.effects[e].icon} {LIFE.effects[e].label}
         </button>

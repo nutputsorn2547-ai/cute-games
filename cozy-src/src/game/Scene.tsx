@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { houseByLevel } from '../config/houses';
 import { rpc } from '../net/client';
 import { useOnline } from '../net/online';
-import { useGame } from '../state/store';
+import { petPositions, useGame } from '../state/store';
 import { HouseCharacter } from './Character';
 import { daylightAt } from './daylight';
 import { Pets } from './Pets';
@@ -27,7 +27,9 @@ function E2EProbe() {
     const w = window as unknown as {
       __cozyProject?: (x: number, y: number, z: number) => [number, number]; __cozyGame?: typeof useGame.getState;
       __cozyCount?: (name: string) => number; __cozyNet?: { rpc: typeof rpc; state: typeof useOnline.getState };
+      __cozyPets?: () => Record<string, { x: number; z: number; floor: number }>;
     };
+    w.__cozyPets = () => Object.fromEntries(petPositions);
     w.__cozyGame = useGame.getState;
     w.__cozyCount = name => scene.getObjectsByProperty('name', name).length;
     w.__cozyNet = { rpc, state: useOnline.getState };
@@ -36,7 +38,7 @@ function E2EProbe() {
       const r = gl.domElement.getBoundingClientRect();
       return [r.left + ((v.x + 1) / 2) * r.width, r.top + ((1 - v.y) / 2) * r.height];
     };
-    return () => { delete w.__cozyProject; delete w.__cozyGame; delete w.__cozyCount; delete w.__cozyNet; };
+    return () => { delete w.__cozyProject; delete w.__cozyGame; delete w.__cozyCount; delete w.__cozyNet; delete w.__cozyPets; };
   }, [camera, gl, scene]);
   return null;
 }

@@ -26,6 +26,9 @@ async function newPage(ctx) {
 async function ready(pg) {
   await pg.waitForSelector('canvas', { timeout: 20000 });
   await pg.waitForFunction(() => !document.body.innerText.includes('กำลังจัดห้อง') && !!window.__cozyProject, null, { timeout: 40000, polling: 250 });
+  // Phase 4 meals spend coins at meal times; the exact coin checks here are about rent and the
+  // shop, so the daily-life system is switched off (it is covered by e2e/phase4.mjs)
+  await pg.evaluate(() => window.__cozyGame().setSettings({ lifeSim: false }));
 }
 const state = pg => pg.evaluate(() => { const s = window.__cozyGame(); return { save: s.save, edit: s.edit, viewFloor: s.viewFloor }; });
 const stored = pg => pg.evaluate(k => JSON.parse(localStorage.getItem(k) ?? 'null'), SAVE_KEY);
@@ -353,7 +356,7 @@ st = await state(p);
 check('Phase 1 save loads: no creator, name/coins/history kept', await p.locator('[data-testid=creator]').count() === 0 && st.save.character.name === 'มะลิ' && st.save.wallet.coins === 140 && st.save.history.length === 1);
 check('Phase 1 furniture kept (placed or in inventory)', ['f-bed', 'f-desk', 'f-computer', 'f-lamp', 'f-mug', 'f-chair', 'f-shelf', 'f-wardrobe', 'f-plant', 'f-rug', 'f-clock'].every(u => st.save.items.some(i => i.uid === u)));
 check('Phase 1 save backed up before migration', await p.evaluate(k => !!localStorage.getItem(`${k}:v1`), SAVE_KEY));
-check('migrated save written as version 2', (await stored(p)).version === 2);
+check('migrated save written as the current version', (await stored(p)).version >= 2);
 await shot(p, 'p2-migrated');
 await mctx1.close();
 

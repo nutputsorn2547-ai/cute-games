@@ -298,7 +298,7 @@ function PetsTab() {
         </>
       )}
 
-      <Label>รับเลี้ยง {pets.length >= PET_LIMITS.max ? `(ครบ ${PET_LIMITS.max} ตัวแล้ว)` : `(สูงสุด ${PET_LIMITS.max} ตัว · แถมอาหาร 1 ถุง)`}</Label>
+      <Label>รับเลี้ยง {pets.length >= PET_LIMITS.max ? `(ครบ ${PET_LIMITS.max} ตัวแล้ว)` : `(สูงสุด ${PET_LIMITS.max} ตัว · ตัวแรกแถมอาหาร 1 ถุง)`}</Label>
       <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
         {(Object.keys(PETS) as PetSpecies[]).map(sp => {
           const reason = L.adoptReason(life, layout, sp, coins);

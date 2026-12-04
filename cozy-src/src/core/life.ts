@@ -378,7 +378,7 @@ export function adoptPet(s: Funds & { life: LifeState }, species: PetSpecies, na
     id: o.txId, kind: 'purchase', currency: 'coins', amount: -PETS[species].price, refId: o.intentId, at: o.now,
     note: `รับเลี้ยง${PETS[species].name}`,
   });
-  const pet: Pet = { id, species, name: name.trim().slice(0, PET_LIMITS.nameMax) || PETS[species].name, adoptedAt: o.now, homeUid: null, lastPlayedAt: o.now };
+  const pet: Pet = { id, species, name: name.trim().slice(0, PET_LIMITS.nameMax) || PETS[species].name, adoptedAt: o.now, homeUid: null, lastPlayedAt: 0 };
   // the first bag of food comes with the pet when the bowl is empty
   const life = { ...s.life, pets: assignPetHomes([...s.life.pets, pet], o.layout), petFood: s.life.pets.length ? s.life.petFood : Math.max(s.life.petFood, 1), petFoodAt: o.now };
   return { wallet: res.wallet, transactions: res.log, life, pet: life.pets.find(p => p.id === id)! };
@@ -418,7 +418,8 @@ export function playWithPet(life: LifeState, petId: string, now: number): { life
 export type PetMood = 'hungry' | 'happy' | 'calm';
 export function petMood(life: LifeState, p: Pet, now: number): PetMood {
   if (petsHungry(life)) return 'hungry';
-  return now - p.lastPlayedAt < PET_LIMITS.happyMs ? 'happy' : 'calm';
+  // a new pet is happy to have a home
+  return now - Math.max(p.lastPlayedAt, p.adoptedAt) < PET_LIMITS.happyMs ? 'happy' : 'calm';
 }
 
 // ---------------------------------------------------------------- break activities + crafting
