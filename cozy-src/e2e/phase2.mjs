@@ -323,7 +323,7 @@ await p.click('[data-testid=start-focus]');
 await p.clock.fastForward(15 * 60_000 + 2000);
 await p.waitForSelector('[data-testid=reward-coins]', { timeout: 10000 });
 await p.click('[data-testid=reward-ok]');
-check('Pomodoro still pays coins', (await coins(p)) - cf === 15);
+check('Pomodoro still pays coins', (await coins(p)) - cf === 45);
 await ctx.close();
 
 // ======================= Phase 1 save migration =======================

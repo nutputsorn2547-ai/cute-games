@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cancel, elapsedMs, IDLE_TIMER, pause, remainingMs, resume, sanitizeTimer, startFocus, tick, formatClock } from './pomodoro';
-import { focusRewardCoins } from '../config/economy';
+import { ECONOMY, focusRewardCoins } from '../config/economy';
 import { applyTransaction, EconomyError } from './economy';
 import { computeStats, type SessionRecord } from './stats';
 import { FloorGrid, footprintRect } from './grid';
@@ -72,9 +72,9 @@ describe('pomodoro timer', () => {
 
 describe('economy', () => {
   it('rewards from config', () => {
-    expect(focusRewardCoins(25)).toBe(25);
-    expect(focusRewardCoins(50)).toBe(55);
-    expect(focusRewardCoins(15)).toBe(15);
+    expect(focusRewardCoins(25)).toBe(75);
+    expect(focusRewardCoins(50)).toBe(180);
+    expect(focusRewardCoins(15)).toBe(45);
     expect(focusRewardCoins(2)).toBe(0);
   });
 
@@ -155,7 +155,7 @@ describe('save system', () => {
 
   it('cleans hostile values', () => {
     const d = migrate({ version: 1, wallet: { coins: -5, gems: 1.5 }, character: { skin: 'red', name: 'x'.repeat(99) }, house: { layout: [{ uid: 'a', defId: 'nope' }] } }, T0);
-    expect(d.wallet.coins).toBe(50);
+    expect(d.wallet.coins).toBe(ECONOMY.startingCoins);
     expect(d.character.skin).toMatch(/^#/);
     expect(d.character.name.length).toBeLessThanOrEqual(20);
     expect(d.house.layout.some(p => p.uid === 'a')).toBe(false);

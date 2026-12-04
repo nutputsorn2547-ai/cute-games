@@ -19,7 +19,6 @@ export function RewardModal() {
             {reward.factor > 1 ? `✨ กินครบ 4 หมู่ ได้เพิ่ม +${Math.round((reward.factor - 1) * 100)}%` : `🍚 ผลจากการกิน ${Math.round((reward.factor - 1) * 100)}% (ปกติ ${reward.base})`}
           </p>
         )}
-        {!!reward.keys && <p className="-mt-2 mb-3 text-sm text-soft" data-testid="reward-keys">⌨️ พิมพ์ไป {reward.keys.toLocaleString('th-TH')} ครั้ง</p>}
         <div className="flex gap-2">
           <Btn variant="primary" className="flex-1 text-lg" onClick={close} data-testid="reward-ok" autoFocus>เก็บเหรียญ</Btn>
           <Btn variant="soft" onClick={() => { close(); useGame.getState().setPanel('leisure'); }} data-testid="reward-leisure">พักทำอะไร?</Btn>

@@ -4,14 +4,14 @@
  * never means hunting through UI code.
  */
 export const ECONOMY = {
-  startingCoins: 50,
+  startingCoins: 200,
   startingGems: 0,
   focusReward: {
     /** coins per full focus minute */
-    perMinute: 1,
+    perMinute: 3,
     /** sessions at least this long get the bonus below */
     longSessionMinutes: 50,
-    longSessionBonusRate: 0.1,
+    longSessionBonusRate: 0.2,
     /** shorter custom sessions earn nothing (prevents 1-minute farming) */
     minMinutes: 5,
   },
@@ -30,7 +30,7 @@ export const ECONOMY = {
   },
 } as const;
 
-/** Coins for a completed focus session of `minutes` length. 25 -> 25, 50 -> 55. */
+/** Coins for a completed focus session of `minutes` length. 25 -> 75, 50 -> 180. */
 export function focusRewardCoins(minutes: number): number {
   const r = ECONOMY.focusReward;
   if (!Number.isFinite(minutes) || minutes < r.minMinutes) return 0;

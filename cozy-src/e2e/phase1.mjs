@@ -39,7 +39,7 @@ await p.waitForSelector('canvas', { timeout: 20000 });
 await p.waitForFunction(() => !document.body.innerText.includes('กำลังจัดห้อง'), null, { timeout: 30000, polling: 250 });
 await passCreator(p);
 check('3D scene canvas renders', await p.locator('canvas').count() === 1);
-check('starting coins shown', (await p.textContent('[data-testid=coins]')) === '50');
+check('starting coins shown', (await p.textContent('[data-testid=coins]')) === '200');
 
 // start a 15/5 focus
 await p.click('[data-testid=open-focus]');
@@ -77,9 +77,9 @@ check('refresh keeps running timer', t5 <= t4 && t4 - t5 <= 8, `${t4}s -> ${t5}s
 // finish the session
 await p.clock.fastForward(t5 * 1000 + 1500);
 await p.waitForSelector('[data-testid=reward-coins]', { timeout: 10000 });
-check('reward shown on completion', (await p.textContent('[data-testid=reward-coins]')).includes('+15'));
+check('reward shown on completion', (await p.textContent('[data-testid=reward-coins]')).includes('+45'));
 await p.click('[data-testid=reward-ok]');
-check('coins credited (50 + 15)', (await p.textContent('[data-testid=coins]')) === '65');
+check('coins credited (200 + 45)', (await p.textContent('[data-testid=coins]')) === '245');
 check('break starts after focus', (await p.textContent('[data-testid=time-left]')).startsWith('05:00') || (await p.textContent('[data-testid=time-left]')).startsWith('04:5'));
 if (SHOTS) { await p.clock.fastForward(2500); await p.screenshot({ path: `${SHOTS}/e2e-break.png` }); }
 
@@ -87,7 +87,7 @@ if (SHOTS) { await p.clock.fastForward(2500); await p.screenshot({ path: `${SHOT
 await p.reload();
 await p.waitForSelector('[data-testid=coins]');
 await p.waitForTimeout(500);
-check('coins persist after refresh', (await p.textContent('[data-testid=coins]')) === '65');
+check('coins persist after refresh', (await p.textContent('[data-testid=coins]')) === '245');
 check('no duplicate reward after refresh', await p.locator('[data-testid=reward-coins]').count() === 0);
 
 // skip break, then cancel a session: no coins lost
@@ -98,10 +98,10 @@ await p.click('[data-testid=start-focus]');
 await p.clock.fastForward(5 * 60_000);
 await p.click('[data-testid=cancel]');
 await p.click('[data-testid=confirm-cancel]');
-check('cancel keeps existing coins', (await p.textContent('[data-testid=coins]')) === '65');
+check('cancel keeps existing coins', (await p.textContent('[data-testid=coins]')) === '245');
 await menu(p, 'stats');
 const hist = await p.textContent('[data-testid=history]');
-check('history records completed + cancelled', hist.includes('+15') && hist.includes('ยกเลิก'));
+check('history records completed + cancelled', hist.includes('+45') && hist.includes('ยกเลิก'));
 await p.keyboard.press('Escape');
 
 // theme change persists
@@ -135,9 +135,9 @@ p = await newPage(ctx);
 await p.clock.install({ time: new Date(T0.getTime() + 3 * 3600_000) });
 await p.goto(URL);
 await p.waitForSelector('[data-testid=reward-coins]', { timeout: 15000 });
-check('session completed while browser closed is rewarded', (await p.textContent('[data-testid=reward-coins]')).includes('+25'));
+check('session completed while browser closed is rewarded', (await p.textContent('[data-testid=reward-coins]')).includes('+75'));
 await p.click('[data-testid=reward-ok]');
-check('coins after offline completion (65 + 25)', (await p.textContent('[data-testid=coins]')) === '90');
+check('coins after offline completion (245 + 75)', (await p.textContent('[data-testid=coins]')) === '320');
 check('break also finished while away (idle)', await p.locator('[data-testid=open-focus]').count() === 1);
 
 // character actions

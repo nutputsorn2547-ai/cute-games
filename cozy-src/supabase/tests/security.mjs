@@ -33,7 +33,7 @@ const denied = r => !!r.error;
 const A = await player('aa'), B = await player('bb'), C = await player('cc');
 check('three accounts registered + profiles created', !!A.house && !!B.house && !!C.house && A.house !== B.house);
 let sa = await snap(A);
-check('new player: starting coins from config', sa.wallet.coins === 50, String(sa.wallet.coins));
+check('new player: starting coins from config', sa.wallet.coins === 200, String(sa.wallet.coins));
 check('new player: L1 starter room placed + bed assigned', sa.placements.length >= 10 && !!sa.members[0].bed_uid);
 check('duplicate username refused', denied(await (async () => {
   const c = createClient(URL, KEY, { auth: { persistSession: false } });
@@ -43,7 +43,7 @@ check('duplicate username refused', denied(await (async () => {
 
 // ---- direct writes are impossible (coins, ownership, rent, status)
 let r = await A.c.from('wallets').update({ coins: 99999 }).eq('user_id', A.id).select();
-check('cannot add coins by writing the wallet', (r.error || r.data?.length === 0) && sql(`select coins from wallets where user_id='${A.id}'`) === '50');
+check('cannot add coins by writing the wallet', (r.error || r.data?.length === 0) && sql(`select coins from wallets where user_id='${A.id}'`) === '200');
 r = await A.c.from('transactions').insert({ user_id: A.id, kind: 'adjustment', amount: 1000, balance_after: 1050, ref_id: 'hack' });
 check('cannot insert ledger rows', !!r.error);
 r = await B.c.from('wallets').select('*').eq('user_id', A.id);
@@ -184,7 +184,7 @@ await rpc(B, 'start_focus', { p_session: fid, p_task: 'อ่าน', p_planned:
 check('reward refused before time is up', denied(await rpc(B, 'complete_focus', { p_session: fid })));
 sql(`update focus_sessions set started_at = now() - interval '26 minutes' where id='${fid}'`);
 const f1 = await rpc(B, 'complete_focus', { p_session: fid }); const f2 = await rpc(B, 'complete_focus', { p_session: fid });
-check('focus reward paid once', f1.data === 25 && f2.data === 25 && sql(`select coins from wallets where user_id='${B.id}'`) === '55');
+check('focus reward paid once', f1.data === 75 && f2.data === 75 && sql(`select coins from wallets where user_id='${B.id}'`) === '105');
 await rpc(B, 'pay_rent', { p_bill: bill.id, p_for_user: null, p_from: 'personal' });
 check('late payment works; bill paid', sql(`select status from rent_bills where id='${bill.id}'`) === 'paid');
 

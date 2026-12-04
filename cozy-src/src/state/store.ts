@@ -65,8 +65,8 @@ export function setNetBridge(b: NetBridge | null) { net = b; }
 export interface Toast { id: string; text: string; tone: 'info' | 'good' | 'warn' }
 export interface RewardInfo {
   sessionId: string; coins: number; minutes: number; task: string; whileAway: boolean;
-  /** Phase 4: base reward before food effects, the multiplier and keystrokes */
-  base?: number; factor?: number; keys?: number;
+  /** Phase 4: base reward before food effects and the multiplier */
+  base?: number; factor?: number;
 }
 
 /** Edit Room session: changes live in `draft` until saved; every change can be undone. */
@@ -99,7 +99,6 @@ interface State {
   /** purchase intents in flight (a second click is ignored) */
   busy: string[];
   /** last key pressed while focusing at the computer (on-screen keyboard) */
-  lastKey: { key: string; at: number } | null;
   /** the player tapped a pet: it plays (cleared after a few seconds) */
   petJoy: { id: string; at: number } | null;
   /** which tab the food & pets panel opens on */
@@ -163,7 +162,6 @@ interface State {
   setBed(userId: string, bedUid: string | null): void;
 
   // daily life (Phase 4)
-  pressKey(key: string): void;
   setLeisure(id: LeisureId | null): void;
   setMealPrefs(p: Partial<L.MealPrefs>): void;
   buyGroceries(cart: Record<string, number>, intentId: string): boolean;
@@ -209,7 +207,6 @@ export const useGame = create<State>((set, get) => {
         const nut = !net && save.settings.lifeSim ? L.nutrition(save.life) : null;
         const factor = nut && !nut.settling ? nut.factor : 1;
         const coins = L.applyFactor(base, factor);
-        const keys = L.sessionKeys(save.life, ev.sessionId);
         let wallet = save.wallet, transactions = save.transactions;
         // online: the server checks the real elapsed time and pays the reward (once)
         if (net) void net.focusCompleted(ev.sessionId);
@@ -227,11 +224,11 @@ export const useGame = create<State>((set, get) => {
         const rec: SessionRecord = {
           id: ev.sessionId, task: ev.task, status: 'completed', plannedMin: minutes,
           focusedMs: ev.focusMs, startedAt: ev.startedAt, endedAt: ev.endedAt, coins,
-          ...(keys ? { keys } : {}), ...(factor !== 1 ? { factor } : {}),
+          ...(factor !== 1 ? { factor } : {}),
         };
         set({
           save: { ...save, wallet, transactions, history: [rec, ...save.history].slice(0, HISTORY_LIMIT) },
-          reward: { sessionId: ev.sessionId, coins, minutes, task: ev.task, whileAway, base, factor, keys },
+          reward: { sessionId: ev.sessionId, coins, minutes, task: ev.task, whileAway, base, factor },
           celebrateAt: Date.now(),
         });
         if (!whileAway) {
@@ -244,7 +241,6 @@ export const useGame = create<State>((set, get) => {
         const rec: SessionRecord = {
           id: ev.sessionId, task: ev.task, status: 'cancelled', plannedMin: Math.round(ev.focusMs / 60000),
           focusedMs: ev.workedMs, startedAt: ev.startedAt, endedAt: ev.endedAt, coins: 0,
-          ...(L.sessionKeys(save.life, ev.sessionId) ? { keys: L.sessionKeys(save.life, ev.sessionId) } : {}),
         };
         set({ save: { ...save, history: [rec, ...save.history].slice(0, HISTORY_LIMIT) } });
         get().toast('ยกเลิกรอบนี้แล้ว เหรียญที่มีอยู่ไม่หายนะ', 'info');
@@ -409,7 +405,6 @@ export const useGame = create<State>((set, get) => {
     viewFloor: 0,
     edit: null,
     busy: [],
-    lastKey: null,
     petJoy: null,
     lifeTab: null,
 
@@ -867,12 +862,6 @@ export const useGame = create<State>((set, get) => {
       patchSave(sv => ({ ...sv, house: { ...sv.house, members: sv.house.members.map(m => (m.userId === userId ? { ...m, presence, lastActiveAt: Date.now(), activity: presence === 'offline' ? 'sleep' : 'idle' } : m)) } }));
     },
     // ---------- daily life (Phase 4) ----------
-    pressKey(key) {
-      const s = get().save;
-      const t = s.timer;
-      if (t.phase !== 'focus' || T.isPaused(t) || t.activity !== 'typing' || !t.sessionId) return;
-      set({ save: { ...s, life: L.countKey(s.life, t.sessionId) }, lastKey: { key, at: Date.now() } });
-    },
     setLeisure(id) {
       patchSave(s => ({ ...s, life: { ...s.life, leisure: id } }));
       lastCraftAt = 0;

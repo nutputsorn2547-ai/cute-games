@@ -118,11 +118,6 @@ export function SettingsPanel() {
           <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={settings.lifeSim} data-testid="set-lifesim"
             onChange={e => setSettings({ lifeSim: e.target.checked })} />
         </label>
-        <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border-2 border-border px-3">
-          <span>แสดงแป้นพิมพ์ตอนโฟกัสทำงานคอม</span>
-          <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={settings.showKeyboard} data-testid="set-keyboard"
-            onChange={e => setSettings({ showKeyboard: e.target.checked })} />
-        </label>
       </div>
 
       <Label>ข้อมูลเกม (เก็บในเครื่องนี้)</Label>

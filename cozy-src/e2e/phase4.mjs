@@ -1,6 +1,6 @@
 // Phase 4 acceptance test in a real browser (Playwright + fake clock, Bangkok time zone).
 // Usage: npm run build && npx vite preview --port 4173 &  then  node e2e/phase4.mjs http://127.0.0.1:4173/ [shotsDir]
-// Covers: task-name typing, keystroke counter, break activities + crafting, meals (takeaway,
+// Covers: task-name typing, break activities + crafting, meals (takeaway,
 // cooking, hunger debuff), pets (limits, food, tap to play) and save migration v2 -> v3.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -64,36 +64,15 @@ await p.keyboard.type(NAME, { delay: 35 });
 check('task name can be typed in one go (input keeps focus)', (await p.inputValue('[data-testid=task-input]')) === NAME);
 check('focus stays in the input while typing', await p.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'task-input'));
 
-// ---------------------------------------------------------------- 2. keystroke counter
+// ---------------------------------------------------------------- 2. first round (no keystroke counter any more)
 await p.click('[data-testid=preset-15-5]');
 await p.click('[data-testid=start-focus]');
-await p.waitForSelector('[data-testid=keyboard]');
-await p.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
-for (const k of 'cozyLIFE12'.split('')) await p.keyboard.press(k === k.toUpperCase() && /[A-Z]/.test(k) ? `Shift+${k}` : k);
-await p.keyboard.press('Space');
-await p.keyboard.down('a'); await p.keyboard.down('a'); await p.keyboard.up('a'); // held key: counted once
-const kc = Number(await p.textContent('[data-testid=key-count]'));
-check('keyboard overlay counts key presses (repeats ignored)', kc === 12, `${kc}`);
-const lifeKeys = (await save()).life.keys;
-check('only the count is stored, never which keys', Object.keys(lifeKeys).sort().join() === 'count,session,total' && lifeKeys.count === 12);
-await p.fill('[data-testid=notes]', 'abc');
-await p.keyboard.type('de');
-check('typing in the notepad also counts', Number(await p.textContent('[data-testid=key-count]')) >= 14);
-await shot(p, '01-keyboard');
-await G(g => g.setSettings({ showKeyboard: false }));
-await p.waitForTimeout(100);
-check('keyboard can be hidden, counter stays', (await p.locator('[data-testid=notes]').count()) === 0 && (await p.locator('[data-testid=key-count]').count()) === 1);
-await G(g => g.setSettings({ showKeyboard: true }));
-await G(g => g.pause());
-const before = Number(await p.textContent('[data-testid=key-count]'));
-await p.keyboard.press('x');
-check('keys are not counted while paused', Number(await p.textContent('[data-testid=key-count]')) === before);
-await G(g => g.resume());
+await p.waitForSelector('[data-testid=time-left]');
+check('task name shown on the timer', (await p.textContent('[data-testid=task-name]')) === NAME);
+check('no keyboard overlay while focusing', (await p.locator('[data-testid=keyboard]').count()) === 0);
 await advance(15 * MIN + 5000, 60_000);
 await p.waitForSelector('[data-testid=reward-ok]');
-check('reward shows keystrokes', /พิมพ์ไป/.test(await p.textContent('[data-testid=reward-keys]')));
-const hist = (await save()).history[0];
-check('session history keeps the keystroke count', hist.keys >= 14, `${hist.keys}`);
+check('a 15-minute focus pays 45 coins', (await p.evaluate(() => window.__cozyGame().reward.coins)) === 45);
 await p.click('[data-testid=reward-ok]');
 
 // ---------------------------------------------------------------- 3. new furniture + break activities + crafting

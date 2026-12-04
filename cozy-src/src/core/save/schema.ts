@@ -19,7 +19,7 @@ import type { Outfit } from '../shop';
 /**
  * v1: Phase 1 (house.layout of {uid, defId, pos, q}, empty inventory)
  * v2: Phase 2 (owned items, placements with floors/parents, members, rent, wardrobe)
- * v3: Phase 4 daily life (fridge + meals, pets, break activities + crafting, keystrokes).
+ * v3: Phase 4 daily life (fridge + meals, pets, break activities + crafting).
  *     Older saves get a fresh life state (with a free first day), nothing else changes.
  */
 export const SAVE_VERSION = 3;
@@ -36,8 +36,6 @@ export interface Settings {
   autoPayRent: boolean;
   /** Phase 4: meals, hunger and pet food run on their own (off = relaxed mode, nothing is eaten or charged) */
   lifeSim: boolean;
-  /** Phase 4: on-screen keyboard while focusing at the computer */
-  showKeyboard: boolean;
 }
 
 export interface SaveData {
@@ -70,7 +68,6 @@ export const DEFAULT_SETTINGS: Settings = {
   customBreakMin: 5,
   autoPayRent: true,
   lifeSim: true,
-  showKeyboard: true,
 };
 
 const randomId = (p: string) => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -181,7 +178,6 @@ function sanitizeHistory(v: unknown): SessionRecord[] {
     startedAt: num(s.startedAt, 0),
     endedAt: num(s.endedAt, 0),
     coins: Math.round(num(s.coins, 0, 0, 1e6)),
-    ...(typeof s.keys === 'number' ? { keys: Math.round(num(s.keys, 0, 0, 1e7)) } : {}),
     ...(typeof s.factor === 'number' ? { factor: num(s.factor, 1, 0.1, 3) } : {}),
   }));
 }
@@ -312,7 +308,6 @@ function sanitizeSettings(raw: unknown): Settings {
     customBreakMin: Math.round(num(s.customBreakMin, DEFAULT_SETTINGS.customBreakMin, 1, 60)),
     autoPayRent: s.autoPayRent !== false,
     lifeSim: s.lifeSim !== false,
-    showKeyboard: s.showKeyboard !== false,
   };
 }
 

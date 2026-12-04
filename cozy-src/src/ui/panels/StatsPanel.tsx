@@ -14,7 +14,6 @@ export function StatsPanel() {
   const history = useGame(s => s.save.history);
   const tx = useGame(s => s.save.transactions);
   const setPanel = useGame(s => s.setPanel);
-  const keysTotal = useGame(s => s.save.life.keys.total);
   const st = useMemo(() => computeStats(history, Date.now()), [history]);
   const max = Math.max(25, ...st.week.map(w => w.minutes));
   const tiles = [
@@ -22,7 +21,6 @@ export function StatsPanel() {
     { k: 'ต่อเนื่อง', v: `${st.streakDays} วัน`, s: 'ติดกัน' },
     { k: 'สำเร็จทั้งหมด', v: `${st.completed} รอบ`, s: `ยกเลิก ${st.cancelled}` },
     { k: 'เวลาโฟกัสรวม', v: fmtMin(st.totalFocusMs), s: 'ตลอดกาล' },
-    ...(keysTotal ? [{ k: 'พิมพ์ไปแล้ว', v: `${keysTotal.toLocaleString('th-TH')} ครั้ง`, s: 'ตอนโฟกัสทำงานคอม' }] : []),
   ];
   return (
     <Sheet title="สถิติการโฟกัส" onClose={() => setPanel(null)} wide>
@@ -54,7 +52,7 @@ export function StatsPanel() {
             <li key={h.id} className="flex items-center justify-between gap-3 rounded-2xl border-2 border-border px-3 py-2">
               <div className="min-w-0">
                 <div className="truncate font-medium">{h.task || 'โฟกัส'}</div>
-                <div className="text-xs text-soft">{fmtTime(h.endedAt)} · {fmtMin(h.focusedMs)}{h.keys ? ` · ⌨️ ${h.keys.toLocaleString('th-TH')}` : ''}</div>
+                <div className="text-xs text-soft">{fmtTime(h.endedAt)} · {fmtMin(h.focusedMs)}</div>
               </div>
               <span className={`shrink-0 text-sm ${h.status === 'completed' ? 'font-semibold' : 'text-soft'}`}>
                 {h.status === 'completed' ? `+${h.coins} 🪙` : 'ยกเลิก'}

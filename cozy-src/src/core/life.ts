@@ -1,6 +1,6 @@
 /**
  * Daily life rules (Phase 4), pure and tested: meals + nutrition, the fridge, pets,
- * break-time crafting and the keystroke counter. Time always comes in as `now`, so
+ * break-time crafting. Time always comes in as `now`, so
  * everything also settles correctly after the game was closed for a while.
  *
  * Money rules (same as the rest of the game): every payment is a transaction with an
@@ -68,8 +68,6 @@ export interface LifeState {
   leisure: LeisureId | null;
   /** minutes of break time spent on each craft so far */
   craft: Record<string, number>;
-  /** keystrokes typed in the game window while focusing at the computer */
-  keys: { session: string | null; count: number; total: number };
 }
 
 export const DEFAULT_PREFS: MealPrefs = { recipes: [], takeaway: 'auto', fruitAfter: true, petFoodAuto: false };
@@ -77,7 +75,7 @@ export const DEFAULT_PREFS: MealPrefs = { recipes: [], takeaway: 'auto', fruitAf
 export function newLife(now: number): LifeState {
   return {
     startedAt: now, fridge: {}, meals: [], mealCheckedAt: now, prefs: { ...DEFAULT_PREFS },
-    pets: [], petFood: 0, petFoodAt: now, leisure: null, craft: {}, keys: { session: null, count: 0, total: 0 },
+    pets: [], petFood: 0, petFoodAt: now, leisure: null, craft: {},
   };
 }
 
@@ -122,7 +120,6 @@ export function sanitizeLife(v: unknown, now: number): LifeState {
     }));
   const craft: Record<string, number> = {};
   if (isObj(v.craft)) for (const [k, n] of Object.entries(v.craft)) if (LEISURE_BY_ID[k as LeisureId]?.craft) craft[k] = num(n, 0, 0, 600);
-  const k = isObj(v.keys) ? v.keys : {};
   const startedAt = num(v.startedAt, now, 0, now);
   return {
     startedAt,
@@ -136,11 +133,6 @@ export function sanitizeLife(v: unknown, now: number): LifeState {
     petFoodAt: num(v.petFoodAt, now, 0, now),
     leisure: typeof v.leisure === 'string' && LEISURE_BY_ID[v.leisure as LeisureId] ? (v.leisure as LeisureId) : null,
     craft,
-    keys: {
-      session: typeof k.session === 'string' ? k.session.slice(0, 80) : null,
-      count: Math.round(num(k.count, 0, 0, 1e7)),
-      total: Math.round(num(k.total, 0, 0, 1e10)),
-    },
   };
 }
 
@@ -478,10 +470,3 @@ export function addCraftTime(life: LifeState, items: OwnedItem[], o: { activity:
   return { life: { ...life, craft: { ...life.craft, [o.activity]: Math.round(mins * 1000) / 1000 } }, items: [...items, ...made], made };
 }
 
-// ---------------------------------------------------------------- keystrokes
-/** Count one key press for the running focus session (key content is never stored). */
-export function countKey(life: LifeState, sessionId: string): LifeState {
-  const same = life.keys.session === sessionId;
-  return { ...life, keys: { session: sessionId, count: (same ? life.keys.count : 0) + 1, total: life.keys.total + 1 } };
-}
-export const sessionKeys = (life: LifeState, sessionId: string) => (life.keys.session === sessionId ? life.keys.count : 0);

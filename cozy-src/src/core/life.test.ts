@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { LIFE, PET_LIMITS, PETS } from '../config/life';
 import {
-  addCraftTime, adoptPet, adoptReason, assignPetHomes, buyGroceries, buyPetFood, countKey, feedPets, leisureAvailable, leisureSpots, mealTimesBetween,
-  newLife, nutrition, petsHungry, planMeal, playWithPet, sanitizeLife, sessionKeys, settleMeals, toolsInHouse, type LifeState, type MealRecord,
+  addCraftTime, adoptPet, adoptReason, assignPetHomes, buyGroceries, buyPetFood, feedPets, leisureAvailable, leisureSpots, mealTimesBetween,
+  newLife, nutrition, petsHungry, planMeal, playWithPet, sanitizeLife, settleMeals, toolsInHouse, type LifeState, type MealRecord,
 } from './life';
 import type { Placement } from './placement';
 
@@ -161,7 +161,7 @@ describe('pets', () => {
   });
 });
 
-describe('crafting + keys', () => {
+describe('crafting', () => {
   it('break time turns into handmade items', () => {
     const r = addCraftTime(settled(), [], { activity: 'draw', ms: 6 * 60_000, now: T0, ownerId: 'me', rnd: () => 0.5 });
     expect(r.made.length).toBe(0);
@@ -169,13 +169,6 @@ describe('crafting + keys', () => {
     expect(r2.made.map(m => m.itemId)).toEqual(['painting']);
     expect(r2.life.craft.draw).toBeCloseTo(1);
     expect(addCraftTime(settled(), [], { activity: 'tv', ms: 60 * 60_000, now: T0, ownerId: 'me', rnd: Math.random }).made).toEqual([]);
-  });
-  it('counts key presses per focus session', () => {
-    let l = settled();
-    l = countKey(countKey(l, 's1'), 's1');
-    l = countKey(l, 's2');
-    expect(sessionKeys(l, 's2')).toBe(1);
-    expect(l.keys.total).toBe(3);
   });
   it('broken saves become a safe life state', () => {
     const l = sanitizeLife({ fridge: { egg: -3, rice: 2, bomb: 9 }, pets: [{ id: 'a', species: 'dragon' }, { id: 'b', species: 'cat' }], mealCheckedAt: T0 + 99 * DAY, leisure: 'hack' }, T0);

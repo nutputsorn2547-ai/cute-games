@@ -81,8 +81,8 @@ insert into public.house_templates(level, template_id, name, rent, upgrade_cost,
 on conflict (level) do update set template_id = excluded.template_id, name = excluded.name, rent = excluded.rent,
   upgrade_cost = excluded.upgrade_cost, capacity = excluded.capacity, shape = excluded.shape, fixtures = excluded.fixtures, starter = excluded.starter;
 insert into public.game_config(key, value) values
-  ('starting_coins', '50'::jsonb),
-  ('focus_reward', '{"perMinute":1,"longSessionMinutes":50,"longSessionBonusRate":0.1,"minMinutes":5}'::jsonb),
+  ('starting_coins', '200'::jsonb),
+  ('focus_reward', '{"perMinute":3,"longSessionMinutes":50,"longSessionBonusRate":0.2,"minMinutes":5}'::jsonb),
   ('rent', '{"periodDays":7,"dayMs":86400000,"noticeDays":1}'::jsonb),
   ('sell_ratio', '0.5'::jsonb),
   ('presence_timeout_sec', '45'::jsonb),
