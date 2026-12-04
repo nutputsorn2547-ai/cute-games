@@ -95,7 +95,7 @@ export function Dock({ title, onClose, children, testId }: { title: string; onCl
 
 export function Tabs<T extends string>({ value, onChange, items, testPrefix }: { value: T; onChange: (v: T) => void; items: { id: T; label: string }[]; testPrefix?: string }) {
   return (
-    <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist">
+    <div className="flex flex-wrap gap-1.5 pb-1" role="tablist">
       {items.map(t => (
         <button
           key={t.id} type="button" role="tab" aria-selected={value === t.id} onClick={() => onChange(t.id)}

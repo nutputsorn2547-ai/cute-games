@@ -47,7 +47,7 @@ export function EditBar() {
               {def.colorable && (
                 <div className="flex w-full min-w-0 items-center gap-2">
                   <span className="shrink-0 text-sm text-soft">สี</span>
-                  <Swatches colors={ITEM_COLORS} value={color} onPick={c => g.editColor(c)} label="เลือกสีของชิ้นนี้" className="no-scrollbar min-w-0 flex-nowrap overflow-x-auto p-1" />
+                  <Swatches colors={ITEM_COLORS} value={color} onPick={c => g.editColor(c)} label="เลือกสีของชิ้นนี้" className="min-w-0 flex-wrap p-1" />
                   <button type="button" className="shrink-0 whitespace-nowrap text-sm text-soft underline" onClick={() => g.editColor(null)} data-testid="color-reset">สีเดิม</button>
                 </div>
               )}
