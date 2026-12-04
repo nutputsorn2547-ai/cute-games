@@ -1,5 +1,8 @@
 import { useGame, type Panel } from '../../state/store';
 import { Dock } from '../kit';
+import { useOnline } from '../../net/online';
+
+const NET_ONLY = new Set(['account', 'friends', 'chat']);
 
 const ITEMS: { id: Exclude<Panel, null>; icon: string; label: string; hint: string }[] = [
   { id: 'account', icon: '👤', label: 'บัญชี / ออนไลน์', hint: 'เข้าสู่ระบบ เล่นกับเพื่อน' },
@@ -15,10 +18,12 @@ const ITEMS: { id: Exclude<Panel, null>; icon: string; label: string; hint: stri
 
 export function MorePanel() {
   const setPanel = useGame(s => s.setPanel);
+  const netOn = useOnline(s => s.mode !== 'disabled' && s.mode !== 'starting');
+  const items = netOn ? ITEMS : ITEMS.filter(i => !NET_ONLY.has(i.id));
   return (
     <Dock title="เมนูเพิ่มเติม" onClose={() => setPanel(null)} testId="more">
       <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
-        {ITEMS.map(i => (
+        {items.map(i => (
           <li key={i.id}>
             <button type="button" data-testid={`nav-${i.id}`} onClick={() => setPanel(i.id)}
               className="flex h-full w-full flex-col items-start gap-0.5 rounded-2xl border-2 border-border bg-card p-3 text-left transition hover:bg-secondary">
