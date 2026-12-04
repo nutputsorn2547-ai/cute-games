@@ -102,6 +102,8 @@ interface State {
   lastKey: { key: string; at: number } | null;
   /** the player tapped a pet: it plays (cleared after a few seconds) */
   petJoy: { id: string; at: number } | null;
+  /** which tab the food & pets panel opens on */
+  lifeTab: 'food' | 'fridge' | 'pets' | null;
 
   init(repo?: SaveRepository): Promise<void>;
   setPanel(p: Panel): void;
@@ -409,6 +411,7 @@ export const useGame = create<State>((set, get) => {
     busy: [],
     lastKey: null,
     petJoy: null,
+    lifeTab: null,
 
     async init(r) {
       repo = r ?? new LocalSaveRepository(storage());

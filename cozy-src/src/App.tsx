@@ -11,6 +11,9 @@ import { ActionsPanel } from './ui/panels/ActionsPanel';
 import { FriendsPanel } from './ui/panels/FriendsPanel';
 import { CharacterCreator } from './ui/panels/CharacterCreator';
 import { FocusPanel } from './ui/panels/FocusPanel';
+import { LeisurePanel } from './ui/panels/LeisurePanel';
+import { LifePanel } from './ui/panels/LifePanel';
+import { KeyboardOverlay } from './ui/KeyboardOverlay';
 import { HousePanel } from './ui/panels/HousePanel';
 import { InventoryPanel } from './ui/panels/InventoryPanel';
 import { MorePanel } from './ui/panels/MorePanel';
@@ -57,6 +60,7 @@ export default function App() {
           <TopBar />
           {!editing && <TimerCard />}
           {!editing && <HouseStrip />}
+          {!editing && !panel && <KeyboardOverlay />}
           {editing ? <EditBar /> : <BottomNav />}
           {panel === 'focus' && <FocusPanel />}
           {panel === 'actions' && <ActionsPanel />}
@@ -71,6 +75,8 @@ export default function App() {
           {panel === 'account' && <AccountPanel />}
           {panel === 'friends' && <FriendsPanel />}
           {panel === 'chat' && <ChatPanel />}
+          {panel === 'life' && <LifePanel />}
+          {panel === 'leisure' && <LeisurePanel />}
           {!editing && !panel && <SocialDock />}
           <TakeoverOverlay />
           <RewardModal />

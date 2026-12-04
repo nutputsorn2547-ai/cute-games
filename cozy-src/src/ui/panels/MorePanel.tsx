@@ -8,6 +8,8 @@ const ITEMS: { id: Exclude<Panel, null>; icon: string; label: string; hint: stri
   { id: 'account', icon: '👤', label: 'บัญชี / ออนไลน์', hint: 'เข้าสู่ระบบ เล่นกับเพื่อน' },
   { id: 'friends', icon: '👫', label: 'เพื่อน', hint: 'ค้นหา เพิ่มเพื่อน คำเชิญเข้าบ้าน' },
   { id: 'chat', icon: '💬', label: 'แชทในบ้าน', hint: 'คุยกับคนในบ้าน' },
+  { id: 'life', icon: '🍚', label: 'อาหาร + สัตว์เลี้ยง', hint: 'ตู้เย็น เมนู สารอาหาร น้องหมาแมว' },
+  { id: 'leisure', icon: '🎨', label: 'ตอนพักทำอะไร', hint: 'ดูหนัง เล่นเกม วาดรูป ถักไหมพรม' },
   { id: 'actions', icon: '🧸', label: 'กิจกรรม', hint: 'สั่งตัวละครนอน ยืดเส้น ดื่มน้ำ' },
   { id: 'inventory', icon: '📦', label: 'คลังของ', hint: 'ของที่ซื้อแล้ว วาง/เก็บ/ขาย' },
   { id: 'house', icon: '🏡', label: 'บ้านและค่าเช่า', hint: 'ข้อมูลบ้าน สมาชิก ค่าเช่า ย้ายบ้าน' },

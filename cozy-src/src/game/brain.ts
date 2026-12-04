@@ -10,11 +10,12 @@
  *  - characters wait for each other instead of walking through one another
  */
 import type { FocusActivity } from '../config/pomodoro';
+import type { LeisureId, PropName } from '../config/furniture';
 import type { Vec2 } from '../core/grid';
 import type { AnimName } from './animation/poses';
 import { angleDelta, yawTo, type World, type WorldSpot } from './world';
 
-export type Prop = 'mug' | 'book' | null;
+export type Prop = PropName | null;
 
 type Task =
   | { k: 'walk'; to: Vec2; floor: number; path?: Vec2[]; waited?: number }
@@ -22,15 +23,17 @@ type Task =
   | { k: 'sit'; spot: WorldSpot }
   | { k: 'lie'; spot: WorldSpot }
   | { k: 'stand'; slow?: boolean }
-  | { k: 'act'; anim: AnimName; dur: number; prop?: Prop; faceCamera?: boolean }
-  | { k: 'stay'; anim: () => AnimName; prop?: () => Prop };
+  | { k: 'act'; anim: AnimName; dur: number; prop?: Prop; faceCamera?: boolean; faceYaw?: number }
+  | { k: 'stay'; anim: () => AnimName; prop?: () => Prop; faceYaw?: number }
+  /** step onto an exact standing spot and turn (after a walk ends on the nearest free cell) */
+  | { k: 'face'; to?: Vec2; yaw: number };
 
 export interface BrainInputs {
   phase: 'idle' | 'focus' | 'break';
   paused: boolean;
   activity: FocusActivity;
   celebrateAt: number;
-  command: { cmd: string; at: number; target?: { x: number; z: number; floor: number } } | null;
+  command: { cmd: string; at: number; target?: { x: number; z: number; floor: number }; meal?: 'cook' | 'takeaway' | 'home' | 'skip' } | null;
   now: number;
   /** offline members go to bed */
   presence?: 'online' | 'offline';
@@ -42,6 +45,10 @@ export interface BrainInputs {
   others?: { x: number; z: number; floor: number }[];
   /** stand still and do nothing on its own (a remote player whose stream has not arrived yet) */
   hold?: boolean;
+  /** Phase 4: what to do on a break (already checked against the furniture) */
+  leisure?: LeisureId | null;
+  /** Phase 4: hungry characters walk slower and yawn more */
+  mood?: 'hungry' | 'ok';
 }
 
 /** emote commands (Phase 3): animation + how long it plays */
@@ -197,7 +204,7 @@ export class CharacterBrain {
     ];
   }
 
-  private goal(i: BrainInputs): { key: string; tasks: () => Task[] } {
+  private goal(i: BrainInputs): { key: string; tasks: () => Task[]; keep?: boolean } {
     const w = this.world;
     // offline members sleep in their own bed (or a free rest spot) and cannot be controlled
     if (i.presence === 'offline') {
@@ -259,6 +266,19 @@ export class CharacterBrain {
           }
           break;
         }
+        case 'meal': {
+          const t = this.mealTasks(c.meal ?? 'home', i);
+          return { key, tasks: () => t };
+        }
+        case 'petPlay': {
+          const t = c.target;
+          if (!t || !w.floors[t.floor]) break;
+          const dx = this.pos[0] - t.x, dz = this.pos[1] - t.z;
+          const d = Math.hypot(dx, dz) || 1;
+          const stand: Vec2 = [t.x + (dx / d) * 0.55, t.z + (dz / d) * 0.55];
+          const yaw = Math.atan2(t.x - stand[0], t.z - stand[1]);
+          return { key, tasks: () => [{ k: 'walk', to: stand, floor: t.floor }, { k: 'face', yaw }, { k: 'act', anim: 'petting', dur: 4 }, { k: 'act', anim: 'smile', dur: 2, faceCamera: true }] };
+        }
         case 'stretch': return { key, tasks: () => [{ k: 'act', anim: 'stretching', dur: 6, faceCamera: true }] };
         case 'drink': return { key, tasks: () => [{ k: 'act', anim: 'drinking', dur: 8, prop: 'mug', faceCamera: true }] };
         case 'celebrate': return { key, tasks: () => [{ k: 'act', anim: 'celebrate', dur: 4, faceCamera: true }] };
@@ -286,7 +306,115 @@ export class CharacterBrain {
       }
       this.consumedCmdAt = c.at;
     }
+    if (i.phase === 'break' && i.leisure) {
+      const g = this.leisureGoal(i.leisure, i);
+      if (g) return g;
+    }
     return { key: `auto-${i.phase}`, tasks: () => [] };
+  }
+
+  /** sit on this seat (unless already there), then stay with an animation */
+  private sitAndStay(seat: WorldSpot, anim: AnimName, prop: Prop = null, faceYaw?: number): Task[] {
+    return [
+      ...(this.mode === 'seated' && this.spot?.uid === seat.uid ? [] : [...this.exitTasks(), { k: 'walk', to: seat.approach, floor: seat.floor } as Task, { k: 'sit', spot: seat } as Task]),
+      { k: 'stay', anim: () => anim, prop: () => prop, faceYaw },
+    ];
+  }
+
+  private standAndStay(spot: WorldSpot, anim: AnimName, prop: Prop = null): Task[] {
+    return [...this.exitTasks(), { k: 'walk', to: spot.approach, floor: spot.floor }, { k: 'face', to: [spot.pos[0], spot.pos[2]], yaw: spot.yaw }, { k: 'stay', anim: () => anim, prop: () => prop }];
+  }
+
+  /** a comfy seat: not the work chair if there is another; same floor first */
+  private comfySeat(): WorldSpot | null {
+    const w = this.world;
+    const list = w.seats.filter(s => s.uid !== w.workSeat?.uid && s.itemId !== 'chess_table' && s.itemId !== 'knit_corner');
+    const pool = list.length ? list : w.seats;
+    return [...pool].sort((a, b) => (a.floor === this.floor ? 0 : 1) - (b.floor === this.floor ? 0 : 1))[0] ?? null;
+  }
+
+  private leisureGoal(id: LeisureId, i: BrainInputs): { key: string; tasks: () => Task[]; keep?: boolean } | null {
+    const w = this.world;
+    const byItem = (list: WorldSpot[], item: string) => list.find(s => s.itemId === item) ?? null;
+    switch (id) {
+      case 'phone': {
+        if (this.mode === 'seated' && this.spot) {
+          const sp = this.spot;
+          return { key: `lei-phone-${sp.uid}`, keep: true, tasks: () => [{ k: 'stay', anim: () => 'phone', prop: () => 'phone' }] };
+        }
+        const seat = this.comfySeat();
+        if (seat) return { key: `lei-phone-${seat.uid}`, keep: true, tasks: () => this.sitAndStay(seat, 'phone', 'phone') };
+        return { key: 'lei-phone', tasks: () => [{ k: 'stay', anim: () => 'phoneStand', prop: () => 'phone' }] };
+      }
+      case 'tv': {
+        const tv = w.tvs.find(t => t.floor === this.floor) ?? w.tvs[0];
+        if (!tv) return null;
+        // the seat that looks at the screen best
+        let best: WorldSpot | null = null; let bestScore = 0.55;
+        for (const s of w.seats) {
+          if (s.floor !== tv.floor || s.uid === w.workSeat?.uid) continue;
+          const dx = tv.pos[0] - s.pos[0], dz = tv.pos[1] - s.pos[2];
+          const d = Math.hypot(dx, dz);
+          if (d < 0.8 || d > 5) continue;
+          const score = (Math.sin(s.yaw) * dx + Math.cos(s.yaw) * dz) / d;
+          if (score > bestScore) { bestScore = score; best = s; }
+        }
+        if (best) {
+          const seat = best;
+          return { key: `lei-tv-${seat.uid}`, keep: true, tasks: () => this.sitAndStay(seat, 'watch') };
+        }
+        const fx = Math.sin(tv.yaw), fz = Math.cos(tv.yaw);
+        const stand: Vec2 = [tv.pos[0] + fx * 1.5, tv.pos[1] + fz * 1.5];
+        const yaw = tv.yaw + Math.PI;
+        return { key: `lei-tv-stand-${tv.uid}`, tasks: () => [...this.exitTasks(), { k: 'walk', to: stand, floor: tv.floor }, { k: 'face', yaw }, { k: 'stay', anim: () => 'watch' }] };
+      }
+      case 'pcMovie': case 'pcGame': {
+        const seat = w.workSeat;
+        if (!seat) return null;
+        return { key: `lei-${id}-${seat.uid}`, keep: true, tasks: () => this.sitAndStay(seat, id === 'pcMovie' ? 'watch' : 'gaming') };
+      }
+      case 'draw': case 'garden': {
+        const st = byItem(w.stands, id === 'draw' ? 'easel' : 'garden_table');
+        if (!st) return null;
+        return { key: `lei-${id}-${st.uid}`, tasks: () => this.standAndStay(st, id === 'draw' ? 'paint' : 'garden', id === 'draw' ? 'brush' : 'trowel') };
+      }
+      case 'chess': case 'knit': {
+        const seat = byItem(w.seats, id === 'chess' ? 'chess_table' : 'knit_corner');
+        if (!seat) return null;
+        return { key: `lei-${id}-${seat.uid}`, keep: true, tasks: () => this.sitAndStay(seat, id, id === 'chess' ? 'chess' : 'needles') };
+      }
+      case 'read': {
+        const seat = this.mode === 'seated' && this.spot ? this.spot : this.comfySeat();
+        if (!seat) return null;
+        return { key: `lei-read-${seat.uid}`, keep: true, tasks: () => this.sitAndStay(seat, 'reading', 'book') };
+      }
+      case 'nap': {
+        const bed = this.bed(i) ?? this.restSpot(i);
+        if (!bed) return null;
+        return { key: `lei-nap-${bed.uid}`, keep: true, tasks: () => [...(this.mode === 'lying' && this.spot?.uid === bed.uid ? [] : this.exitTasks()), ...this.sleepTasks(bed)] };
+      }
+    }
+    return null;
+  }
+
+  /** A meal: cook at the stove (or order on the phone), sit down and eat. */
+  private mealTasks(source: 'cook' | 'takeaway' | 'home' | 'skip', i: BrainInputs): Task[] {
+    const w = this.world;
+    if (source === 'skip') return [{ k: 'act', anim: 'hungry', dur: 5, faceCamera: true }];
+    const pre: Task[] = [];
+    if (source === 'cook' && w.cookSpot) {
+      const c = w.cookSpot;
+      pre.push({ k: 'walk', to: c.approach, floor: c.floor }, { k: 'face', to: [c.pos[0], c.pos[2]], yaw: c.yaw }, { k: 'act', anim: 'cook', dur: 7, prop: 'spatula' });
+    } else if (source === 'takeaway') {
+      pre.push({ k: 'act', anim: 'phoneStand', dur: 3.5, prop: 'phone', faceCamera: true });
+    }
+    // eat at a table chair if there is one (not the work chair)
+    const seat = this.comfySeat();
+    const eat: Task[] = seat
+      ? [{ k: 'walk', to: seat.approach, floor: seat.floor }, { k: 'sit', spot: seat }, { k: 'act', anim: 'eat', dur: 8, prop: 'bowl' }, { k: 'act', anim: 'smile', dur: 2 }]
+      : [{ k: 'act', anim: 'eat', dur: 8, prop: 'bowl', faceCamera: true }];
+    void i;
+    return [...this.exitTasks(), ...pre, ...eat];
   }
 
   private live: BrainInputs = { phase: 'idle', paused: false, activity: 'typing', celebrateAt: 0, command: null, now: 0 };
@@ -314,6 +442,7 @@ export class CharacterBrain {
       : [[3, { k: 'act', anim: 'idle', dur: 4 + this.rnd() * 3, faceCamera: true }], [2, { k: 'act', anim: 'lookAround', dur: 5 }],
         [1, { k: 'act', anim: 'stretching', dur: 5, faceCamera: true }], [1, { k: 'act', anim: 'yawn', dur: 5, faceCamera: true }],
         [1, { k: 'act', anim: 'drinking', dur: 8, prop: 'mug', faceCamera: true }]];
+    if (this.live.mood === 'hungry') pool.push([4, { k: 'act', anim: 'hungry', dur: 5, faceCamera: true }]);
     const total = pool.reduce((a, [w]) => a + w, 0);
     let r = this.rnd() * total;
     for (const [w, t] of pool) { r -= w; if (r <= 0) { tasks.push(t); break; } }
@@ -360,8 +489,10 @@ export class CharacterBrain {
       const keepBed = this.mode === 'lying' && (goal.key.startsWith('offline') || (goal.key.startsWith('cmd-') && inputs.command?.cmd === 'sleep'));
       const waking = goal.key === 'wake';
       const emote = goal.key.startsWith('cmd-') && !!inputs.command && inputs.command.cmd in EMOTE_ANIMS;
+      // leisure / meal / pet goals add their own exit steps
+      const own = goal.key.startsWith('lei-') || (goal.key.startsWith('cmd-') && !!inputs.command && ['meal'].includes(inputs.command.cmd));
       this.goalKey = goal.key;
-      this.queue = [...(wantsSameSeat || keepBed || waking || emote || goal.key === 'hold' ? [] : this.exitTasks()), ...goal.tasks()];
+      this.queue = [...(wantsSameSeat || keepBed || waking || emote || own || goal.key === 'hold' ? [] : this.exitTasks()), ...goal.tasks()];
       this.next();
     }
     if (!this.task) {
@@ -418,7 +549,7 @@ export class CharacterBrain {
           if (t.waited > 2.5) this.next();
           return;
         }
-        const stepLen = WALK_SPEED * dt;
+        const stepLen = WALK_SPEED * (this.live.mood === 'hungry' ? 0.7 : 1) * dt;
         if (d <= stepLen) { this.pos = [tx, tz]; path.shift(); }
         else { this.pos = [this.pos[0] + (dx / d) * stepLen, this.pos[1] + (dz / d) * stepLen]; }
         if (d > 0.01) this.turnToward(Math.atan2(dx, dz), dt);
@@ -469,10 +600,20 @@ export class CharacterBrain {
         if (this.taskT >= dur) { this.mode = 'free'; this.spot = null; this.y = 0; this.lie = 0; this.next(); }
         return;
       }
+      case 'face': {
+        const dur = 0.45;
+        const k = ease(Math.min(1, this.taskT / dur));
+        if (t.to) this.pos = [this.from.x + (t.to[0] - this.from.x) * k, this.from.z + (t.to[1] - this.from.z) * k];
+        this.yaw = this.from.yaw + angleDelta(this.from.yaw, t.yaw) * k;
+        this.anim = 'idle'; this.prop = null;
+        if (this.taskT >= dur) this.next();
+        return;
+      }
       case 'act': {
         this.anim = t.anim;
         this.prop = t.prop ?? (t.anim === 'reading' ? 'book' : t.anim === 'drinking' ? 'mug' : null);
         if (t.faceCamera && this.mode === 'free') this.turnToward(CAMERA_YAW, dt, 4);
+        else if (t.faceYaw != null && this.mode === 'free') this.turnToward(t.faceYaw, dt, 4);
         if (this.taskT >= t.dur) this.next();
         return;
       }

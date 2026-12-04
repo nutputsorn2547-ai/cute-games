@@ -9,6 +9,7 @@ import { useOnline } from '../net/online';
 import { useGame } from '../state/store';
 import { HouseCharacter } from './Character';
 import { daylightAt } from './daylight';
+import { Pets } from './Pets';
 import { preloadModels, type ModelKey } from './models';
 import { lampSpots, Room } from './Room';
 import { buildWorld } from './world';
@@ -169,6 +170,7 @@ function World() {
   return (
     <>
       <Room house={house} />
+      {!online && <Pets world={world} viewFloor={viewFloor} />}
       {members.map((m, i) => (
         <HouseCharacter
           key={`${m.userId}-${level}-${online ? 'on' : 'off'}`}

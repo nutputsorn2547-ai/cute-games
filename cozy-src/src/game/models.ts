@@ -5,6 +5,7 @@ const base = import.meta.env.BASE_URL;
 export const MODEL_URLS = {
   character: `${base}models/character.glb`,
   furniture: `${base}models/furniture.glb`,
+  pets: `${base}models/pets.glb`,
   room_l1: `${base}models/room_l1.glb`,
   room_l2: `${base}models/room_l2.glb`,
   house_l3: `${base}models/house_l3.glb`,
@@ -13,7 +14,7 @@ export type ModelKey = keyof typeof MODEL_URLS;
 
 /** Characters, furniture and the current house; other houses load when moved into. */
 export function preloadModels(house: ModelKey = 'room_l1') {
-  [MODEL_URLS.character, MODEL_URLS.furniture, MODEL_URLS[house]].forEach(u => useGLTF.preload(u));
+  [MODEL_URLS.character, MODEL_URLS.furniture, MODEL_URLS.pets, MODEL_URLS[house]].forEach(u => useGLTF.preload(u));
 }
 
 /** Matte, soft look for every mesh + shadows. Returns a deep clone with its own materials. */

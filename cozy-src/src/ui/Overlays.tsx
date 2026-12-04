@@ -14,7 +14,16 @@ export function RewardModal() {
         <h2 className="mb-1 mt-2 text-2xl font-semibold">{reward.whileAway ? 'ระหว่างที่ไม่อยู่ โฟกัสครบแล้ว!' : 'โฟกัสสำเร็จ!'}</h2>
         <p className="m-0 text-soft">{reward.task || 'โฟกัส'} · {reward.minutes} นาที</p>
         <div className="my-5 text-4xl font-semibold" data-testid="reward-coins"><span className="coin-spin">🪙</span> +{reward.coins}</div>
-        <Btn variant="primary" className="w-full text-lg" onClick={close} data-testid="reward-ok" autoFocus>เก็บเหรียญ</Btn>
+        {reward.factor != null && reward.factor !== 1 && (
+          <p className="-mt-3 mb-3 text-sm text-soft" data-testid="reward-factor-note">
+            {reward.factor > 1 ? `✨ กินครบ 4 หมู่ ได้เพิ่ม +${Math.round((reward.factor - 1) * 100)}%` : `🍚 ผลจากการกิน ${Math.round((reward.factor - 1) * 100)}% (ปกติ ${reward.base})`}
+          </p>
+        )}
+        {!!reward.keys && <p className="-mt-2 mb-3 text-sm text-soft" data-testid="reward-keys">⌨️ พิมพ์ไป {reward.keys.toLocaleString('th-TH')} ครั้ง</p>}
+        <div className="flex gap-2">
+          <Btn variant="primary" className="flex-1 text-lg" onClick={close} data-testid="reward-ok" autoFocus>เก็บเหรียญ</Btn>
+          <Btn variant="soft" onClick={() => { close(); useGame.getState().setPanel('leisure'); }} data-testid="reward-leisure">พักทำอะไร?</Btn>
+        </div>
       </div>
     </div>
   );

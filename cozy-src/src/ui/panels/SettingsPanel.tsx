@@ -111,6 +111,20 @@ export function SettingsPanel() {
         </label>
       </div>
 
+      <Label>ชีวิตประจำวัน</Label>
+      <div className="flex flex-col gap-2">
+        <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border-2 border-border px-3 py-2">
+          <span>ระบบอาหาร + สัตว์เลี้ยงกินอาหาร<br /><span className="text-xs text-soft">ปิดแล้วตัวละครกินฟรี ไม่มีบัฟ/ดีบัฟ</span></span>
+          <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={settings.lifeSim} data-testid="set-lifesim"
+            onChange={e => setSettings({ lifeSim: e.target.checked })} />
+        </label>
+        <label className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border-2 border-border px-3">
+          <span>แสดงแป้นพิมพ์ตอนโฟกัสทำงานคอม</span>
+          <input type="checkbox" className="size-5 accent-[var(--c-primary)]" checked={settings.showKeyboard} data-testid="set-keyboard"
+            onChange={e => setSettings({ showKeyboard: e.target.checked })} />
+        </label>
+      </div>
+
       <Label>ข้อมูลเกม (เก็บในเครื่องนี้)</Label>
       <div className="flex flex-wrap gap-2">
         <Btn onClick={download}>⬇️ สำรองข้อมูล</Btn>

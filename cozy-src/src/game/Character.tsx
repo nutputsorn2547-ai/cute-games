@@ -3,10 +3,12 @@ import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { BOTTOM_STYLES, type Appearance } from '../config/character';
+import { PROPS, type PropName } from '../config/furniture';
+import * as L from '../core/life';
 import { isPaused } from '../core/pomodoro';
 import { publishSelf, receiver, useOnline } from '../net/online';
 import type { Frame } from '../net/stream';
-import { useGame } from '../state/store';
+import { netBridge, useGame } from '../state/store';
 import { blendPose, restPose, samplePose, type AnimName, type Pose } from './animation/poses';
 import { CharacterBrain, type BrainInputs, type BrainOutput, type Prop } from './brain';
 import { MODEL_URLS, prepareClone, setMaterialColor } from './models';
@@ -77,14 +79,29 @@ function useRig(appearance: Appearance) {
       const src = furn.scene.getObjectByName(name);
       return src ? prepareClone(src) : new THREE.Group();
     };
-    const mug = make('mug');
-    mug.position.set(-0.02, -0.06, 0.06);
-    const book = make('book');
-    book.rotation.set(-1.1, 0, 0);
-    book.position.set(0.12, -0.02, 0.05);
-    mug.visible = book.visible = false;
-    joints.HandR.add(mug, book);
-    return { mug, book };
+    // how each prop sits in the right hand (hand space: -Y down the arm, +Z forward)
+    const grip: Record<PropName, { p: [number, number, number]; r: [number, number, number] }> = {
+      mug: { p: [-0.02, -0.06, 0.06], r: [0, 0, 0] },
+      book: { p: [0.12, -0.02, 0.05], r: [-1.1, 0, 0] },
+      phone: { p: [0, -0.07, 0.05], r: [-1.2, 0, 0] },
+      brush: { p: [0, -0.07, 0.03], r: [1.9, 0, 0] },
+      needles: { p: [0.05, -0.07, 0.07], r: [-0.4, 0, 0] },
+      spatula: { p: [0, -0.06, 0.03], r: [2.1, 0, 0] },
+      bowl: { p: [0, -0.08, 0.08], r: [0, 0, 0] },
+      pad: { p: [0, -0.07, 0.04], r: [-1.3, 0, 0] },
+      trowel: { p: [0, -0.06, 0.03], r: [2.2, 0, 0] },
+      chess: { p: [0, -0.07, 0.03], r: [0, 0, 0] },
+    };
+    const out = {} as Record<PropName, THREE.Object3D>;
+    for (const k of Object.keys(PROPS) as PropName[]) {
+      const o = make(PROPS[k]);
+      o.position.set(...grip[k].p);
+      o.rotation.set(...grip[k].r);
+      o.visible = false;
+      joints.HandR.add(o);
+      out[k] = o;
+    }
+    return out;
   }, [furn.scene, joints]);
   useEffect(() => applyAppearance(model, appearance), [model, appearance]);
 
@@ -116,8 +133,7 @@ function useRig(appearance: Appearance) {
     joints.EyeL.scale.set(1, eye, 1);
     joints.EyeR.scale.set(1, eye, 1);
     joints.Mouth.scale.set(1, p.mouth, 1);
-    props.mug.visible = prop === 'mug';
-    props.book.visible = prop === 'book';
+    for (const k in props) props[k as PropName].visible = prop === k;
   }
   return { model, animate };
 }
@@ -138,6 +154,8 @@ if (E2E) (window as unknown as { __cozyChars: Record<string, unknown> }).__cozyC
 const STATUS: Partial<Record<AnimName, string>> = {
   sleep: '💤', drinking: '☕', stretching: '🙆', yawn: '🥱', celebrate: '🎉',
   wave: '👋', wai: '🙏', clap: '👏', heart: '💖', smile: '😊',
+  phone: '📱', phoneStand: '📱', watch: '🎬', gaming: '🎮', paint: '🎨', chess: '♟️', knit: '🧶',
+  garden: '🪴', cook: '🍳', eat: '🍚', petting: '💕', hungry: '😵',
 };
 
 /** Soft quilt laid over a sleeping character (child of the body, so it follows the lying pose). */
@@ -217,13 +235,25 @@ export function HouseCharacter(props: CharacterProps) {
   // speech bubble disappears after a while
   useEffect(() => { if (!said) return; const t = setTimeout(() => bump(x => x + 1), 6000); return () => clearTimeout(t); }, [said]);
   const lying = useRef(false);
+  const spots = useMemo(() => L.leisureSpots(world.layout), [world]);
+  const mood = useRef<{ at: number; v: 'hungry' | 'ok' }>({ at: 0, v: 'ok' });
 
   useFrame((_, dt) => {
     const g = useGame.getState();
     const P = live.current;
     const timer = g.save.timer;
+    let leisure: BrainInputs['leisure'] = null;
+    if (player) {
+      const life = g.save.life;
+      if (life.leisure && L.leisureAvailable(life.leisure, spots)) leisure = life.leisure;
+      // nutrition is judged from saved meals: check it now and then, not every frame
+      const nowMs = Date.now();
+      if (nowMs - mood.current.at > 3000) {
+        mood.current = { at: nowMs, v: !netBridge() && g.save.settings.lifeSim && L.nutrition(life).effects.includes('hungry') ? 'hungry' : 'ok' };
+      }
+    }
     const inputs: BrainInputs = player
-      ? { phase: timer.phase, paused: isPaused(timer), activity: timer.activity, celebrateAt: g.celebrateAt, command: g.command, now: Date.now(), bedUid: P.bedUid, restIndex: P.restIndex, others: othersOf(id) }
+      ? { phase: timer.phase, paused: isPaused(timer), activity: timer.activity, celebrateAt: g.celebrateAt, command: g.command, now: Date.now(), bedUid: P.bedUid, restIndex: P.restIndex, others: othersOf(id), leisure, mood: mood.current.v }
       : { phase: 'idle', paused: false, activity: 'reading', celebrateAt: 0, command: null, now: Date.now(), presence: P.presence, bedUid: P.bedUid, restIndex: P.restIndex, others: othersOf(id) };
     let out: BrainOutput;
     const f = P.remote && P.presence === 'online' ? receiver.sample(id, Date.now()) : null;
