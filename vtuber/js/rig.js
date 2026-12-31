@@ -720,6 +720,7 @@ VT.Rig = class {
       if (round) item.alpha = isO ? clamp((t - 0.35) / 0.35, 0, 1) : 1 - clamp((t - 0.6) / 0.3, 0, 1);
     }
     if (!open && t === 0) return;
+    this.mouthNow = T; // กรอบปากตอนนี้ ใช้เป็นจุดกลางตอนย้าย/ย่อขยาย
     const sx = (T.x1 - T.x0) / Math.max(1, own.x1 - own.x0), sy = (T.y1 - T.y0) / Math.max(1, own.y1 - own.y0);
     for (let i = 0; i < P.length; i += 2) {
       P[i] = T.x0 + (P[i] - own.x0) * sx;

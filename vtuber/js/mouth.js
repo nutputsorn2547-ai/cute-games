@@ -8,7 +8,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 // ปรับตำแหน่งตอนอ้าปาก: settings.mouthAt[ทั้งปาก 'all' หรือชนิดชิ้น] = { x, y (เท่าของรัศมีหัว), w, h (เท่า), r (องศา), d (อ้าลงล่าง เท่า ใช้กับทั้งปาก) }
 VT.MOUTH_AT = { x: 0, y: 0, w: 1, h: 1, r: 0, d: 1 };
-VT.mouthAtWeight = (open) => smooth(open / 0.5); // ปากหุบ = ไม่มีผล ค่อย ๆ มีผลเต็มที่เมื่ออ้าครึ่งหนึ่ง
+VT.mouthAtWeight = (open, o = 0) => smooth(open / lerp(0.5, 0.35, o)); // ปากหุบ = ไม่มีผล ค่อย ๆ มีผลเต็มที่เมื่ออ้าครึ่งหนึ่ง
 // ปากเอียงยกมุมเดียว: ระยะที่ยกขึ้น ณ ตำแหน่ง t (-1 = มุมซ้าย, 1 = มุมขวา) มุมที่ยิ้มงอนขึ้นมากกว่า อีกมุมแค่ลดลงนิดเดียว
 const lift = (T, t) => { const up = Math.max(0, t * Math.sign(T)); return T * 0.16 * t + Math.abs(T) * 0.3 * up * up; };
 const liftSlope = (T, t) => T * 0.16 + T * 0.6 * Math.max(0, t * Math.sign(T));
@@ -103,8 +103,15 @@ Object.assign(VT.Rig.prototype, {
   poseMouth(p) {
     const M = this.mouthSet, s = this.model.settings;
     // ค่าที่ผู้ใช้ปรับไว้ คูณตามที่ปากอ้าอยู่
-    const k = VT.mouthAtWeight(p.mouthOpen), R = this.head.r;
-    const at = (key) => { const a = s.mouthAt?.[key]; return a && k > 0.001 ? { x: a.x * k * R, y: a.y * k * R, w: 1 + (a.w - 1) * k, h: 1 + (a.h - 1) * k, d: 1 + ((a.d ?? 1) - 1) * k, r: (a.r * k * Math.PI) / 180 } : null; };
+    // ปากโอมีค่าของตัวเอง ('o:' นำหน้า) ถ้ายังไม่ได้ปรับให้ใช้ค่าเดียวกับปากปกติ
+    const oh = smooth(p.mouthO) * clamp(p.mouthOpen / 0.12, 0, 1), k = VT.mouthAtWeight(p.mouthOpen, oh), R = this.head.r;
+    const at = (key) => {
+      const a = s.mouthAt?.[key], b = s.mouthAt?.['o:' + key];
+      if ((!a && !(b && oh > 0)) || k <= 0.001) return null;
+      const mix = (n) => { const u = a?.[n] ?? VT.MOUTH_AT[n]; return b ? lerp(u, b[n] ?? VT.MOUTH_AT[n], oh) : u; }, size = (n) => 1 + (mix(n) - 1) * k;
+      return { x: mix('x') * k * R, y: mix('y') * k * R, w: size('w'), h: size('h'), d: size('d'), r: (mix('r') * k * Math.PI) / 180 };
+    };
+    this.mouthNow = null;
     this.mouthAt = at;
     this.mouthTilt = clamp(p.mouthTilt || 0, -1, 1) * s.mouthTilt;
     if (!M) return;
@@ -138,7 +145,7 @@ Object.assign(VT.Rig.prototype, {
         P[i] = cx + a.x + x * c - y * q; P[i + 1] = cy + a.y + x * q + y * c;
       }
     };
-    const main = L ? null : (this.items.find((it) => it.layer.part === mouth) || item).mesh;
+    const main = L ? null : this.mouthNow || (this.items.find((it) => it.layer.part === mouth) || item).mesh;
     if (main && this.mouthTilt) {
       const cx = (main.x0 + main.x1) / 2, half = Math.max(1, (main.x1 - main.x0) / 2), T = this.mouthTilt;
       for (let i = 0; i < P.length; i += 2) { P[i + 1] -= lift(T, clamp((P[i] - cx) / half, -1.3, 1.3)) * half; P[i] += T * half * 0.1; }

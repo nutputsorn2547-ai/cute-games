@@ -5,25 +5,28 @@ const VT = window.VT, app = VT.app, el = app.el, clamp = app.clamp;
 const box = document.querySelector('#mouthPlace');
 const canvas = el('canvas', { id: 'mouthGrip', hidden: true });
 app.canvas.after(canvas);
-let on = false, key = 'all', open = 1, raf = 0;
+let on = false, round = false, part = 'all', open = 1, raf = 0; // round = กำลังจัดปากโอ
+const id = () => (round ? 'o:' : '') + part;
 
 const LIMIT = { x: [-1, 1], y: [-1, 1], w: [0.2, 3], h: [0.2, 3], r: [-90, 90], d: [0.1, 3] };
 const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && !it.virtual);
 // ชิ้นที่ปรับแยกได้: ปากแยกชิ้นทุกชิ้น หรือภาพปากที่ใช้ตอนอ้า
-const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.mouthSet ? k.startsWith('mp_') : /_(open|wide|o)$/.test(k))); };
-const get = (k = key) => ({ ...VT.MOUTH_AT, ...app.model.settings.mouthAt?.[k] });
+const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.mouthSet ? k.startsWith('mp_') : !round && /_(open|wide)$/.test(k))); };
+// ปากโอที่ยังไม่เคยปรับ เริ่มจากค่าของปากปกติ
+const get = (p = part) => { const all = app.model.settings.mouthAt || {}; return { ...VT.MOUTH_AT, ...((round && all['o:' + p]) || all[p]) }; };
 function put(v) {
   const all = (app.model.settings.mouthAt ||= {}), next = get();
   for (const [n, x] of Object.entries(v)) next[n] = Math.round(clamp(x, ...LIMIT[n]) * 1000) / 1000;
-  if (Object.keys(next).every((n) => next[n] === VT.MOUTH_AT[n])) delete all[key]; else all[key] = next;
+  if (!round && Object.keys(next).every((n) => next[n] === VT.MOUTH_AT[n])) delete all[part]; else all[id()] = next;
 }
-const weight = () => Math.max(0.05, VT.mouthAtWeight(open));
+const weight = () => Math.max(0.05, VT.mouthAtWeight(open, round ? 1 : 0));
 
 function pick(k) {
-  key = k;
+  part = k;
   if (/_wide$/.test(k)) open = 1; else if (/^mouth_.*_open$/.test(k)) open = 0.5; else if (open < 0.3) open = 1;
   render();
 }
+function mode(o) { round = o; open = o ? 0.6 : 1; if (!app.rig.mouthSet) part = 'all'; render(); }
 function start() { on = true; if (open < 0.3) open = 1; render(); canvas.hidden = false; cancelAnimationFrame(raf); draw(); }
 function stop() { on = false; canvas.hidden = true; cancelAnimationFrame(raf); render(); }
 
@@ -33,7 +36,7 @@ function render() {
   const list = parts();
   if (!items().length) { on = false; canvas.hidden = true; return box.replaceChildren(); }
   if (!on) return box.replaceChildren(el('button', { className: 'wide', textContent: 'จัดตำแหน่งปากตอนอ้า', onclick: start }));
-  if (key !== 'all' && !list.includes(key)) key = 'all';
+  if (part !== 'all' && !list.includes(part)) part = 'all';
   const v = get();
   rows = {};
   const slider = (label, value, min, max, step, run, name) => {
@@ -44,15 +47,16 @@ function render() {
     return el('label', { className: 'slider' }, el('span', { textContent: label }), input);
   };
   const row = (label, name, min, max, step) => slider(label, v[name], min, max, step, (x) => { put({ [name]: x }); app.changed(); }, name);
+  const modes = el('div', { className: 'chips' }, ...[[false, 'อ้าปากปกติ'], [true, 'ปากโอ']].map(([o, t]) => el('button', { textContent: t, className: o === round ? 'on' : '', onclick: () => mode(o) })));
   const chips = el('div', { className: 'chips' });
-  for (const k of ['all', ...list]) chips.append(el('button', { textContent: k === 'all' ? 'ทั้งปาก' : VT.PARTS[k].label, className: k === key ? 'on' : '', onclick: () => pick(k) }));
+  for (const k of ['all', ...list]) chips.append(el('button', { textContent: k === 'all' ? 'ทั้งปาก' : VT.PARTS[k].label, className: k === part ? 'on' : '', onclick: () => pick(k) }));
   box.replaceChildren(el('fieldset', {}, el('legend', { textContent: 'จัดตำแหน่งปากตอนอ้า' }),
     el('p', { className: 'hint', textContent: 'ลากกรอบบนตัวละคร = ย้าย · ลากมุม = ย่อขยาย · ลากปุ่มล่าง = อ้าลงมาก–น้อย · ลากปุ่มกลม = หมุน · ปากตอนหุบไม่เปลี่ยน' }),
-    chips,
+    modes, ...(list.length ? [chips] : []),
     slider('ลองอ้าปาก', open, 0, 1, 0.02, (x) => (open = x)),
     row('เลื่อน ↔', 'x', -0.5, 0.5, 0.005), row('เลื่อน ↕', 'y', -0.5, 0.5, 0.005),
-    row('กว้าง', 'w', 0.3, 2.5, 0.01), row('สูง', 'h', 0.3, 2.5, 0.01), ...(key === 'all' ? [row('อ้าลงล่าง น้อย–มาก', 'd', 0.1, 2.5, 0.01)] : []), row('หมุน', 'r', -60, 60, 1),
-    el('button', { className: 'wide', textContent: key === 'all' ? 'คืนค่าเดิม: ทั้งปาก' : `คืนค่าเดิม: ${VT.PARTS[key].label}`, onclick: () => { put(VT.MOUTH_AT); app.changed(); render(); } }),
+    row('กว้าง', 'w', 0.3, 2.5, 0.01), row('สูง', 'h', 0.3, 2.5, 0.01), ...(part === 'all' ? [row('อ้าลงล่าง น้อย–มาก', 'd', 0.1, 2.5, 0.01)] : []), row('หมุน', 'r', -60, 60, 1),
+    el('button', { className: 'wide', textContent: `คืนค่าเดิม: ${round ? 'ปากโอ ' : ''}${part === 'all' ? 'ทั้งปาก' : VT.PARTS[part].label}`, onclick: () => { put(VT.MOUTH_AT); app.changed(); render(); } }),
     el('button', { className: 'wide', textContent: 'คืนค่าเดิมทุกชิ้น', onclick: () => { app.model.settings.mouthAt = {}; app.changed(); render(); } }),
     el('button', { className: 'wide primary', textContent: 'เสร็จแล้ว', onclick: stop })));
 }
@@ -63,13 +67,13 @@ const dpr = () => canvas.width / canvas.getBoundingClientRect().width || 1;
 function frame() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const it of app.rig.items) {
-    if (it.def.group !== 'mouth' || it.alpha <= 0.05 || (key === 'all' ? /teeth|molar|tongue/.test(it.layer.part) : it.layer.part !== key)) continue;
+    if (it.def.group !== 'mouth' || it.alpha <= 0.05 || (part === 'all' ? /teeth|molar|tongue/.test(it.layer.part) : it.layer.part !== part)) continue;
     const P = it.mesh.pos;
     for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
   }
   if (x0 > x1) return null;
   const v = app.view, pad = 6 * dpr(), a = { x: x0 * v.scale + v.x - pad, y: y0 * v.scale + v.y - pad }, b = { x: x1 * v.scale + v.x + pad, y: y1 * v.scale + v.y + pad };
-  return { a, b, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, knob: { x: (a.x + b.x) / 2, y: a.y - 28 * dpr() }, chin: key === 'all' ? { x: (a.x + b.x) / 2, y: b.y } : null, corners: [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }] };
+  return { a, b, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, knob: { x: (a.x + b.x) / 2, y: a.y - 28 * dpr() }, chin: part === 'all' ? { x: (a.x + b.x) / 2, y: b.y } : null, corners: [a, { x: b.x, y: a.y }, b, { x: a.x, y: b.y }] };
 }
 function draw() {
   if (!on) return;
@@ -95,7 +99,7 @@ canvas.onpointerdown = (e) => {
   const slack = 12 * k, kind = !f ? 'pan' : near(f.knob) ? 'turn' : f.corners.some(near) ? 'size' : f.chin && near(f.chin) ? 'down' : s.x > f.a.x - slack && s.x < f.b.x + slack && s.y > f.a.y - slack && s.y < f.b.y + slack ? 'move' : 'pan';
   const old = get(), w = weight(), view = app.model.settings.view, from = { x: view.x, y: view.y }, unit = app.view.scale * app.rig.head.r * w;
   // ภาพปากที่ถูกขยายทั้งปากอยู่ ชิ้นย่อยขยับตามสัดส่วนนั้น หารออกให้ตรงกับนิ้ว
-  const grow = (n) => (key === 'all' || app.rig.mouthSet ? 1 : 1 + (get('all')[n] - 1) * w);
+  const grow = (n) => (part === 'all' || app.rig.mouthSet ? 1 : 1 + (get('all')[n] - 1) * w);
   let moved = false;
   canvas.setPointerCapture(e.pointerId);
   canvas.onpointermove = (ev) => {
@@ -134,8 +138,8 @@ VT.mouthPlace = {
     const t = VT.neutralParams();
     t.mouthOpen = open;
     if (app.rig.mouthSet) t.mouthForm = app.model.settings.mouthRest;
-    if (key.startsWith('mouth_frown')) t.mouthForm = -1;
-    if (key === 'mouth_o') t.mouthO = 1;
+    if (part.startsWith('mouth_frown')) t.mouthForm = -1;
+    if (round) t.mouthO = 1;
     return t;
   },
 };
