@@ -1,0 +1,327 @@
+'use strict';
+// โครงสร้างโมเดล, อ่าน PSD, บันทึก/โหลดโปรเจกต์
+(() => {
+const VT = window.VT;
+const MAX_SIDE = 2048;
+let uid = 1;
+
+VT.makeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
+
+// แคนวาสที่ต้องอ่านพิกเซลบ่อย: เก็บในแรมปกติ อ่านกลับมาได้ทันทีไม่ต้องรอการ์ดจอ
+VT.layerCanvas = (w, h) => { const c = VT.makeCanvas(w, h); c.getContext('2d', { willReadFrequently: true }); return c; };
+// จำผลที่คำนวณจากภาพของเลเยอร์ ภาพเปลี่ยนเมื่อไรค่อยคิดใหม่
+const memos = new WeakMap();
+let picture = 1;
+function memoOf(l) {
+  let m = memos.get(l.canvas);
+  if (!m || m.version !== l.version) memos.set(l.canvas, (m = { version: l.version, id: picture++, map: new Map() }));
+  return m;
+}
+VT.memo = (l, key, make) => { const { map } = memoOf(l); if (!map.has(key)) map.set(key, make()); return map.get(key); };
+// แบบมีเงื่อนไข: เก็บแค่ผลล่าสุด คิดใหม่เมื่อ sig เปลี่ยน
+VT.memoLast = (l, key, sig, make) => { const { map } = memoOf(l), old = map.get(key); if (old?.sig === sig) return old.value; const value = make(); map.set(key, { sig, value }); return value; };
+VT.layerSig = (l) => [memoOf(l).id, l.x, l.y, l.dx, l.dy, l.w, l.h, l.scale, l.rot || 0].join();
+
+VT.defaultSettings = () => ({
+  physics: {
+    hair_front: { segments: 3, softness: 0.45, bounce: 0.55, amount: 0.8 },
+    hair_side:  { segments: 3, softness: 0.55, bounce: 0.6,  amount: 1.0 },
+    hair_ear:   { segments: 3, softness: 0.6,  bounce: 0.55, amount: 0.9 },
+    hair_back:  { segments: 4, softness: 0.65, bounce: 0.55, amount: 0.8 },
+    ahoge:      { segments: 2, softness: 0.4,  bounce: 0.85, amount: 1.2 },
+    ear:        { segments: 2, softness: 0.25, bounce: 0.75, amount: 0.5 },
+    tail:       { segments: 4, softness: 0.6,  bounce: 0.6,  amount: 0.9 },
+    skirt:      { segments: 2, softness: 0.5,  bounce: 0.5,  amount: 0.5 },
+    charm:      { segments: 3, softness: 0.6,  bounce: 0.85, amount: 1 },
+  },
+  wind: 0.15, browThrough: true,
+  turnX: 1, turnY: 1, tilt: 1, breath: 1,
+  turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, lashFlick: 0.1,
+  emotes: [
+    { name: 'ช็อก', key: 'KeyJ', hold: false, iris: 0.5, blush: 0, eyes: 1.15, smile: 0, brow: 0.8, mouth: 'o', show: '' },
+    { name: 'เขิน', key: 'KeyK', hold: false, iris: 1, blush: 1, eyes: 0.85, smile: 0.5, brow: 0.3, mouth: '', show: '' },
+  ],
+  bangRoot: 0.7, bangCurve: 0.7, bangShade: 0.8, tuftLift: 0.7, hairPuff: 0.13, mouthRest: 0.3, mouthBend: 1, mouthHeight: 1,
+  neckX: 0, neckY: 0, joints: {}, glues: [], glueSoft: 0.6,
+  view: { zoom: 1, x: 0, y: 0 },
+  bg: '#00ff00',
+});
+
+// หาขอบเขตพิกเซลที่ไม่โปร่งใส
+function alphaBounds(canvas) {
+  const { width: w, height: h } = canvas;
+  const d = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (d[(y * w + x) * 4 + 3] > 8) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+  }
+  return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
+function crop(canvas, r) {
+  const c = VT.layerCanvas(r.w, r.h);
+  c.getContext('2d').drawImage(canvas, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+  return c;
+}
+
+// สร้างเลเยอร์จาก canvas ที่วางอยู่ตำแหน่ง (left, top) บนเอกสาร
+VT.newId = () => uid++;
+VT.makeLayer = function (name, source, left = 0, top = 0, extra = {}) {
+  const b = alphaBounds(source);
+  if (!b) return null;
+  const canvas = crop(source, b);
+  return {
+    id: uid++, name, canvas, x: left + b.x, y: top + b.y, w: b.w, h: b.h,
+    part: VT.guessPart(name, extra.path), visible: true, opacity: 1,
+    dx: 0, dy: 0, scale: 1, depthAdj: 0, version: 0, ...extra,
+  };
+};
+
+VT.hitLayer = function (layer, px, py) {
+  const { u, v } = VT.layerUV(layer, px, py);
+  const x = Math.floor(u * layer.w), y = Math.floor(v * layer.h);
+  if (x < 0 || y < 0 || x >= layer.w || y >= layer.h) return false;
+  return layer.canvas.getContext('2d').getImageData(x, y, 1, 1).data[3] > 40;
+};
+
+VT.loadPSD = async function (buffer) {
+  if (!window.VT_PSD) await new Promise((ok, fail) => document.head.append(Object.assign(document.createElement('script'), {
+    src: 'vendor/ag-psd.js', onload: ok, onerror: () => fail(new Error('โหลดตัวอ่าน PSD ไม่ได้ กรุณาต่ออินเทอร์เน็ตแล้วลองใหม่')),
+  })));
+  const agPsd = window.VT_PSD;
+  let skippedEmpty = 0;
+  const layers = [];
+  const size = (psd) => Math.min(1, MAX_SIDE / Math.max(psd.width, psd.height));
+  // ย่อและตัดขอบทีละเลเยอร์ตอนอ่าน ไม่ถือภาพเต็มขนาดของทุกเลเยอร์พร้อมกัน (แท็บเล็ตแรมน้อยจะล่ม)
+  const bytes = (d) => (d instanceof Uint8ClampedArray ? d : Uint8ClampedArray.from(d, d instanceof Uint16Array ? (v) => v / 257 : (v) => v * 255)); // ไฟล์ 16/32 บิต
+  const onLayer = (node, img, psd) => {
+    if (!img) return;
+    const k = size(psd), W = img.width, H = img.height, d = bytes(img.data);
+    const left = node.left || 0, top = node.top || 0;
+    const xa = Math.max(0, -left), xz = Math.min(W, psd.width - left), ya = Math.max(0, -top), yz = Math.min(H, psd.height - top);
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = ya; y < yz; y++) for (let x = xa, i = (y * W + xa) * 4 + 3; x < xz; x++, i += 4) if (d[i] > 8) {
+      if (x < x0) x0 = x; if (x > x1) x1 = x;
+      if (y < y0) y0 = y; y1 = y;
+    }
+    const m = node.mask, mask = m?.imageData;
+    if (m) delete m.imageData;
+    if (node.realMask) delete node.realMask.imageData;
+    if (x1 < 0) return;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const full = VT.makeCanvas(w, h);
+    full.getContext('2d').putImageData(new ImageData(d, W, H), -x0, -y0, x0, y0, w, h);
+    const X = Math.floor((left + x0) * k), Y = Math.floor((top + y0) * k);
+    const out = VT.layerCanvas(Math.ceil((left + x1 + 1) * k) - X, Math.ceil((top + y1 + 1) * k) - Y), g = out.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(full, (left + x0) * k - X, (top + y0) * k - Y, w * k, h * k);
+    full.width = full.height = 0; // คืนแรมทันที
+    if (mask && !m.disabled) {
+      // เลเยอร์มาสก์ของ PSD เป็นภาพเทา: ใช้ความสว่างเป็นค่าความทึบ
+      const src = VT.makeCanvas(mask.width, mask.height), mc = VT.makeCanvas(out.width, out.height), mg = mc.getContext('2d', { willReadFrequently: true });
+      src.getContext('2d').putImageData(new ImageData(bytes(mask.data), mask.width, mask.height), 0, 0);
+      mg.fillStyle = (m.defaultColor ?? 0) > 127 ? '#fff' : '#000';
+      mg.fillRect(0, 0, mc.width, mc.height);
+      mg.drawImage(src, (m.left || 0) * k - X, (m.top || 0) * k - Y, mask.width * k, mask.height * k);
+      src.width = src.height = 0;
+      const md = mg.getImageData(0, 0, mc.width, mc.height).data, part = g.getImageData(0, 0, out.width, out.height);
+      for (let i = 0; i < part.data.length; i += 4) part.data[i + 3] = (part.data[i + 3] * md[i]) / 255;
+      g.putImageData(part, 0, 0);
+    }
+    node.canvas = out;
+    node.at = [X, Y];
+  };
+  const psd = agPsd.readPsd(buffer, { skipThumbnail: true, skipCompositeImageData: true, skipLinkedFilesData: true, useImageData: true, onLayer });
+  agPsd.freePool();
+  const k = size(psd), width = Math.round(psd.width * k), height = Math.round(psd.height * k);
+
+  // ชื่อโหมดของ PSD → ของโปรแกรม (โหมดที่ไม่รองรับจะแสดงแบบปกติ)
+  const blendOf = (node) => ({ multiply: 'multiply', screen: 'screen', 'linear dodge': 'add', overlay: 'overlay', 'soft light': 'soft-light', 'hard light': 'hard-light', darken: 'darken', lighten: 'lighten', 'color dodge': 'color-dodge' })[node.blendMode];
+
+  // children ของ ag-psd เรียงจากล่างสุด → บนสุด
+  const walk = (children, path, hidden, opacity, group) => {
+    for (const node of children || []) {
+      const nodeHidden = hidden || !!node.hidden;
+      const op = opacity * (node.opacity ?? 1);
+      if (node.children) { walk(node.children, `${path} ${node.name || ''}`.trim(), nodeHidden, op, blendOf(node) || group); continue; }
+      if (!node.canvas) { skippedEmpty++; continue; }
+      // เก็บภาพเต็มเลเยอร์เสมอ การครอบตัดให้ผู้ใช้เลือกเองในแท็บเลเยอร์
+      const layer = VT.makeLayer(node.name || 'layer', node.canvas, ...node.at, { path });
+      node.canvas.width = node.canvas.height = 0;
+      delete node.canvas;
+      if (!layer) { skippedEmpty++; continue; }
+      layer.visible = !nodeHidden;
+      layer.opacity = op;
+      const blend = blendOf(node) || group;
+      if (blend) layer.blend = blend;
+      // ปาก/ตาหลับที่ซ่อนไว้ใน PSD ยังต้องใช้ตอนขยับ
+      if (nodeHidden && /^(mouth_|mp_|eye_)/.test(layer.part)) layer.visible = true;
+      layers.push(layer);
+    }
+  };
+  walk(psd.children, '', false, 1);
+  if (!layers.length) throw new Error('ไม่พบเลเยอร์ที่มีภาพในไฟล์นี้ (ต้องเป็น PSD ที่แยกเลเยอร์ และเป็นโหมดสี RGB 8 บิต)');
+  return { width, height, layers, settings: VT.defaultSettings(), skippedEmpty };
+};
+
+// ถ้าเลเยอร์ตา/คิ้ว/หู มีทั้งสองข้างในเลเยอร์เดียว ให้แยกเป็นซ้าย-ขวา
+VT.splitPairs = function (model) {
+  const head = VT.headFrame(model);
+  const out = [];
+  let count = 0;
+  const halves = new Map();
+  for (const l of model.layers) {
+    const pair = VT.PAIRED.includes(l.part);
+    const mid = Math.round(head.cx - l.x - l.dx);
+    if (pair && mid > l.w * 0.2 && mid < l.w * 0.8 && l.w > head.rx * (l.part === 'mp_corner' ? 0.12 : 0.9)) {
+      const d = l.canvas.getContext('2d').getImageData(mid, 0, 1, l.h).data;
+      let empty = true;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { empty = false; break; }
+      if (empty) {
+        const made = [];
+        halves.set(l.id, made);
+        for (const [suffix, sx, sw] of [['ซ้าย', 0, mid], ['ขวา', mid, l.w - mid]]) {
+          const part = VT.makeLayer(`${l.name} ${suffix}`, crop(l.canvas, { x: sx, y: 0, w: sw, h: l.h }), l.x + sx, l.y);
+          if (!part) continue;
+          Object.assign(part, { part: l.part, visible: l.visible, opacity: l.opacity, dx: l.dx, dy: l.dy, scale: l.scale });
+          if (l.clip !== undefined) part.clip = l.clip;
+          if (l.rot) part.rot = l.rot;
+          if (l.blend) part.blend = l.blend;
+          made.push(part);
+          out.push(part);
+        }
+        count++;
+        continue;
+      }
+    }
+    out.push(l);
+  }
+  const cx = (l) => l.x + l.dx + l.w / 2;
+  for (const l of out) {
+    const made = halves.get(l.clip);
+    if (made?.length) l.clip = made.reduce((a, b) => (Math.abs(cx(a) - cx(l)) <= Math.abs(cx(b) - cx(l)) ? a : b)).id;
+  }
+  model.layers = out;
+  return count;
+};
+
+VT.boundsOf = function (layers) {
+  if (!layers.length) return null;
+  const pts = layers.flatMap((l) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => VT.layerPoint(l, u, v)));
+  const x0 = Math.min(...pts.map((p) => p.x)), y0 = Math.min(...pts.map((p) => p.y));
+  const x1 = Math.max(...pts.map((p) => p.x)), y1 = Math.max(...pts.map((p) => p.y));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+
+// กรอบหัว: ใช้เลเยอร์ใบหน้า ถ้าไม่มีก็ประมาณจากตา/ปาก
+VT.headFrame = function (model) {
+  const pick = (test) => VT.boundsOf(model.layers.filter((l) => test(l.part)));
+  let b = pick((p) => p === 'face');
+  if (!b) {
+    const f = pick((p) => /^(eye|iris|lash|brow|mouth|mp_|nose)/.test(p));
+    if (f) b = { x: f.x - f.w * 0.25, y: f.y - f.h * 0.6, w: f.w * 1.5, h: f.h * 2 };
+  }
+  if (!b) b = { x: model.width * 0.3, y: model.height * 0.15, w: model.width * 0.4, h: model.height * 0.35 };
+  const s = model.settings;
+  return {
+    cx: b.x + b.w / 2, cy: b.y + b.h / 2, rx: b.w / 2, ry: b.h / 2, r: Math.max(b.w, b.h) / 2,
+    neckX: b.x + b.w / 2 + s.neckX * b.w, neckY: b.y + b.h * 0.92 + s.neckY * b.h,
+  };
+};
+
+// บีบอัดเฉพาะชิ้นที่ภาพเปลี่ยน ทีละชิ้นและไม่ขวางการวาดภาพ
+VT.encodeLayers = async function (model) {
+  for (const l of [...model.layers]) {
+    const { map } = memoOf(l);
+    if (map.has('png')) continue;
+    const blob = await new Promise((ok) => l.canvas.toBlob(ok, 'image/png'));
+    if (!blob) continue;
+    const png = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
+    if (memoOf(l).map === map) map.set('png', png); // ถูกวาดเพิ่มระหว่างรอ: ใช้ไม่ได้
+  }
+};
+VT.serialize = function (model) {
+  const { layers, ...head } = {
+    app: 'vtuber-maker', version: 1, charId: model.charId, width: model.width, height: model.height, settings: model.settings, layers: 0,
+  };
+  // ต่อข้อความเอง ไม่ให้ JSON ต้องไล่อ่านรูปทั้งหมดทุกครั้งที่เซฟ (base64 ไม่มีอักขระที่ต้องแปลง)
+  const list = model.layers.map((l) => {
+    const { canvas, id, version, clip, ...rest } = l, at = model.layers.findIndex((o) => o.id === clip);
+    const text = JSON.stringify({ ...rest, ...(clip === undefined ? {} : { clip: at < 0 ? null : at }) });
+    return `${text.slice(0, -1)}${text.length > 2 ? ',' : ''}"png":"${VT.memo(l, 'png', () => canvas.toDataURL('image/png'))}"}`;
+  });
+  return `${JSON.stringify(head).slice(0, -1)},"layers":[${list.join(',')}]}`;
+};
+
+VT.deserialize = async function (text) {
+  const data = JSON.parse(text);
+  if (data.app !== 'vtuber-maker') throw new Error('ไฟล์นี้ไม่ใช่โปรเจกต์ของโปรแกรมนี้');
+  const layers = await Promise.all(data.layers.map(async ({ png, ...l }) => {
+    const img = new Image();
+    img.src = png;
+    await img.decode();
+    const canvas = VT.layerCanvas(img.width, img.height);
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    const layer = { ...l, canvas, id: uid++, version: 0 };
+    VT.memo(layer, 'png', () => png); // เซฟครั้งต่อไปใช้รูปเดิมได้เลย
+    return layer;
+  }));
+  for (const l of layers) if (typeof l.clip === 'number') l.clip = layers[l.clip]?.id ?? null;
+  const d = VT.defaultSettings();
+  // ไฟล์เก่ามีแค่ความแรงหันรวม: ย้ายมาเป็นรายทิศ
+  const old = data.settings;
+  if (old.turnL === undefined) Object.assign(old, { turnL: old.turnX ?? 1, turnR: old.turnX ?? 1, turnU: old.turnY ?? 1, turnD: old.turnY ?? 1, turnX: 1, turnY: 1 });
+  VT.fixGlues(data.settings);
+  return { width: data.width, height: data.height, charId: data.charId, layers, settings: { ...d, ...data.settings, physics: { ...d.physics, ...data.settings.physics } } };
+};
+
+const db = () => new Promise((res, rej) => {
+  const r = indexedDB.open('vtuber-maker', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('p');
+  r.onsuccess = () => res(r.result);
+  r.onerror = () => rej(r.error);
+});
+VT.store = {
+  async get(key) {
+    const d = await db();
+    return new Promise((res, rej) => {
+      const r = d.transaction('p').objectStore('p').get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  },
+  async put(key, value) {
+    const d = await db();
+    await new Promise((res, rej) => {
+      const t = d.transaction('p', 'readwrite');
+      if (value === undefined) t.objectStore('p').delete(key); else t.objectStore('p').put(value, key);
+      t.oncomplete = res; t.onerror = () => rej(t.error);
+    });
+  },
+  remove(key) { return this.put(key, undefined); },
+  // สำเนาของงานตอนเปิดครั้งล่าสุด ไว้กู้คืนถ้างานเสียหาย
+  async backup(key) {
+    const text = await this.get(key), old = await this.get('backup');
+    if (text && old?.text !== text) await this.put('backup', { at: Date.now(), text });
+  },
+  async save(model, key = 'last') {
+    await VT.encodeLayers(model);
+    const text = VT.serialize(model), d = await db();
+    await new Promise((res, rej) => {
+      const t = d.transaction('p', 'readwrite');
+      t.objectStore('p').put(text, key);
+      t.oncomplete = res; t.onerror = () => rej(t.error);
+    });
+  },
+  async load(key = 'last') {
+    const d = await db();
+    const text = await new Promise((res, rej) => {
+      const r = d.transaction('p').objectStore('p').get(key);
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+    return text ? VT.deserialize(text) : null;
+  },
+};
+})();

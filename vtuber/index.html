@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VTuber Maker</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l3 5M19 4l-3 5"/><path d="M5 4c-1 6-1 9 1 12 2 3 4 4 6 4s4-1 6-4c2-3 2-6 1-12-3 2-4 3-7 3S8 6 5 4z"/><path d="M9 13h.01M15 13h.01"/></svg></i><h1>VTuber Maker</h1></div>
+  <nav id="tabs" aria-label="ขั้นตอน">
+    <button data-tab="import" class="on"><em>1</em><span>นำเข้า</span></button>
+    <button data-tab="parts"><em>2</em><span>ชิ้นส่วน</span></button>
+    <button data-tab="layers"><em>3</em><span>เลเยอร์</span></button>
+    <button data-tab="paint"><em>4</em><span>วาด</span></button>
+    <button data-tab="rig"><em>5</em><span>ฟิสิก</span></button>
+    <button data-tab="live"><em>6</em><span>ใช้งาน</span></button>
+  </nav>
+  <div class="tools">
+    <button id="undoBtn" title="ย้อนกลับ (Ctrl/⌘+Z)">↶</button>
+    <button id="redoBtn" title="ทำซ้ำ (Ctrl/⌘+Shift+Z หรือ Ctrl+Y)">↷</button>
+    <i class="sep"></i>
+    <button id="charBtn" title="เลือกตัวละครที่เซฟไว้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3.5 3.5 0 0 1 0 6M18 14c2 .8 3 3 3 6"/></svg><span>เลือกตัวละคร</span></button>
+    <button id="saveBtn" title="เซฟตัวละครไว้ในโปรแกรม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span>เซฟตัวละคร</span></button>
+    <i class="sep"></i>
+    <button id="cleanBtn" class="primary" title="ซ่อนเมนูทั้งหมด (กด Esc หรือแตะจอ 2 ครั้งเพื่อกลับ)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg><span>โหมดสตรีม</span></button>
+  </div>
+</header>
+<div id="chars" hidden></div>
+
+<main>
+  <section id="stage">
+    <canvas id="view"></canvas>
+    <canvas id="overlay" hidden></canvas>
+    <canvas id="paint" hidden></canvas>
+    <canvas id="xform" hidden></canvas>
+    <div id="empty">ลากไฟล์ .psd มาวางที่นี่</div>
+    <video id="cam" playsinline muted></video>
+    <button id="mask" type="button" hidden aria-expanded="false" title="ดูหน้ากากเทียบสีหน้า">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5c4.500-2 9.500-2 14 0 .6 7-1.500 13-7 16C6.500 18 4.400 12 5 5z"/><path d="M8 10.500c.8-.8 1.900-.8 2.700 0M13.300 10.500c.8-.8 1.900-.8 2.700 0M9.500 15c1.500 1.200 3.500 1.200 5 0"/></svg>
+      <canvas></canvas><span></span>
+    </button>
+    <div id="dock">
+      <div id="bgs" title="สีพื้นหลัง">
+        <button data-bg="#00ff00" style="--s:#00ff00" title="เขียว"></button><button data-bg="#0000ff" style="--s:#0000ff" title="น้ำเงิน"></button><button data-bg="#ff00ff" style="--s:#ff00ff" title="ม่วงแดง"></button><button data-bg="#1c1b29" style="--s:#1c1b29" title="มืด"></button><button data-bg="#ffffff" style="--s:#ffffff" title="ขาว"></button>
+        <input type="color" id="bgColor" value="#00ff00" title="เลือกสีเอง">
+      </div>
+      <button id="tpadBtn" title="แป้นลองหันหัว" aria-pressed="false">หันหัว</button>
+      <button id="halfBtn" title="สลับครึ่งตัว / เต็มตัว">½</button>
+      <button id="fitBtn" title="จัดตัวละครกลางจอ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/></svg></button>
+    </div>
+    <div id="tpad" hidden>
+      <div id="tpadArea" aria-label="ลากเพื่อหันหัว"><i></i></div>
+      <label>เอียงคอ<input type="range" id="tpadZ" min="-1" max="1" step="0.02" value="0"></label>
+      <button id="tpadReset">กลับหน้าตรง</button>
+    </div>
+    <div id="streamTip" hidden>แตะจอ 2 ครั้ง เพื่อแสดงปุ่มออก</div>
+    <button id="findModel" type="button" class="primary" hidden>ไม่เห็นตัวละคร? กดเพื่อพากลับมา</button>
+    <button id="exitClean" type="button" hidden>✕ ออกจากโหมดสตรีม</button>
+    <button id="linkOffer" type="button" hidden></button>
+    <div id="camPage" hidden>
+      <h2>กล้องของ VTuber Maker</h2>
+      <p aria-live="polite"></p>
+      <button type="button" class="go primary">เริ่มกล้อง</button>
+      <small>ส่งเฉพาะท่าทางเป็นตัวเลข ไม่ส่งภาพหน้าของคุณ</small>
+      <button type="button" class="leave">ไปหน้าโปรแกรมเต็ม</button>
+    </div>
+    <button id="camFab" class="primary">เปิดกล้อง</button>
+    <div id="status"></div>
+  </section>
+
+  <aside>
+    <div class="panel on" data-panel="import">
+      <h2>นำเข้าโมเดล</h2>
+      <label class="drop">
+        <input type="file" id="psdFile" accept=".psd">
+        <strong>เลือกไฟล์ PSD</strong>
+        <span>แยกเลเยอร์มาแล้ว · RGB 8 บิต</span>
+      </label>
+      <button id="resumeBtn" class="wide" hidden>เปิดงานล่าสุดต่อ</button>
+      <label class="wide btnlike"><input type="file" id="projFile" accept=".vtm,.json">เปิดตัวละครที่เซฟไว้ (.vtm)</label>
+      <button id="sampleBtn" class="wide">โหลดตัวละครเริ่มต้นใหม่</button>
+      <details class="fold"><summary>ต้องเตรียมภาพอย่างไร</summary>
+      <ul class="help">
+        <li>ใบหน้า คอ ลำตัว ผมหน้า ผมข้าง ผมหลัง</li>
+        <li>ตาขาว ตาดำ ขนตา คิ้ว (แยกซ้าย-ขวาจะดีที่สุด)</li>
+        <li>ปาก 7 แบบ: ยิ้มปิด · ยิ้มเปิด · ยิ้มเปิดกว้าง · คว่ำปิด · คว่ำเปิด · คว่ำเปิดกว้าง · ตัวโอ</li>
+        <li>หรือวาดปากแยกชิ้น: เส้นปากบน · เส้นปากล่าง (วาดตรง) · มุมปาก · ริมฝีปากบน/ล่าง · ด้านในปาก · ลิ้น · ฟันบน/ล่าง · ฟันกรามบน/ล่าง ระบบดัดเป็นยิ้ม คว่ำ อ้าปาก และตัวโอให้เอง</li>
+        <li>หูสัตว์: วาดรวมเลเยอร์เดียว หรือแยกเป็น พื้นหลัง · ผนังด้านในหู · ขนปุยฐานหู · ขอบหูด้านนอก</li>
+        <li>ตาหลับ/ตายิ้ม ไม่ต้องวาด ระบบดัดจากขนตาให้เอง (ถ้าวาดมาก็ใช้ภาพนั้น)</li>
+      </ul>
+      </details>
+    <button class="next" data-go="parts">ถัดไป: ระบุชิ้นส่วน</button>
+    </div>
+
+    <div class="panel" data-panel="layers">
+      <h2>ตั้งชื่อและเรียงลำดับ</h2>
+      <p class="hint">บนสุดของรายการ = อยู่หน้าสุด · ลาก ⠿ หรือกดลูกศรเพื่อย้าย · แก้ชื่อแล้วระบบเดาชิ้นส่วนให้ใหม่</p>
+      <button id="earHairBtn" class="wide">+ สร้างเลเยอร์ผมหลังหู (ซ้าย-ขวา)</button>
+      <div class="xform-stick">
+        <div id="xformPanel"></div>
+        <div class="multi-bar"></div>
+      </div>
+      <ul id="layerList"></ul>
+    <button class="next" data-go="paint">ถัดไป: วาดแก้ (ข้ามได้)</button>
+    </div>
+
+    <div class="panel" data-panel="parts">
+      <h2>ระบุชิ้นส่วน</h2>
+      <p class="hint">ลากกรอบชิ้นส่วนไปวางทับภาพบนตัวละคร หรือวางบนแถวในรายการด้านล่าง</p>
+      <div class="multi-bar"></div>
+      <div id="palette"></div>
+      <div id="missing"></div>
+      <button id="autoBtn" class="wide">เดาจากชื่อใหม่ทั้งหมด</button>
+      <ul id="assignList"></ul>
+    <button class="next" data-go="layers">ถัดไป: จัดเลเยอร์</button>
+    </div>
+
+    <div class="panel" data-panel="paint"><h2>คัสต้อม: วาดแก้โมเดล</h2><div id="paintPanel"></div><button class="next" data-go="rig">ถัดไป: ปรับฟิสิก</button>
+    </div>
+
+    <div class="panel" data-panel="rig">
+      <h2>ฟิสิกผมและการหัน</h2>
+      <div id="pointPanel"></div>
+      <div id="physics"></div>
+      <h3>การเคลื่อนไหว</h3>
+      <div id="motion"></div>
+      <h3>ปรับแต่งชิ้นส่วน</h3>
+      <select id="tuneSelect"></select>
+      <div id="tune"></div>
+    <button class="next" data-go="live">ถัดไป: เริ่มใช้งาน</button>
+    </div>
+
+    <div class="panel" data-panel="live">
+      <h2>ใช้งานโมเดล</h2>
+      <details class="group" open><summary>กล้องจับหน้า</summary>
+      <select id="camSelect"><option value="">กล้องเริ่มต้น</option></select>
+      <button id="camBtn" class="primary wide big">เปิดกล้อง</button>
+      <button id="qrBtn" class="wide">เชื่อมกล้องมือถือด้วย QR</button>
+      <div id="qrBox" hidden></div>
+      <p class="hint" id="phoneState" hidden>● รับท่าทางจากมือถืออยู่</p>
+      <p class="hint" id="mood"></p>
+      <button class="wide" id="calBtn" disabled>ตั้งหน้าตรง</button>
+      <div id="calibBox"></div>
+      <details class="fold" id="camMore"><summary>ตั้งค่ากล้องเพิ่มเติม</summary>
+      <label class="check"><input type="checkbox" id="mirror" checked> แบบกระจก</label>
+      <label class="check"><input type="checkbox" id="linkEyes"> กระพริบสองตาพร้อมกัน</label>
+      <label class="check"><input type="checkbox" id="showCam" checked> แสดงหน้ากากเทียบสีหน้า (ไม่โชว์หน้าจริง)</label>
+      <label class="slider">ความไวการหัน<input type="range" id="sens" min="0.5" max="2" step="0.05" value="1.1"></label>
+      <label class="slider">ความไวสีหน้า<input type="range" id="faceSens" min="0.5" max="2.5" step="0.05" value="1.2"></label>
+      </details>
+      </details>
+      <details class="group" open><summary>สีหน้าและท่าทาง</summary>
+      <div class="chips" id="expr">
+        <button data-e="normal" data-key="1" class="on">ปกติ <kbd>1</kbd></button>
+        <button data-e="happy" data-key="2">ตายิ้ม <kbd>2</kbd></button>
+        <button data-e="closed" data-key="3">หลับตา <kbd>3</kbd></button>
+        <button data-e="closedsmile" data-key="4">หลับตายิ้ม <kbd>4</kbd></button>
+        <button data-e="grin" data-key="0">ยิ้มกว้าง <kbd>0</kbd></button>
+        <button data-e="sad" data-key="5">ปากคว่ำ <kbd>5</kbd></button>
+        <button data-e="o" data-key="6">ปากโอ <kbd>6</kbd></button>
+        <button data-e="winkl" data-key="7">ขยิบซ้าย <kbd>7</kbd></button>
+        <button data-e="wink" data-key="9">ขยิบขวา <kbd>9</kbd></button>
+        <button data-e="angry" data-key="8">โมโห <kbd>8</kbd></button>
+      </div>
+      <div id="pad" title="ลากเพื่อหันหน้า"><i></i></div>
+      <label class="slider">เอียงคอ<input type="range" id="mZ" min="-1" max="1" step="0.02" value="0"></label>
+      <label class="slider">อ้าปาก<input type="range" id="mOpen" min="0" max="1" step="0.02" value="0"></label>
+      <label class="slider">ตาซ้าย<input type="range" id="mEye" min="0" max="1" step="0.02" value="1"></label>
+      <label class="slider">ตาขวา<input type="range" id="mEyeR" min="0" max="1" step="0.02" value="1"></label>
+      <p class="hint">กดค้าง <kbd>Z</kbd> ขยิบซ้าย · <kbd>C</kbd> ขยิบขวา</p>
+      <label class="slider">คิ้ว<input type="range" id="mBrow" min="-1" max="1" step="0.02" value="0"></label>
+      </details>
+      <details class="group"><summary>ท่าแขนและลำตัว</summary>
+      <div class="chips" id="poses"><button data-p="stand" class="on">ยืนปกติ</button><button data-p="wave">โบกมือ</button><button data-p="up">ยกสองมือ</button><button data-p="hips">เท้าเอว</button></div>
+      <label class="slider"><span>โน้มตัว</span><input type="range" id="mLean" min="-1" max="1" step="0.02" value="0"></label>
+      <details><summary>ปรับแขนและมือทีละข้าง</summary>
+        <h3>ฝั่งซ้ายของจอ</h3>
+        <label class="slider"><span>ยกแขน</span><input type="range" id="armLs" min="0" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>งอศอก</span><input type="range" id="armLe" min="-1" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>ข้อมือ</span><input type="range" id="armLw" min="-1" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>กำนิ้ว</span><input type="range" id="armLc" min="0" max="1" step="0.02" value="0"></label>
+        <h3>ฝั่งขวาของจอ</h3>
+        <label class="slider"><span>ยกแขน</span><input type="range" id="armRs" min="0" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>งอศอก</span><input type="range" id="armRe" min="-1" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>ข้อมือ</span><input type="range" id="armRw" min="-1" max="1" step="0.02" value="0"></label>
+        <label class="slider"><span>กำนิ้ว</span><input type="range" id="armRc" min="0" max="1" step="0.02" value="0"></label>
+      </details>
+      <label class="check"><input type="checkbox" id="idle" checked> กระพริบตา/ขยับเองเมื่อไม่ใช้กล้อง</label>
+      <p class="hint">คลิกบนภาพ: เปิด/ปิดหันหัวตามเมาส์ · ลาก: ย้ายตัวละคร · ล้อเมาส์หรือสองนิ้ว: ย่อ/ขยาย</p>
+      </details>
+      <details class="group"><summary>อีโมทคีย์ลัด</summary>
+      <div id="emotes"></div>
+      </details>
+      <details class="group"><summary>เมาส์</summary>
+      <label class="check"><input type="checkbox" id="gaze" checked> ตามองตามเมาส์</label>
+      <label class="check"><input type="checkbox" id="follow"> หันหัวตามเมาส์</label>
+      <label class="check"><input type="checkbox" id="tiltFollow" checked> เอียงคอตามเมาส์ด้วย</label>
+      <p class="hint">กดค้าง <kbd>Q</kbd> เอียงซ้าย · <kbd>E</kbd> เอียงขวา</p>
+      </details>
+      <label class="slider"><span>ความคมของภาพ</span><select id="sharp"><option value="auto">อัตโนมัติ (ลดเองถ้าเครื่องช้า)</option><option value="high">คมที่สุด</option><option value="low">ลื่นที่สุด</option></select></label>
+      <p class="hint" id="pace"></p>
+      <details class="group"><summary>ปรับความแรง</summary>
+      <div id="turnBox"></div>
+      </details>
+    </div>
+  </aside>
+</main>
+
+<script src="js/parts.js"></script>
+<script src="js/model.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/mouth.js"></script>
+<script src="js/shape.js"></script>
+<script src="js/glue.js"></script>
+<script src="js/renderer.js"></script>
+<script src="model/default.js"></script>
+<script src="js/tracker.js"></script>
+<script src="js/phone-link.js"></script>
+<script src="js/facemask.js"></script>
+<script src="js/app.js"></script>
+<script src="js/picker.js"></script>
+<script src="js/glue-ui.js"></script>
+<script src="js/points.js"></script>
+<script src="js/paint.js"></script>
+<script src="js/web.js"></script>
+<script src="js/campage.js"></script>
+<script src="js/peer-link.js"></script>
+<script src="js/multi.js"></script>
+<script src="js/transform.js"></script>
+<script src="js/history.js"></script>
+<script src="js/emotes.js"></script>
+<script src="js/calibrate.js"></script>
+<script src="js/library.js"></script>
+<script src="js/touch.js"></script>
+</body>
+</html>
