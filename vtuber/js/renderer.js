@@ -272,7 +272,7 @@ VT.Renderer = class {
   }
 
   // วาดฐานลงภาพหน้ากาก
-  makeMask(base, box, W, H) {
+  makeMask(base, box, W, H, outer) {
     const gl = this.gl;
     if (this.maskSize !== `${W}x${H}`) {
       gl.activeTexture(gl.TEXTURE2);
@@ -289,7 +289,15 @@ VT.Renderer = class {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     if (this.maskBox) { const m = this.maskBox; gl.enable(gl.SCISSOR_TEST); gl.scissor(m.x, m.y, m.w, m.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); }
     this.maskOn = 0;
-    if (box) this.drawItem(base, 1, 0, 0);
+    if (box && outer) {
+      // ฐานเองก็ถูกครอบอยู่ (ลายบนตาดำ → ตาดำ → ตาขาว): เหลือเฉพาะส่วนที่ซ้อนกันทั้งคู่
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(box.x, box.y, box.w, box.h);
+      this.drawItem(outer, 1, 0, 0);
+      gl.blendFunc(gl.DST_ALPHA, gl.ZERO);
+      this.drawItem(base, 1, 0, 0);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.disable(gl.SCISSOR_TEST);
+    } else if (box) this.drawItem(base, 1, 0, 0);
     this.maskBox = box;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.maskTex); gl.activeTexture(gl.TEXTURE0);
@@ -372,7 +380,7 @@ VT.Renderer = class {
       if (base && (!base.layer.visible || base.alpha * base.layer.opacity <= 0.001)) continue;
       const box = this.screenBox(item, view, W, H);
       if (!box) continue;
-      if (base && held !== base) { this.makeMask(base, this.screenBox(base, view, W, H), W, H); held = base; }
+      if (base && held !== base) { this.makeMask(base, this.screenBox(base, view, W, H), W, H, base.white && !rig.rawMouth ? byId.get(base.clipTo) : null); held = base; }
       this.maskOn = base ? 1 : 0;
       this.drawItem(item, alpha, 0.004, glow, layer.blend, box, plan?.clips.get(item));
       this.maskOn = 0;

@@ -279,7 +279,7 @@ function renderLists() {
     }
   });
   VT.multi?.refresh();
-  if (tab === 'parts') renderPalette();
+  if (tab === 'parts') { renderPalette(); VT.partFilter?.render(); }
   if (tab === 'layers') VT.transform?.render();
   if (tab === 'rig') { renderTune(); VT.points?.render(); }
 }
@@ -296,10 +296,11 @@ function assignMany(list, part) {
 }
 
 function renderPalette() {
-  const used = new Set(model.layers.map((l) => l.part));
+  const used = new Set(model.layers.map((l) => l.part)), count = (key) => model.layers.filter((l) => l.part === key).length;
   $('#palette').replaceChildren(...Object.entries(VT.PARTS).map(([key, p]) => {
     const card = el('div', { className: 'card' + (used.has(key) ? ' used' : ''), innerHTML: VT.icon(p.icon) + p.label });
     card.style.setProperty('--c', p.color);
+    if (used.has(key)) { card.dataset.n = count(key) > 1 ? count(key) : ''; card.title = 'แตะเพื่อดูชิ้นที่กำหนดไว้'; }
     card.onpointerdown = (e) => dragCard(e, card, key);
     return card;
   }));
@@ -328,8 +329,9 @@ function dragCard(e, card, part) {
   const ghost = card.cloneNode(true);
   ghost.classList.add('ghost');
   document.body.append(ghost);
-  let target = null;
+  let target = null, far = false;
   const move = (ev) => {
+    if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 8) far = true;
     ghost.style.left = ev.clientX + 'px';
     ghost.style.top = ev.clientY + 'px';
     const under = document.elementFromPoint(ev.clientX, ev.clientY);
@@ -343,6 +345,7 @@ function dragCard(e, card, part) {
     window.removeEventListener('pointerup', up);
     ghost.remove();
     highlight = null;
+    if (!far) { status(''); return VT.partFilter?.show(part); } // แตะเฉย ๆ = ดูชิ้นที่กำหนดเป็นส่วนนี้ไว้
     if (target) {
       const list = VT.multi?.has(target.id) ? VT.multi.layers() : [target]; // วางบนชิ้นที่เลือกไว้ = กำหนดทุกชิ้นที่เลือก
       assignMany(list, part);
@@ -471,6 +474,7 @@ function renderSettings() {
     slider('ตาดำเด้ง', s.irisBounce, 0, 0.15, 0.005, (v) => (s.irisBounce = v)),
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
+  renderGaze();
   VT.emotes?.render();
   VT.mouthPlace?.render();
   $('#motion').replaceChildren(
@@ -483,6 +487,20 @@ function renderSettings() {
     slider('เงาหน้าม้า', s.bangShade, 0, 1, 0.05, (v) => (s.bangShade = v)),
     slider('จุดหมุนคอ ↔', s.neckX, -0.3, 0.3, 0.01, (v) => { s.neckX = v; rig.head = VT.headFrame(model); }),
     slider('จุดหมุนคอ ↕', s.neckY, -0.4, 0.4, 0.01, (v) => { s.neckY = v; rig.head = VT.headFrame(model); }));
+}
+
+// ตาดำมองได้ไกลแค่ไหน: ระหว่างเลื่อนแถบ ตาจะมองสุดไปทางนั้นให้เห็นผล
+let look = null; // { x, y, until } ท่ามองชั่วคราว
+function renderGaze() {
+  const s = model.settings, box = $('#gazeBox');
+  const row = (label, key, x, y) => slider(label, s[key], 0, 3, 0.05, (v) => { s[key] = v; look = { x, y, until: performance.now() + 1500 }; });
+  const tick = el('input', { type: 'checkbox', checked: s.irisClip, onchange: () => { s.irisClip = tick.checked; changed(); } }), keep = el('label', { className: 'check' }, tick, ' กันตาดำล้นออกนอกตาขาว');
+  box.replaceChildren(
+    row('มองซ้าย', 'gazeL', -1, 0), row('มองขวา', 'gazeR', 1, 0), row('มองบน', 'gazeU', 0, -1), row('มองล่าง', 'gazeD', 0, 1),
+    el('p', { className: 'hint', textContent: 'ซ้าย-ขวาของจอ · เลื่อนแล้วตาจะมองสุดไปทางนั้นให้ดู · ซ้ายสุดของแถบ = ตาดำไม่ขยับทางนั้น' }),
+    keep,
+    el('button', { className: 'wide', textContent: 'ลองกลอกตารอบทิศ', onclick: () => { const t = performance.now(); look = { from: t, until: t + 4800 }; } }),
+    el('button', { className: 'wide', textContent: 'คืนค่าเดิม', onclick: () => { s.gazeL = s.gazeR = s.gazeU = s.gazeD = 1; changed(); renderGaze(); } }));
 }
 
 let tuneId = null;
@@ -814,6 +832,11 @@ function targetParams(now, dt) {
   if (e === 'grin') { t.grin = 1; t.mouthForm = 1; t.mouthOpen = 0; }
   if (source) VT.faceCalib?.show(t);
   if (VT.emotes) rig.shown = VT.emotes.apply(t);
+  if (look && now > look.until) look = null;
+  if (look) {
+    const [x, y] = look.from ? [[-1, 0], [0, -1], [1, 0], [0, 1]][Math.min(3, Math.floor(Math.max(0, now - look.from) / 1200))] : [look.x, look.y];
+    Object.assign(t, { gazeX: x, gazeY: y, eyeL: 1, eyeR: 1, smileL: 0, smileR: 0, angleX: 0, angleY: 0, angleZ: 0 });
+  }
   return t;
 }
 

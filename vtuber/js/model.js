@@ -36,7 +36,7 @@ VT.defaultSettings = () => ({
   },
   wind: 0.15, browThrough: true,
   turnX: 1, turnY: 1, tilt: 1, breath: 1,
-  turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, lashFlick: 0.1,
+  turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, gazeL: 1, gazeR: 1, gazeU: 1, gazeD: 1, irisClip: true, lashFlick: 0.1,
   emotes: [
     { name: 'ช็อก', key: 'KeyJ', hold: false, iris: 0.5, blush: 0, eyes: 1.15, smile: 0, brow: 0.8, mouth: 'o', show: '' },
     { name: 'เขิน', key: 'KeyK', hold: false, iris: 1, blush: 1, eyes: 0.85, smile: 0.5, brow: 0.3, mouth: '', show: '' },

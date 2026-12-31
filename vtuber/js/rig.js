@@ -359,6 +359,7 @@ VT.Rig = class {
       it.tip = r.map((v) => ((v - lo) / (hi - lo || 1)) ** 2);
     }
     this.have = new Set(model.layers.filter((l) => l.visible).map((l) => l.part));
+    this.prepareIris();
     this.prepareMouth();
     this.prepareGlue();
     this.prepareShapes();
@@ -821,10 +822,31 @@ VT.Rig = class {
     return (x) => { const u = clamp((x - mid) / (w / 2), -1.4, 1.4); return lerp(mean + bend * curve * (u * u - m), mean - curve * m + bend * curve * u * u, sink) + bend * tilt * u; };
   }
 
+  // ตาดำ (และประกายตา) อยู่ในตาขาวเสมอ แม้มองไปไกล · ถ้าตาขาววาดมาไม่เต็มใต้ตาดำ ไม่ตัด เพราะตาดำจะแหว่ง
+  prepareIris() {
+    for (const it of this.items) {
+      const l = it.layer;
+      if ((l.part !== 'iris' && l.part !== 'eye_shine') || l.clip || it.virtual || !l.visible) continue;
+      const white = this.items.filter((o) => o.layer.part === 'eyewhite' && o.side === it.side && o.layer.visible && !o.virtual).sort((a, b) => b.layer.w * b.layer.h - a.layer.w * a.layer.h)[0];
+      if (!white) continue;
+      it.white = VT.memoLast(l, 'inwhite', `${VT.layerSig(l)}|${VT.layerSig(white.layer)}`, () => {
+        let n = 0, inside = 0;
+        for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+          const q = VT.layerPoint(l, (x + 0.5) / 20, (y + 0.5) / 20);
+          if (!VT.hitLayer(l, q.x, q.y)) continue;
+          n++;
+          if (VT.hitLayer(white.layer, q.x, q.y)) inside++;
+        }
+        return n > 0 && inside / n;
+      }) >= 0.85 ? white.layer.id : null;
+    }
+  }
+
   deformEye(item, p) {
     const { layer, mesh, side } = item;
     const e = this.eyes[side];
     if (!e) return;
+    if (item.white) item.clipTo = this.model.settings.irisClip ? item.white : null;
     const open = clamp(side === 'L' ? p.eyeL : p.eyeR, 0, 1.15);
     const smile = clamp(side === 'L' ? p.smileL : p.smileR, 0, 1);
     // ยิ้มแล้วตาหยีลงเล็กน้อย
@@ -1042,7 +1064,8 @@ VT.Rig = class {
 
   update(dt, p) {
     const s = this.model.settings, H = this.head, felt = p;
-    p = { ...p, angleX: p.angleX * (p.angleX < 0 ? s.turnL : s.turnR), angleY: p.angleY * (p.angleY > 0 ? s.turnU : s.turnD) };
+    p = { ...p, angleX: p.angleX * (p.angleX < 0 ? s.turnL : s.turnR), angleY: p.angleY * (p.angleY > 0 ? s.turnU : s.turnD),
+      gazeX: p.gazeX * (p.gazeX < 0 ? s.gazeL : s.gazeR), gazeY: p.gazeY * (p.gazeY < 0 ? s.gazeU : s.gazeD) };
     // ยิ่งเอียงคอยิ่งลดการหัน หน้าจะเป็นทรงปกติแค่หมุนเอียง ไม่เบี้ยว
     const steady = 1 - 0.75 * smoother(Math.abs(p.angleZ) / 0.8);
     p.angleX *= steady; p.angleY *= steady;

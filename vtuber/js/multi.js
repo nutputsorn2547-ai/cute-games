@@ -35,7 +35,7 @@ function click(id, e, seed) {
   if (!on && !add && !range) { last = id; return false; }
   if (!on) { on = true; const from = seed ?? last; if (from != null && from !== id) ids.add(from); if (from != null) last = from; }
   if (range && last != null) {
-    const all = app.model.layers, a = all.findIndex((l) => l.id === last), b = all.findIndex((l) => l.id === id);
+    const all = app.model.layers.filter((l) => VT.partFilter?.has(l) ?? true), a = all.findIndex((l) => l.id === last), b = all.findIndex((l) => l.id === id);
     if (a >= 0 && b >= 0) { for (let i = Math.min(a, b); i <= Math.max(a, b); i++) ids.add(all[i].id); paint(); return true; }
   }
   toggle(id);
@@ -99,6 +99,7 @@ VT.multi = {
   has: (id) => on && ids.has(id),
   layers: () => (on ? layers() : []),
   toggle, click, paint,
+  add(list) { on = true; for (const l of list) ids.add(l.id); paint(); },
   start(seed) { setOn(true, seed); },
   // เติมช่องติ๊กให้แถวในรายการ
   decorate(li, layer) {
