@@ -85,23 +85,31 @@ btn.textContent = LABEL;
 btn.onclick = () => (host ? hide() : show());
 
 /* ---------- มือถือที่เป็นกล้อง ---------- */
-let room = '', peer = null, conn = null, timer = 0, wake = null, again = 0;
+let room = '', peer = null, conn = null, timer = 0, wake = null, again = 0, found = false, fails = 0;
 function dial() {
   if (!room || conn?.open) return;
   clearTimeout(again);
-  again = setTimeout(dial, 4000); // ยังไม่ติดก็ลองใหม่เรื่อย ๆ
   if (!peer || peer.destroyed) {
     const me = (peer = newPeer());
     me.on('open', dial);
-    me.on('error', (err) => { if (!/peer-unavailable/.test(err.type)) console.warn(err.type); });
+    me.on('error', (err) => {
+      if (peer !== me) return;
+      if (err.type === 'peer-unavailable') found = false; // รหัสนี้ยังไม่มีเครื่องรออยู่
+      else console.warn(err.type);
+      clearTimeout(again); again = setTimeout(dial, 2500);
+    });
     me.on('disconnected', () => setTimeout(() => { if (peer === me && !me.destroyed) me.reconnect(); }, 1000));
     return;
   }
-  if (!peer.open) return;
+  if (!peer.open) { again = setTimeout(dial, 2500); return; }
   conn?.close();
   const c = (conn = peer.connect(PREFIX + room, { serialization: 'json' }));
-  c.on('open', () => { clearTimeout(again); cam.draw(); });
-  c.on('close', () => { if (conn !== c) return; conn = null; again = setTimeout(dial, 1200); });
+  // หาเส้นทางระหว่างสองเครือข่ายอาจใช้เวลาหลายวินาที ให้รอจนหมดหวังจริงก่อนเริ่มใหม่
+  again = setTimeout(() => { if (conn === c && !c.open) { fails++; dial(); } }, 15000);
+  const pc = c.peerConnection;
+  pc?.addEventListener('signalingstatechange', () => { if (pc.remoteDescription) found = true; });
+  c.on('open', () => { clearTimeout(again); found = true; fails = 0; cam.draw(); });
+  c.on('close', () => { if (conn !== c) return; conn = null; found = false; again = setTimeout(dial, 1200); });
 }
 function send() {
   clearInterval(timer);
@@ -122,13 +130,17 @@ const cam = VT.camPage({
   link: async () => send(),
   stop() {
     clearInterval(timer); clearTimeout(again);
-    timer = 0; room = '';
+    timer = 0; room = ''; found = false; fails = 0;
     wake?.release?.().catch(() => {});
     wake = null;
     peer?.destroy();
     peer = conn = null;
   },
-  late: 'ยังไม่เจออีกเครื่อง: เปิด QR บนเครื่องนั้นค้างไว้ ถ้าเพิ่งปิดไปให้กดเปิดแล้วสแกนใหม่',
+  get late() {
+    if (found && fails) return 'เจออีกเครื่องแล้ว แต่เครือข่ายไม่ให้ต่อกัน: ลองให้สองเครื่องใช้ Wi-Fi เดียวกัน หรือปิด VPN กำลังลองใหม่…';
+    if (found) return 'เจออีกเครื่องแล้ว กำลังต่อ…';
+    return 'ยังไม่เจออีกเครื่อง: เปิด QR บนเครื่องนั้นค้างไว้ ถ้าเพิ่งปิดไปให้กดเปิดแล้วสแกนใหม่';
+  },
 });
 function byHash() {
   const m = /^#camera-([a-z0-9]{10})$/.exec(location.hash);
