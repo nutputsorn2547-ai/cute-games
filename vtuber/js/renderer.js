@@ -66,7 +66,8 @@ VT.Renderer = class {
     this.canvas = canvas;
     this.gl = canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false, powerPreference: 'high-performance' });
     this.detail = 1; // น้อยกว่า 1 = ใช้รูปย่อเร็วขึ้น
-    if (!this.gl) throw new Error('เบราว์เซอร์นี้ไม่รองรับ WebGL');
+    // ไม่มี WebGL: วาดตัวละครไม่ได้ แต่ส่วนอื่น (วาดแก้ จัดเลเยอร์ ส่งออก เป็นกล้อง) ยังใช้ได้
+    if (!this.gl) { this.lost = this.missing = true; this.textures = new Map(); this.merged = new Map(); return; }
     // การ์ดจอทิ้งภาพได้เมื่อหน่วยความจำไม่พอหรือเครื่องหลับ: ขอคืนแล้วสร้างใหม่ทั้งหมด
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; });
     canvas.addEventListener('webglcontextrestored', () => { this.owned = []; this.setup(); this.lost = false; });
@@ -127,6 +128,7 @@ VT.Renderer = class {
 
   // ชื่อการ์ดจอ และเบราว์เซอร์กำลังให้ซีพียูวาดแทนการ์ดจอหรือไม่
   get device() {
+    if (this.missing) return { name: '', software: false };
     const gl = this.gl, ext = gl.getExtension('WEBGL_debug_renderer_info');
     const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
     return { name, software: /swiftshader|llvmpipe|software|basic render/i.test(name) };

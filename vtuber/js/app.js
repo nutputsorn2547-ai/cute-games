@@ -895,6 +895,7 @@ function tellPace() {
     + (gpu.software ? ' · เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ทำให้ช้า เปิดได้ที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่' : '');
 }
 $('#sharp').value = sharp;
+if (renderer.missing) setTimeout(() => status('เบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงตัวละครไม่ได้ · เปิด "ใช้การเร่งกราฟิก" ในตั้งค่าเบราว์เซอร์ > ระบบ หรือลอง Chrome', 0), 1500);
 if (gpu.software) setTimeout(() => !VT.app.camOnly && status('เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ภาพจะกระตุก · เปิดที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่', 15000), 4000);
 $('#sharp').onchange = (e) => {
   sharp = e.target.value; auto = 1; before = 0; settled = false; frames = []; total = 0;
