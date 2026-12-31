@@ -5,7 +5,7 @@ const VT = window.VT;
 const box = document.querySelector('#mask'), canvas = box.querySelector('canvas'), label = box.querySelector('span');
 const g = canvas.getContext('2d');
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const REST = { yaw: 0, pitch: 0, roll: 0, posX: 0, posY: 0, eyeL: 1, eyeR: 1, smile: 0, mouthOpen: 0, mouthForm: 0.1, mouthO: 0, grin: 0, gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, seen: 0 };
+const REST = { yaw: 0, pitch: 0, roll: 0, posX: 0, posY: 0, eyeL: 1, eyeR: 1, smile: 0, mouthOpen: 0, mouthForm: 0.1, mouthO: 0, mouthTilt: 0, grin: 0, gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, seen: 0 };
 const cur = { ...REST };
 let expanded = false;
 
@@ -117,7 +117,7 @@ function draw() {
   // ปาก
   const mw = (0.25 + 0.07 * c.smile + 0.05 * c.grin) * (1 - 0.5 * c.mouthO), open = Math.max(c.mouthOpen, c.mouthO * 0.35);
   const T = Array.from({ length: 17 }, (_, i) => i / 8 - 1), my = -0.52, form = c.mouthForm * (1 - c.mouthO);
-  const lip = (t) => my + form * 0.13 * (t * t - 0.4) + open * 0.05 * (1 - t * t);
+  const lip = (t) => my + form * 0.13 * (t * t - 0.4) + open * 0.05 * (1 - t * t) + c.mouthTilt * (0.05 * t + 0.09 * Math.max(0, t * Math.sign(c.mouthTilt)) ** 2 * Math.sign(c.mouthTilt));
   const top = T.map((t) => on(t * mw, lip(t)));
   const drop = Math.max(open * 0.36, c.grin * 0.12);
   g.strokeStyle = INK;
@@ -136,6 +136,7 @@ function describe(p) {
   if (p.angry > 0.4) out.push('โมโห');
   else if (p.sad > 0.4) out.push('เศร้า');
   else if (p.smileL > 0.4) out.push('ยิ้ม');
+  if (Math.abs(p.mouthTilt) > 0.4) out.push(p.mouthTilt < 0 ? 'ยิ้มมุมซ้าย' : 'ยิ้มมุมขวา');
   if (p.eyeL < 0.3 && p.eyeR < 0.3) out.push('หลับตา');
   else if (p.eyeL < 0.3) out.push('ขยิบซ้าย');
   else if (p.eyeR < 0.3) out.push('ขยิบขวา');

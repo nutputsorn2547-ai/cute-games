@@ -157,7 +157,7 @@ li.layer .clip { display:flex; align-items:center; gap:6px; width:100%; padding-
 li.layer .clip select { flex:1; min-width:0; width:auto; }
 li.layer .clip.on { color:var(--accent); font-weight:600; }
 
-#xform { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
+#xform, #mouthGrip { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
 .xform-stick { position:sticky; top:0; z-index:2; background:var(--panel); padding:4px 0; }
 li.layer.sel { border-color:#7c3aed; box-shadow:0 0 0 2px #7c3aed55; }
 

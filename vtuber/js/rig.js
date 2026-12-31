@@ -11,7 +11,7 @@ const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 1
 VT.neutralParams = () => ({
   angleX: 0, angleY: 0, angleZ: 0, eyeL: 1, eyeR: 1, smileL: 0, smileR: 0,
   gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, grin: 0,
-  mouthOpen: 0, mouthForm: 1, mouthO: 0, posX: 0, posY: 0,
+  mouthOpen: 0, mouthForm: 1, mouthO: 0, mouthTilt: 0, posX: 0, posY: 0,
   irisScale: 1, blush: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
 });
 
@@ -1091,6 +1091,7 @@ VT.Rig = class {
         }
         this.shapeMouth(item, p, mouth);
       }
+      if (def.group === 'mouth') this.placeMouth(item, mouth);
       if (def.group === 'eye') this.deformEye(item, p);
       if (part === 'brow') this.deformBrow(item, p);
       if (item.bones) this.bend(item, P);

@@ -463,6 +463,7 @@ function renderSettings() {
     slider('ปากแยกชิ้น: โค้งตอนปกติ', s.mouthRest, -1, 1, 0.05, (v) => (s.mouthRest = v)),
     slider('ปากแยกชิ้น: แรงยิ้ม-คว่ำ', s.mouthBend, 0, 2, 0.05, (v) => (s.mouthBend = v)),
     slider('ปากแยกชิ้น: อ้ากว้างสุด', s.mouthHeight, 0.4, 1.8, 0.05, (v) => (s.mouthHeight = v)),
+    slider('ยิ้มมุมปาก แรงแค่ไหน', s.mouthTilt, 0, 2, 0.05, (v) => (s.mouthTilt = v)),
     slider('กรามขยับ', s.jaw, 0, 0.12, 0.005, (v) => (s.jaw = v)),
     slider('เส้นหลับตา สูง–ต่ำ', s.lidLevel, -0.35, 0.25, 0.01, (v) => (s.lidLevel = v)),
     slider('ดัดขนตาตอนหลับ (ซ้าย = คงทรงเดิม)', s.lidBend, 0, 1, 0.05, (v) => (s.lidBend = v)),
@@ -471,6 +472,7 @@ function renderSettings() {
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
   VT.emotes?.render();
+  VT.mouthPlace?.render();
   $('#motion').replaceChildren(
     slider('เอียงคอ', s.tilt, 0, 1.6, 0.05, (v) => (s.tilt = v)),
     slider('หายใจ', s.breath, 0, 2, 0.1, (v) => (s.breath = v)),
@@ -551,6 +553,7 @@ function showPad(on) {
 $('#tpadBtn').onclick = () => showPad($('#tpad').hidden);
 showPad(matchMedia('(pointer: coarse)').matches); // จอสัมผัสเปิดแป้นให้เลย
 $('#mOpen').oninput = (e) => (manual.open = +e.target.value);
+$('#mSmirk').oninput = (e) => (manual.smirk = +e.target.value);
 $('#mBrow').oninput = (e) => (manual.brow = +e.target.value);
 $('#mEye').oninput = (e) => (manual.eye = +e.target.value);
 $('#mEyeR').oninput = (e) => (manual.eyeR = +e.target.value);
@@ -733,7 +736,7 @@ function targetParams(now, dt) {
   const t = VT.neutralParams();
   clock += dt;
   watchPhone();
-  const shaping = VT.points?.pose?.();
+  const shaping = VT.points?.pose?.() || VT.mouthPlace?.pose();
   if (shaping) { rig.rawMouth = false; return shaping; } // กำลังปรับทรงของช่วงนั้น
   rig.rawMouth = true; // ท่านิ่งให้เห็นชิ้นปากตามที่วาด
   if (tab === 'paint' || VT.points?.editing || VT.transform?.editing) return t; // ท่านิ่งตอนวาดหรือวางจุด
@@ -772,6 +775,7 @@ function targetParams(now, dt) {
     const mouseTilt = follow && $('#tiltFollow').checked ? follow.x * 0.6 : 0;
     t.angleZ = clamp(manual.z + keyTilt + mouseTilt, -1, 1);
     t.mouthOpen = manual.open;
+    t.mouthTilt = manual.smirk || 0;
     t.browL = t.browR = manual.brow;
     t.eyeL = manual.eye;
     t.eyeR = manual.eyeR;

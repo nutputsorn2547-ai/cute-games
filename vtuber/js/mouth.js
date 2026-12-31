@@ -6,6 +6,12 @@ const VT = window.VT;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// ปรับตำแหน่งตอนอ้าปาก: settings.mouthAt[ทั้งปาก 'all' หรือชนิดชิ้น] = { x, y (เท่าของรัศมีหัว), w, h (เท่า), r (องศา), d (อ้าลงล่าง เท่า ใช้กับทั้งปาก) }
+VT.MOUTH_AT = { x: 0, y: 0, w: 1, h: 1, r: 0, d: 1 };
+VT.mouthAtWeight = (open) => smooth(open / 0.5); // ปากหุบ = ไม่มีผล ค่อย ๆ มีผลเต็มที่เมื่ออ้าครึ่งหนึ่ง
+// ปากเอียงยกมุมเดียว: ระยะที่ยกขึ้น ณ ตำแหน่ง t (-1 = มุมซ้าย, 1 = มุมขวา) มุมที่ยิ้มงอนขึ้นมากกว่า อีกมุมแค่ลดลงนิดเดียว
+const lift = (T, t) => { const up = Math.max(0, t * Math.sign(T)); return T * 0.16 * t + Math.abs(T) * 0.3 * up * up; };
+const liftSlope = (T, t) => T * 0.16 + T * 0.6 * Math.max(0, t * Math.sign(T));
 const INNER = ['mp_molar_upper', 'mp_molar_lower', 'mp_tongue', 'mp_teeth_upper', 'mp_teeth_lower'];
 
 // แนวบน กลาง ล่าง ของภาพในแต่ละช่วงแนวนอน (พิกัดเอกสาร)
@@ -96,23 +102,60 @@ Object.assign(VT.Rig.prototype, {
   // เส้นขอบปากของเฟรมนี้
   poseMouth(p) {
     const M = this.mouthSet, s = this.model.settings;
+    // ค่าที่ผู้ใช้ปรับไว้ คูณตามที่ปากอ้าอยู่
+    const k = VT.mouthAtWeight(p.mouthOpen), R = this.head.r;
+    const at = (key) => { const a = s.mouthAt?.[key]; return a && k > 0.001 ? { x: a.x * k * R, y: a.y * k * R, w: 1 + (a.w - 1) * k, h: 1 + (a.h - 1) * k, d: 1 + ((a.d ?? 1) - 1) * k, r: (a.r * k * Math.PI) / 180 } : null; };
+    this.mouthAt = at;
+    this.mouthTilt = clamp(p.mouthTilt || 0, -1, 1) * s.mouthTilt;
     if (!M) return;
+    const T = this.mouthTilt, all = at('all') || { x: 0, y: 0, w: 1, h: 1, d: 1 }, cx = M.cx + all.x + T * M.W * 0.1, cy = M.cy + all.y;
     const v = smooth((p.mouthOpen - 0.03) / 0.97) * 0.6 + clamp((p.mouthOpen - 0.03) / 0.97, 0, 1) * 0.4;
     const o = smooth(p.mouthO) * clamp(p.mouthOpen / 0.12, 0, 1), f = clamp(p.mouthForm, -1, 1) * (1 - o);
-    let h = v * M.span * s.mouthHeight * (1 + 0.15 * o);
+    let h = v * M.span * s.mouthHeight * all.h * (1 + 0.15 * o);
     const grin = p.grin || 0;
-    const w = M.W * (1 + 0.1 * Math.max(0, f) + 0.28 * grin) * (1 - 0.1 * v * (1 - Math.max(0, f))) * (1 - 0.52 * o);
+    const w = M.W * (1 + 0.1 * Math.max(0, f) + 0.28 * grin) * (1 - 0.1 * v * (1 - Math.max(0, f))) * (1 - 0.52 * o) * all.w;
     const bend = M.W * 0.42 * s.mouthBend * (f + 0.25 * grin);
     const share = lerp(f > 0 ? lerp(0.22, 0.08, f) : lerp(0.22, 0.42, -f), 0.42, o);
-    const rest = (t) => M.cy + bend * (0.5 - t * t);
+    const rest = (t) => cy + bend * (0.5 - t * t) - lift(T, t) * M.W;
     const round = (t) => (1 - t * t) ** lerp(0.85, 0.55, Math.max(o, v * 0.35));
-    if (M.chin) for (const t of [0, 0.35, -0.35, 0.65, -0.65]) h = Math.min(h, Math.max(M.span * 0.12 * v, (M.chin(M.cx + t * w) - rest(t)) / ((1 - share) * round(t))));
+    if (M.chin) for (const t of [0, 0.35, -0.35, 0.65, -0.65]) h = Math.min(h, Math.max(M.span * 0.12 * v, (M.chin(cx + t * w) - rest(t)) / ((1 - share) * all.d * round(t))));
     this.lips = {
-      v, h, w, o, bend,
+      v, h: h * (share + (1 - share) * all.d), w, o, bend, cx, T,
       upper: (t) => { t = clamp(t, -1, 1); return rest(t) - h * share * round(t); },
-      lower: (t) => { t = clamp(t, -1, 1); return rest(t) + h * (1 - share) * round(t); },
+      lower: (t) => { t = clamp(t, -1, 1); return rest(t) + h * (1 - share) * all.d * round(t); },
       tilt: Math.atan2(-2 * bend, w), // ความชันของเส้นที่มุมปาก
     };
+  },
+
+  // เลื่อน ย่อขยาย หมุน ทีละชิ้นและทั้งปาก หลังดัดรูปปากเสร็จ
+  placeMouth(item, mouth) {
+    if (this.rawMouth || item.alpha <= 0) return;
+    const P = item.mesh.pos, L = this.mouthSet && this.lips;
+    const turn = (a, cx, cy) => {
+      const c = Math.cos(a.r), q = Math.sin(a.r);
+      for (let i = 0; i < P.length; i += 2) {
+        const x = (P[i] - cx) * a.w, y = (P[i + 1] - cy) * a.h;
+        P[i] = cx + a.x + x * c - y * q; P[i + 1] = cy + a.y + x * q + y * c;
+      }
+    };
+    const main = L ? null : (this.items.find((it) => it.layer.part === mouth) || item).mesh;
+    if (main && this.mouthTilt) {
+      const cx = (main.x0 + main.x1) / 2, half = Math.max(1, (main.x1 - main.x0) / 2), T = this.mouthTilt;
+      for (let i = 0; i < P.length; i += 2) { P[i + 1] -= lift(T, clamp((P[i] - cx) / half, -1.3, 1.3)) * half; P[i] += T * half * 0.1; }
+    }
+    const own = this.mouthAt(item.layer.part), all = this.mouthAt('all');
+    if (own) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+      turn(own, (x0 + x1) / 2, (y0 + y1) / 2);
+    }
+    if (!all) return;
+    // ปากแยกชิ้น: ตำแหน่งและขนาดคิดไปแล้วใน poseMouth (ฟันกับลิ้นจึงขนาดเท่าเดิม และปากไม่เลยคาง) เหลือแค่หมุน
+    if (L) { if (all.r) turn({ x: 0, y: 0, w: 1, h: 1, r: all.r }, L.cx, (L.upper(0) + L.lower(0)) / 2); return; }
+    // ภาพปากเต็มรูป: ยืดหดเฉพาะส่วนใต้แนวปากบน
+    const top = main.y0 + (main.y1 - main.y0) * 0.25;
+    if (all.d !== 1) for (let i = 1; i < P.length; i += 2) if (P[i] > top) P[i] = top + (P[i] - top) * all.d;
+    turn(all, (main.x0 + main.x1) / 2, (main.y0 + main.y1) / 2);
   },
 
   shapeMouthPart(item) {
@@ -127,8 +170,8 @@ Object.assign(VT.Rig.prototype, {
     if (part === 'mp_corner') {
       for (let i = 0; i < n; i++) {
         const side = P[i * 2] < M.cx ? -1 : 1, x0 = M.cx + side * M.W, y0 = M.endY[side < 0 ? 0 : 1];
-        const r = side * L.tilt * 0.7, c = Math.cos(r), s = Math.sin(r), dx = P[i * 2] - x0, dy = P[i * 2 + 1] - y0;
-        P[i * 2] = M.cx + side * L.w + dx * c - dy * s;
+        const r = side * L.tilt * 0.7 - Math.atan((liftSlope(L.T, side) * M.W) / L.w) * 0.7, c = Math.cos(r), s = Math.sin(r), dx = P[i * 2] - x0, dy = P[i * 2 + 1] - y0;
+        P[i * 2] = L.cx + side * L.w + dx * c - dy * s;
         P[i * 2 + 1] = L.upper(side) + dx * s + dy * c;
       }
       return;
@@ -138,12 +181,12 @@ Object.assign(VT.Rig.prototype, {
     const below = (t, off) => {
       const y = L.lower(t);
       if (!M.chin || off <= 0) return y + off;
-      const half = Math.max(1, M.chin(M.cx + t * L.w) - y) / 2;
+      const half = Math.max(1, M.chin(L.cx + t * L.w) - y) / 2;
       return y + (off <= half ? off : half + half * Math.tanh((off - half) / half));
     };
     for (let i = 0; i < n; i++) {
       const t = a[i], y = P[i * 2 + 1];
-      P[i * 2] = M.cx + t * L.w;
+      P[i * 2] = L.cx + t * L.w;
       if (part === 'mp_line_upper') P[i * 2 + 1] = L.upper(t) + b[i];
       else if (part === 'mp_line_lower') P[i * 2 + 1] = below(t, b[i]);
       else if (part === 'mp_lip_upper') P[i * 2 + 1] = L.upper(t) + b[i] * thin;
@@ -154,8 +197,8 @@ Object.assign(VT.Rig.prototype, {
         const upper = part.endsWith('_upper'), tongue = part === 'mp_tongue';
         // ขนาดคงเดิมเสมอ ปากแคบลงก็แค่โดนขอบปากบัง: เลื่อนหลบเข้าไปหลังริมฝีปากแทนการหด
         const show = L.h * (tongue ? 0.6 : 0.42), hide = Math.max(0, box.h + item.gap - show);
-        const at = (upper ? L.upper(0) : L.lower(0)) - L.bend * t * t * (tongue ? 0.2 : 0.6);
-        P[i * 2] = M.cx + t * M.W;
+        const at = (upper ? L.upper(0) : L.lower(0)) - L.bend * t * t * (tongue ? 0.2 : 0.6) - lift(L.T, t) * M.W * (tongue ? 0.5 : 1);
+        P[i * 2] = L.cx + t * M.W;
         P[i * 2 + 1] = upper ? at + (y - box.y + item.gap) - hide : at - (box.y + box.h - y + item.gap) + hide;
       }
     }

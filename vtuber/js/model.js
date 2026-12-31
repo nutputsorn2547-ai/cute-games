@@ -41,7 +41,7 @@ VT.defaultSettings = () => ({
     { name: 'ช็อก', key: 'KeyJ', hold: false, iris: 0.5, blush: 0, eyes: 1.15, smile: 0, brow: 0.8, mouth: 'o', show: '' },
     { name: 'เขิน', key: 'KeyK', hold: false, iris: 1, blush: 1, eyes: 0.85, smile: 0.5, brow: 0.3, mouth: '', show: '' },
   ],
-  bangRoot: 0.7, bangCurve: 0.7, bangShade: 0.8, tuftLift: 0.7, hairPuff: 0.13, mouthRest: 0.3, mouthBend: 1, mouthHeight: 1,
+  bangRoot: 0.7, bangCurve: 0.7, bangShade: 0.8, tuftLift: 0.7, hairPuff: 0.13, mouthRest: 0.3, mouthBend: 1, mouthHeight: 1, mouthAt: {}, mouthTilt: 1,
   neckX: 0, neckY: 0, joints: {}, glues: [], glueSoft: 0.6,
   view: { zoom: 1, x: 0, y: 0 },
   bg: '#00ff00',

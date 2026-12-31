@@ -5,7 +5,7 @@
 if (window.claude?.use || !window.isSecureContext || !location.protocol.startsWith('http')) return;
 const VT = window.VT, app = VT.app, el = app.el, phone = VT.phone, $ = (s) => document.querySelector(s);
 const PREFIX = 'vtuber-maker-v1-', ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
-const KEYS = ['lip', 'yaw', 'pitch', 'roll', 'x', 'y', 'blinkL', 'blinkR', 'jaw', 'smile', 'frown', 'pucker', 'gazeX', 'gazeY', 'browL', 'browR', 'anger', 'sadness'];
+const KEYS = ['lip', 'yaw', 'pitch', 'roll', 'x', 'y', 'blinkL', 'blinkR', 'jaw', 'smile', 'frown', 'pucker', 'gazeX', 'gazeY', 'browL', 'browR', 'anger', 'sadness', 'smirk'];
 const LABEL = 'ใช้มือถือเป็นกล้อง (QR)';
 const btn = $('#qrBtn'), box = $('#qrBox');
 const load = (src) => new Promise((ok, fail) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => fail(new Error('โหลดตัวเชื่อมไม่ได้')) })));
@@ -47,7 +47,7 @@ function open(tries) {
       if (!Array.isArray(f)) return;
       if (!phone.active) say('● กำลังรับสีหน้าจากมือถือ');
       seen = phone.lastSeen = performance.now();
-      phone.raw = f.length === KEYS.length && f.every(Number.isFinite) ? Object.fromEntries(KEYS.map((k, i) => [k, f[i]])) : null;
+      phone.raw = f.length >= 18 && f.every(Number.isFinite) ? Object.fromEntries(KEYS.map((k, i) => [k, f[i] || 0])) : null;
     });
     const drop = () => { if (conns.delete(conn) && !conns.size) { seen = 0; phone.raw = null; say('มือถือหลุด รอเชื่อมใหม่…'); } };
     conn.on('close', drop); conn.on('error', drop);

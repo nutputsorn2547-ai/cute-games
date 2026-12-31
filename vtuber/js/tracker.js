@@ -7,11 +7,14 @@ const MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/f
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // แปลงผลจากกล้อง → ค่าดิบ (มุมมองแบบกระจก: ซ้ายจอ = ตาซ้ายของผู้ใช้)
-VT.rawFromFace = function (blend, m, marks) {
+VT.rawFromFace = function (blend, m, marks, aspect = 4 / 3) {
   const b = (n) => blend[n] || 0;
   // ช่องว่างริมฝีปากเทียบความสูงหน้า: ตอบสนองการพูดได้ไวกว่าค่ากราม
   const gap = (i, j) => Math.hypot(marks[i].x - marks[j].x, marks[i].y - marks[j].y);
+  // ปากเอียง: แนวมุมปากเทียบแนวหางตา (+ = มุมขวาจอยกขึ้น) รวมกับแรงยิ้มที่ต่างกันสองข้าง
+  const slope = (i, j) => Math.atan2(marks[j].y - marks[i].y, (marks[j].x - marks[i].x) * aspect);
   return {
+    smirk: (marks ? (slope(61, 291) - slope(33, 263)) / 0.16 : 0) + (b('mouthSmileRight') - b('mouthSmileLeft')) * 0.8,
     lip: marks ? gap(13, 14) / Math.max(1e-6, gap(10, 152)) : 0,
     yaw: -Math.atan2(m[8], m[10]), pitch: Math.asin(clamp(m[9], -1, 1)), roll: -Math.atan2(m[4], m[5]),
     x: -m[12], y: -m[13],
@@ -72,6 +75,9 @@ VT.paramsFromRaw = function (r, neutral, opt) {
     gazeX: clamp(r.gazeX * 1.6, -1, 1), gazeY: clamp(r.gazeY * 1.6, -1, 1),
     browL: brow('browL'), browR: brow('browR'), angry, sad,
   };
+  // ยิ้มมุมปาก: ข้ามค่าน้อย ๆ ที่สั่นเอง และลดลงเมื่อหันข้างเพราะมุมกล้องทำให้ปากดูเอียง
+  const skew = from('smirk') * face * clamp(1.4 - Math.abs(r.yaw - n.yaw) / 0.4, 0, 1);
+  p.mouthTilt = Math.sign(skew) * clamp((Math.abs(skew) - 0.22) / 0.6, 0, 1);
   if (opt.linkEyes) p.eyeL = p.eyeR = (p.eyeL + p.eyeR) / 2;
   // กระพริบปกติสองตาปิดไม่พร้อมกันเป๊ะ: ถ้าหรี่ทั้งคู่ให้ปิดตามข้างที่ปิดกว่า
   else if (Math.max(p.eyeL, p.eyeR) < 0.45) p.eyeL = p.eyeR = Math.min(p.eyeL, p.eyeR);
@@ -85,7 +91,7 @@ VT.paramsFromRaw = function (r, neutral, opt) {
   p.grin = p.mouthOpen < 0.14 ? clamp((smile - 0.55) / 0.3, 0, 1) : 0;
   if (!opt.mirror) {
     [p.browL, p.browR] = [p.browR, p.browL];
-    for (const k of ['angleX', 'angleZ', 'posX', 'gazeX']) p[k] = -p[k];
+    for (const k of ['angleX', 'angleZ', 'posX', 'gazeX', 'mouthTilt']) p[k] = -p[k];
     [p.eyeL, p.eyeR] = [p.eyeR, p.eyeL];
   }
   return p;
@@ -127,7 +133,7 @@ VT.Tracker = class {
     const res = this.landmarker.detectForVideo(this.video, now);
     if (!res.faceBlendshapes?.length || !res.facialTransformationMatrixes?.length) return;
     const blend = Object.fromEntries(res.faceBlendshapes[0].categories.map((c) => [c.categoryName, c.score]));
-    this.raw = VT.rawFromFace(blend, res.facialTransformationMatrixes[0].data, res.faceLandmarks?.[0]);
+    this.raw = VT.rawFromFace(blend, res.facialTransformationMatrixes[0].data, res.faceLandmarks?.[0], this.video.videoWidth / this.video.videoHeight || undefined);
     this.lastSeen = now;
   }
 
