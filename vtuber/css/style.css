@@ -410,3 +410,22 @@ body.campage #status { left:16px; right:16px; top:12px; max-width:none; }
 #partFilter .row button { flex:1 1 auto; white-space:nowrap; }
 #assignList li[hidden] { display:none !important; }
 @media (min-width:761px) { #partFilter { position:sticky; top:0; z-index:2; } }
+
+/* โดเนท */
+#donateBtn { position:absolute; left:12px; bottom:14px; z-index:2; display:flex; align-items:center; gap:6px; min-height:38px; padding:7px 14px; border-radius:999px; box-shadow:0 2px 8px #0002; font-size:13.5px; font-weight:600; }
+#donateBtn svg { width:17px; height:17px; color:#d9485f; }
+@media (max-width:1100px) { #donateBtn { bottom:68px; } }
+body.clean #donateBtn, #stage.painting #donateBtn, body.campage #donateBtn { display:none; }
+#donate { position:fixed; inset:0; z-index:60; display:flex; padding:16px; overflow:auto; background:rgba(47,37,31,.55); }
+#donate .box { position:relative; margin:auto; width:min(380px,100%); padding:22px 20px 20px; border-radius:18px; background:var(--panel); color:var(--text); text-align:center; }
+#donate h2 { margin:0 28px 6px; font-size:19px; }
+#donate p { margin:0 0 12px; }
+#donate img { display:block; width:auto; height:auto; max-width:min(100%,300px); max-height:52vh; margin:0 auto 10px; border:1px solid var(--line); border-radius:12px; }
+#donate .row { display:flex; gap:8px; }
+#donate .row button { flex:1; min-height:42px; }
+#donate .shut { position:absolute; right:10px; top:10px; width:36px; height:36px; padding:0; border-radius:50%; }
+#donate .thanks i { display:block; margin:14px auto 6px; width:72px; color:#d9485f; animation:heart 1.1s ease-in-out infinite alternate; }
+#donate .thanks i svg { display:block; width:72px; height:72px; }
+#donate .thanks button { min-height:42px; padding:9px 24px; }
+@keyframes heart { from { transform:scale(.94); } to { transform:scale(1.08); } }
+@media (prefers-reduced-motion:reduce) { #donate .thanks i { animation:none; } }

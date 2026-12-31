@@ -6,7 +6,7 @@
 <title>VTuber Maker</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=caa8b695">
+<link rel="stylesheet" href="css/style.css?v=74146c5b">
 </head>
 <body>
 <header>
@@ -30,6 +30,24 @@
   </div>
 </header>
 <div id="chars" hidden></div>
+<div id="donate" hidden role="dialog" aria-modal="true" aria-labelledby="donateTitle">
+  <div class="box">
+    <button type="button" class="shut" aria-label="ปิด">✕</button>
+    <div class="ask">
+      <h2 id="donateTitle">สนับสนุน VTuber Maker</h2>
+      <p>ใช้แล้วชอบ เลี้ยงขนมคนทำได้นะ เท่าไหร่ก็ได้ตามสะดวกเลย</p>
+      <img src="img/donate.jpg?v=c4cd1fde" width="590" height="632" alt="QR พร้อมเพย์สำหรับโดเนท ชื่อบัญชี น.ส. ณัฐภัสสร โชติจีระสิทธิ์">
+      <p class="hint">สแกนด้วยแอปธนาคารไหนก็ได้ · ถ้าใช้มือถือเครื่องนี้ ให้บันทึกรูป QR แล้วเปิดจากแอปธนาคาร</p>
+      <div class="row"><button type="button" class="save">บันทึกรูป QR</button><button type="button" class="done primary">โอนแล้ว</button></div>
+    </div>
+    <div class="thanks" hidden>
+      <i><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.500A4.800 4.800 0 0112 7a4.800 4.800 0 019.500 1.500c0 3.500-2.500 7-9.500 12z"/></svg></i>
+      <h2>ขอบคุณมาก ๆ นะ!</h2>
+      <p>ทุกการสนับสนุนเป็นกำลังใจให้ทำโปรแกรมนี้ต่อ ขอให้สนุกกับตัวละครของคุณนะ</p>
+      <button type="button" class="back primary">กลับไปเล่นต่อ</button>
+    </div>
+  </div>
+</div>
 
 <main>
   <section id="stage">
@@ -68,6 +86,7 @@
       <small>ส่งเฉพาะท่าทางเป็นตัวเลข ไม่ส่งภาพหน้าของคุณ</small>
       <button type="button" class="leave">ไปหน้าโปรแกรมเต็ม</button>
     </div>
+    <button id="donateBtn" type="button" title="สนับสนุนผู้ทำโปรแกรม"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 20.500C5 15.500 2.500 12 2.500 8.500A4.800 4.800 0 0112 7a4.800 4.800 0 019.500 1.500c0 3.500-2.500 7-9.500 12z"/></svg><span>โดเนท</span></button>
     <button id="camFab" class="primary">เปิดกล้อง</button>
     <div id="status"></div>
   </section>
@@ -245,5 +264,6 @@
 <script src="js/calibrate.js?v=313e2708"></script>
 <script src="js/library.js?v=26649c7a"></script>
 <script src="js/touch.js?v=aafc22be"></script>
+<script src="js/donate.js?v=7bdaa60c"></script>
 </body>
 </html>
