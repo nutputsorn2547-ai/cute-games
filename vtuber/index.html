@@ -6,7 +6,7 @@
 <title>VTuber Maker</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=74146c5b">
+<link rel="stylesheet" href="css/style.css?v=a21ebd9c">
 </head>
 <body>
 <header>
@@ -23,6 +23,7 @@
     <button id="undoBtn" title="ย้อนกลับ (Ctrl/⌘+Z)">↶</button>
     <button id="redoBtn" title="ทำซ้ำ (Ctrl/⌘+Shift+Z หรือ Ctrl+Y)">↷</button>
     <i class="sep"></i>
+    <button id="guideBtn" title="คู่มือการวาดและวิธีใช้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg><span>คู่มือ</span></button>
     <button id="charBtn" title="เลือกตัวละครที่เซฟไว้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3.5 3.5 0 0 1 0 6M18 14c2 .8 3 3 3 6"/></svg><span>เลือกตัวละคร</span></button>
     <button id="saveBtn" title="เซฟตัวละครไว้ในโปรแกรม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span>เซฟตัวละคร</span></button>
     <i class="sep"></i>
@@ -30,6 +31,7 @@
   </div>
 </header>
 <div id="chars" hidden></div>
+<div id="guide" hidden role="dialog" aria-modal="true" aria-label="คู่มือ"></div>
 <div id="donate" hidden role="dialog" aria-modal="true" aria-labelledby="donateTitle">
   <div class="box">
     <button type="button" class="shut" aria-label="ปิด">✕</button>
@@ -102,16 +104,7 @@
       <button id="resumeBtn" class="wide" hidden>เปิดงานล่าสุดต่อ</button>
       <label class="wide btnlike"><input type="file" id="projFile" accept=".vtm,.json">เปิดตัวละครที่เซฟไว้ (.vtm)</label>
       <button id="sampleBtn" class="wide">โหลดตัวละครเริ่มต้นใหม่</button>
-      <details class="fold"><summary>ต้องเตรียมภาพอย่างไร</summary>
-      <ul class="help">
-        <li>ใบหน้า คอ ลำตัว ผมหน้า ผมข้าง ผมหลัง</li>
-        <li>ตาขาว ตาดำ ขนตา คิ้ว (แยกซ้าย-ขวาจะดีที่สุด)</li>
-        <li>ปาก 7 แบบ: ยิ้มปิด · ยิ้มเปิด · ยิ้มเปิดกว้าง · คว่ำปิด · คว่ำเปิด · คว่ำเปิดกว้าง · ตัวโอ</li>
-        <li>หรือวาดปากแยกชิ้น: เส้นปากบน · เส้นปากล่าง (วาดตรง) · มุมปาก · ริมฝีปากบน/ล่าง · ด้านในปาก · ลิ้น · ฟันบน/ล่าง · ฟันกรามบน/ล่าง ระบบดัดเป็นยิ้ม คว่ำ อ้าปาก และตัวโอให้เอง</li>
-        <li>หูสัตว์: วาดรวมเลเยอร์เดียว หรือแยกเป็น พื้นหลัง · ผนังด้านในหู · ขนปุยฐานหู · ขอบหูด้านนอก</li>
-        <li>ตาหลับ/ตายิ้ม ไม่ต้องวาด ระบบดัดจากขนตาให้เอง (ถ้าวาดมาก็ใช้ภาพนั้น)</li>
-      </ul>
-      </details>
+      <button id="guideOpen" class="wide">คู่มือ: ต้องวาดส่วนไหนบ้าง พร้อมตัวอย่าง</button>
     <button class="next" data-go="parts">ถัดไป: ระบุชิ้นส่วน</button>
     </div>
 
@@ -265,5 +258,6 @@
 <script src="js/library.js?v=26649c7a"></script>
 <script src="js/touch.js?v=aafc22be"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
+<script src="js/guide.js?v=f0fe4686"></script>
 </body>
 </html>
