@@ -14,11 +14,13 @@ VT.lightOf = (s) => {
   }
   return { ...VT.LIGHT, ...s.light };
 };
+// จุดกลางของฉากเป็นสัดส่วนของจอ จำไว้ตอนเลือกฉาก แล้วไม่ขยับตามตัวละครอีก
+VT.sceneSpot = (rig, view, W, H) => ({ x: (rig.head.cx * view.scale + view.x) / W, y: (rig.head.cy * view.scale + view.y) / H, r: (rig.head.r * view.scale) / H });
 VT.sceneOf = (s) => { VT.lightOf(s); return { ...VT.SCENE, ...s.scene }; };
 const QUAD = 'attribute vec2 p; varying vec2 v; void main(){ v=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
 const BLUR = 'precision highp float; varying vec2 v; uniform sampler2D s; uniform vec2 d; void main(){ vec4 c=texture2D(s,v)*.1633; c+=(texture2D(s,v+d)+texture2D(s,v-d))*.1531; c+=(texture2D(s,v+d*2.)+texture2D(s,v-d*2.))*.1225; c+=(texture2D(s,v+d*3.)+texture2D(s,v-d*3.))*.0837; c+=(texture2D(s,v+d*4.)+texture2D(s,v-d*4.))*.0591; gl_FragColor=c; }';
 const FINAL = `precision highp float; varying vec2 v;
-uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B; uniform sampler2D mark0; uniform float mark, paint, candle; uniform float R, T, deep, inner, face, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
+uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B, spot; uniform float spotR; uniform sampler2D mark0; uniform float mark, paint, candle; uniform float R, T, deep, inner, face, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
 uniform vec3 c1, c2, b1, b2, shadeC, sky1, sky2;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float sm(float a,float b,float x){ return smoothstep(a,b,x); }
@@ -68,8 +70,8 @@ vec4 mote(float i){
 }
 vec4 over(vec4 a, vec4 b){ return a+b*(1.-a.a); }
 void main(){
-  vec4 c=texture2D(img,v), m=texture2D(flat0,v), w=texture2D(wide0,v); vec2 q=(v*res-head)/R, sp=B*2.3+vec2(0.,.1);
-  vec3 ray = back>.5 ? cRay(q,sp)*rayPower*1.5 : vec3(0.); float d=length(q-sp), sun=exp(-d*d*.16)*.75+exp(-d*d*1.1)*(rays==1?.55+.6*rayPower:.45);
+  vec4 c=texture2D(img,v), m=texture2D(flat0,v), w=texture2D(wide0,v); vec2 q=(v*res-head)/R, qb=(v*res-spot)/spotR, sp=B*2.3+vec2(0.,.1);
+  vec3 ray = back>.5 ? cRay(qb,sp)*rayPower*1.5 : vec3(0.); float d=length(qb-sp), sun=exp(-d*d*.16)*.75+exp(-d*d*1.1)*(rays==1?.55+.6*rayPower:.45);
   vec3 x = c.a>.001 ? c.rgb/c.a : vec3(0.); float lum=dot(x,vec3(.3,.59,.11));
   vec3 r1=rim(L,m), r2 = two>.5 ? rim(vec2(-L.x,L.y*.35),m) : vec3(0.);
   float keep = face>.5 ? 1. : 1.-m.r/max(m.a,.01)*.999; // ใบหน้าไม่โดนย้อม
@@ -102,8 +104,7 @@ void main(){
   x = screen(x, mix(c2,vec3(1.),r2.x*r2.x*.3)*r2.x*grain*power*.9);
   vec4 o = vec4(x*c.a, c.a), b = vec4(0.);
   if(back>.5){
-    float halo = w.a*(1.-c.a);
-    vec3 g = (b1*(sun*1.1+halo*.75) + vec3(.55)*exp(-d*d*2.6)*(rays==1?1.:0.))*glow + (bTwo>.5 ? b2*exp(-pow(length(q-vec2(-sp.x,sp.y*.35)),2.)*.2)*.7*glow : vec3(0.)) + ray;
+    vec3 g = (b1*sun*1.2 + vec3(.55)*exp(-d*d*2.6)*(rays==1?1.:0.))*glow + (bTwo>.5 ? b2*exp(-pow(length(qb-vec2(-sp.x,sp.y*.35)),2.)*.2)*.7*glow : vec3(0.)) + ray;
     if(back>1.5){
       float y=clamp(v.y+.06*sin(v.x*3.),0.,1.); vec3 s=mix(sky2,sky1,y*y*(3.-2.*y)); vec2 e=v-.5; s*=1.-dot(e,e)*.75;
       if(rays==4) s*=1.-.72*sm(1.64,1.58,d);
@@ -152,7 +153,7 @@ proto.fxSetup = function () {
   const marker = () => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, MARK_V)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, MARK_F)); ['p', 't'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); return { prog, ...Object.fromEntries(['view', 's', 'map', 'alpha', 'has'].map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
   const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), maps: new Map(), newTex: tex, mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
+  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'spot', 'spotR', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), maps: new Map(), newTex: tex, mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
   gl.activeTexture(gl.TEXTURE0);
 };
 proto.draw = function (rig, view, highlight) {
@@ -231,7 +232,8 @@ proto.shine = function (rig, view, o, bg) {
   this.use(u);
   on(3, X.img); on(4, X.flat.t); on(5, X.n0.t); on(6, X.w0.t); on(7, X.mark.t); gl.uniform1i(u.mark0, 7); gl.uniform1f(u.mark, map ? 1 : 0); gl.uniform1f(u.paint, o.paint); gl.uniform1f(u.candle, o.on && o.kind === 'near' ? 1 : 0);
   gl.uniform1i(u.img, 3); gl.uniform1i(u.flat0, 4); gl.uniform1i(u.near0, 5); gl.uniform1i(u.wide0, 6);
-  gl.uniform2f(u.res, W, H); gl.uniform2f(u.head, rig.head.cx * view.scale + view.x, H - rig.head.cy * view.scale - view.y); gl.uniform2f(u.L, A.x, A.y); gl.uniform2f(u.B, G.x, G.y);
+  gl.uniform2f(u.res, W, H); gl.uniform2f(u.head, rig.head.cx * view.scale + view.x, H - rig.head.cy * view.scale - view.y); gl.uniform2f(u.L, A.x, A.y);
+  const spot = bg.at || VT.sceneSpot(rig, view, W, H); gl.uniform2f(u.spot, spot.x * W, (1 - spot.y) * H); gl.uniform1f(u.spotR, Math.max(1, spot.r * H)); gl.uniform2f(u.B, G.x, G.y);
   gl.uniform1f(u.R, Math.max(1, R)); gl.uniform1f(u.T, T); gl.uniform1f(u.two, o.two ? 1 : 0); gl.uniform1f(u.bTwo, bg.two ? 1 : 0); gl.uniform1f(u.front, bg.front ? 1 : 0);
   gl.uniform1f(u.power, o.on ? o.power * A.k * 1.25 : 0); gl.uniform1f(u.shade, o.on ? o.shade : 0); gl.uniform1f(u.size, o.size); gl.uniform1f(u.deep, o.deep); gl.uniform1f(u.inner, o.inner ? 1 : 0); gl.uniform1f(u.face, o.face ? 1 : 0);
   gl.uniform1f(u.back, !bg.on ? 0 : bg.mode === 'glow' ? 1 : 2); gl.uniform1f(u.moteCount, bg.moteCount);

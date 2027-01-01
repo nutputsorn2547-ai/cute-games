@@ -505,7 +505,18 @@ function renderSettings() {
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
   VT.extras?.forEach((f) => f());
-  $('#weightBox').replaceChildren(slider('ทิ้งน้ำหนักตามหน้า', s.weight, 0, 2, 0.05, (v) => (s.weight = v)));
+  const show = (label, kind) => el('button', { type: 'button', textContent: label, onclick: () => { trying = { kind, left: 5 }; } });
+  $('#weightBox').replaceChildren(
+    el('p', { className: 'lead', textContent: 'คอ' }),
+    slider('เอียงคอได้แค่ไหน', s.tilt, 0, 1.2, 0.05, (v) => (s.tilt = v)),
+    slider('คอโยกตามการหัน', s.neckSway, 0, 1, 0.05, (v) => (s.neckSway = v)),
+    el('p', { className: 'lead', textContent: 'ตัว' }),
+    slider('ตัวโยกตามการหัน', s.weight, 0, 2.5, 0.05, (v) => (s.weight = v)),
+    slider('ตัวโยกตามการเอียงคอ', s.bodyTilt, 0, 2.5, 0.05, (v) => (s.bodyTilt = v)),
+    slider('ตัวตามช้า–ไว', s.swaySpeed, 0, 1, 0.05, (v) => (s.swaySpeed = v)),
+    el('div', { className: 'row' }, show('ลองหันให้ดู', 'x'), show('ลองเอียงคอให้ดู', 'z')),
+    el('button', { type: 'button', className: 'wide', textContent: 'กลับเป็นค่ากลาง', onclick: () => { Object.assign(s, { tilt: 1, neckSway: 0, weight: 1, bodyTilt: 1, swaySpeed: 0.5 }); changed(); renderSettings(); } }),
+    el('p', { className: 'hint', textContent: 'ซ้ายสุดคือไม่ขยับเลย' }));
   renderGaze();
   renderWing();
   VT.emotes?.render();
@@ -799,6 +810,15 @@ $('#fitBtn').onclick = () => { if (model) { model.settings.view = { zoom: 1, x: 
 
 /* ---------- ลูปหลัก ---------- */
 let last = 0, nextBlink = 2, clock = 0;
+// ขยับให้ดูสองสามรอบตอนกำลังปรับคอและตัว
+let trying = null;
+function tryOut(t, dt) {
+  if (!trying) return;
+  trying.left -= dt;
+  if (trying.left <= 0) { trying = null; return; }
+  const v = Math.sin((5 - trying.left) * 2.51) * Math.min(1, trying.left * 2);
+  t.angleX = trying.kind === 'x' ? v : 0; t.angleZ = trying.kind === 'z' ? v : 0; t.angleY = 0;
+}
 function targetParams(now, dt) {
   if (VT.obsState) { rig.rawMouth = false; rig.shown = VT.obsState.shown; return VT.obsState.params; }
   const t = VT.neutralParams();
@@ -868,6 +888,7 @@ function targetParams(now, dt) {
   t.flap = manual.flap ? 1 : 0;
   t.lean = manual.lean + ($('#idle').checked && !source ? Math.sin(clock * 0.8) * 0.08 : 0);
   for (const f of hooks.target) f(t, source, dt);
+  tryOut(t, dt);
   // กดค้าง Z / C เพื่อขยิบตาซ้าย / ขวา
   // ซ้าย-ขวาตามที่ตั้งชื่อเลเยอร์ไว้ (R L)
   const winkL = VT.nameFlip ? 'R' : 'L', winkR = VT.nameFlip ? 'L' : 'R';

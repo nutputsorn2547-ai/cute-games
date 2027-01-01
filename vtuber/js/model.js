@@ -39,7 +39,7 @@ VT.defaultSettings = () => ({
     wing:       { segments: 3, softness: 0.5,  bounce: 0.5,  amount: 0.6 },
   },
   light: {}, scene: {}, tongue: {}, wear: { items: [], on: {} },
-  weight: 1, tiltTurn: 1, wingFlap: 0.35, wingSpeed: 0.5,
+  weight: 1, bodyTilt: 1, neckSway: 0, swaySpeed: 0.5, tiltTurn: 1, wingFlap: 0.35, wingSpeed: 0.5,
   wind: 0.15, browThrough: true,
   turnX: 1, turnY: 1, tilt: 1, breath: 1,
   turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, gazeL: 1, gazeR: 1, gazeU: 1, gazeD: 1, irisClip: true, lashFlick: 0.1,
@@ -287,6 +287,7 @@ VT.deserialize = async function (text) {
   // ไฟล์เก่ามีแค่ความแรงหันรวม: ย้ายมาเป็นรายทิศ
   const old = data.settings;
   if (old.turnL === undefined) Object.assign(old, { turnL: old.turnX ?? 1, turnR: old.turnX ?? 1, turnU: old.turnY ?? 1, turnD: old.turnY ?? 1, turnX: 1, turnY: 1 });
+  if (old.bodyTilt === undefined) old.bodyTilt = old.weight ?? 1; // เดิมแถบเดียวคุมทั้งหันและเอียงคอ
   VT.fixGlues(data.settings);
   return { width: data.width, height: data.height, charId: data.charId, layers, settings: { ...d, ...data.settings, physics: { ...d.physics, ...data.settings.physics } } };
 };

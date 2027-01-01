@@ -1111,8 +1111,8 @@ VT.Rig = class {
     // ทิ้งน้ำหนัก: สะโพกเลื่อนไปฝั่งที่หัน ข้างที่รับน้ำหนักยกขึ้นเล็กน้อย
     M.hips = this.full ? mul(move(shiftX * 0.25 + W * H.r * 0.15, Math.abs(W) * H.r * 0.016), rotAt(this.pelvis, -W * 0.03)) : move(shiftX, shiftY);
     if (this.full) this.plantLegs(M, p, W);
-    const twist = this.full ? W * 0.075 : 0;
-    const lean = this.full ? p.lean * 0.16 + p.angleX * 0.012 + p.angleZ * 0.03 * s.tilt : 0;
+    const twist = this.full ? W * 0.075 + Math.sign(W) * Math.max(0, Math.abs(W) - 1) * 0.06 : 0;
+    const lean = this.full ? p.lean * 0.16 + p.angleX * 0.012 * Math.min(1, s.weight) + p.angleZ * 0.03 * s.tilt * Math.min(1, s.bodyTilt) : 0;
     const angle = (bone, side) => {
       const sign = side === 'L' ? 1 : -1;
       const q = (name) => p[`arm${side}${name}`] || 0;
@@ -1166,12 +1166,16 @@ VT.Rig = class {
   // น้ำหนักตัวย้ายตามหน้าแบบหน่วง ๆ: หันก่อน แล้วตัวค่อยตามไป
   stepSway(dt, p) {
     const w = (this.sway ||= { x: 0, v: 0 }), s = this.model.settings;
-    if (this.rawMouth) { w.x = w.v = 0; return; }
-    const want = clamp(p.angleX + p.angleZ * 0.45 + p.lean * 0.5, -1.2, 1.2) * s.weight;
+    const n = (this.neckRock ||= { x: 0, v: 0 });
+    if (this.rawMouth) { w.x = w.v = n.x = n.v = 0; return; }
+    const want = clamp(clamp(p.angleX + p.lean * 0.5, -1.2, 1.2) * s.weight + p.angleZ * 0.45 * s.bodyTilt, -3, 3);
+    const quick = 2 ** ((s.swaySpeed - 0.5) * 3), stiff = 26 * quick, damp = 7.5 * Math.sqrt(quick); // ตามช้า-ไว
     for (let t = Math.min(dt, 0.1); t > 1e-6; t -= 1 / 120) {
       const h = Math.min(t, 1 / 120);
-      w.v += (26 * (want - w.x) - 7.5 * w.v) * h;
+      w.v += (stiff * (want - w.x) - damp * w.v) * h;
       w.x += w.v * h;
+      n.v += (70 * (p.angleX * s.neckSway - n.x) - 12 * n.v) * h; // คอโยกตามฝั่งที่หัน
+      n.x += n.v * h;
     }
   }
 
@@ -1273,12 +1277,13 @@ VT.Rig = class {
     const mouth = this.mouthSet ? null : this.mouthChoice(p);
     this.poseMouth(p);
     this.stepTongue(dt, p);
-    const yaw = p.angleX * 0.42 * s.turnX, pitch = p.angleY * 0.3 * s.turnY, theta = p.angleZ * TILT * s.tilt;
+    const yaw = p.angleX * 0.42 * s.turnX, pitch = p.angleY * 0.3 * s.turnY, theta = p.angleZ * TILT * s.tilt + this.neckRock.x * 0.3;
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cr = Math.cos(theta), sr = Math.sin(theta);
     const breath = Math.sin(this.time * 1.9) * s.breath;
     const moveX = p.posX * H.r * 0.5, moveY = p.posY * H.r * 0.35;
-    const bodyShiftX = moveX + p.angleX * H.r * 0.035 + p.angleZ * H.r * 0.03 + (this.full ? 0 : this.sway.x * H.r * 0.06);
+    const more = Math.sign(this.sway.x) * Math.max(0, Math.abs(this.sway.x) - 1); // เลื่อนแถบเกินกลาง: โยกแรงขึ้นชัด ๆ
+    const bodyShiftX = moveX + p.angleX * H.r * 0.035 * Math.min(1, s.weight) + p.angleZ * H.r * 0.03 * Math.min(1, s.bodyTilt) + (this.full ? 0 : (this.sway.x * 0.06 + more * 0.13) * H.r);
     const headBob = -breath * H.r * 0.006 + moveY;
     const bottom = this.body.y + this.body.h;
     const bones = this.pose(p, bodyShiftX, headBob, breath);

@@ -35,10 +35,11 @@ const MODES = [['scene', 'ฉากเต็ม'], ['glow', 'แสงซ้อ�
 const of = (k) => (k === 'light' ? VT.lightOf : VT.sceneOf)(app.model.settings);
 function put(k, v, again) { of(k); app.model.settings[k] = { ...app.model.settings[k], ...v }; app.changed(); if (again) render(); }
 const byId = (id) => PRESETS.find((p) => p.id === id);
+const here = () => { const c = app.canvas; if (!app.rig || !c.width || !c.height) return null; const s = VT.sceneSpot(app.rig, app.view, c.width, c.height), r3 = (v) => Math.round(v * 1000) / 1000; return { x: r3(s.x), y: r3(s.y), r: r3(s.r) }; };
 function useLight(p) { put('light', { ...p.v, preset: p.id, on: true }, true); }
 function useScene(p) {
   const s = app.model.settings, first = !s.scene?.preset, mode = first ? (s.bg === 'transparent' || !$('#bgPic').hidden ? 'glow' : 'scene') : s.scene.mode || 'scene';
-  put('scene', { ...p.s, preset: p.id, on: true, mode }, true);
+  put('scene', { ...p.s, preset: p.id, on: true, mode, at: here() }, true);
   if (first && KEYED.includes((s.bg || '').toLowerCase())) app.status('ใส่ฉากแล้ว ถ้าใช้พื้นเขียวตัดพื้นหลังใน OBS ให้ปิดฉากนี้ แสงบนตัวละครยังอยู่', 7000);
 }
 
@@ -126,6 +127,7 @@ function render() {
         el('div', { className: 'chips' }, ...MODES.map(([v, t]) => el('button', { type: 'button', textContent: t, className: o.mode === v ? 'on' : '', onclick: () => put('scene', { mode: v }, true) }))),
         hint(o.mode === 'glow' ? 'เห็นสีพื้นหรือรูปของคุณเหมือนเดิม แล้วมีลำแสงกับละอองซ้อนทับ ไม่เหมาะกับพื้นเขียว' : 'ฉากนี้บังสีพื้นและรูปพื้นหลังเดิม'),
         ...(lit.on && lit.preset === o.preset ? [] : [btn('ใช้แสงบนตัวที่เข้ากับฉากนี้', () => { useLight(byId(o.preset)); app.status('ใส่แสงบนตัวละครให้เข้ากับฉากแล้ว ปรับต่อได้ในหมวดแสง', 4000); }, 'wide primary')]),
+        btn('ย้ายฉากมาอยู่ตรงกับตัวละครตอนนี้', () => { put('scene', { at: here() }); app.status('จัดฉากแล้ว ฉากจะล็อกอยู่ตรงนี้', 3000); }), hint('ฉากล็อกอยู่กับที่ เลื่อนหรือย่อขยายตัวละครแล้วฉากไม่ขยับตาม'),
         fold('scene', 'ปรับฉาก', dial('scene', o, 'ตำแหน่งแสงในฉาก'), el('div', { className: 'tones' }, ink('สีแสง', 'color'), ink('สีที่สอง', 'color2'), ...(o.mode === 'scene' ? [ink('ฉากด้านบน', 'sky1'), ink('ฉากด้านล่าง', 'sky2')] : [])),
           pick('ลำแสง', RAYS.map((t, i) => [i, t]), 'rays'), row('ลำแสงชัด', 'rayPower'), row('แสงฟุ้ง', 'glow'), pick('ละออง', MOTES.map((t, i) => [i, t]), 'motes'), row('ละอองน้อย–มาก', 'moteCount'), tick('ละอองลอยผ่านหน้าตัวละครด้วย', o.front, (v) => put('scene', { front: v })), pick('การเคลื่อนไหว', MOVES, 'move'),
           btn('คืนค่าเดิมของฉากนี้', () => put('scene', { ...byId(o.preset).s }, true))),
@@ -135,6 +137,8 @@ function render() {
   if (top) aside.scrollTop = top;
   samples();
 }
+// ฉากที่เลือกไว้ก่อนมีการล็อก: ล็อกตรงที่ตัวละครยืนอยู่ตอนเปิด
+app.hooks.frame.add(() => { const s = app.model?.settings.scene; if (s?.on && !s.at && !VT.obsPage && !app.renderer.hold) s.at = here() || undefined; });
 // เลือกสีพื้นหรือใส่รูปเอง แปลว่าอยากเห็นพื้นนั้น: เก็บฉากที่บังอยู่
 const uncover = () => { if (app.model && of('scene').on && of('scene').mode === 'scene') put('scene', { on: false }, true); };
 $('#bgs').addEventListener('click', (e) => e.target.dataset.bg && uncover());
