@@ -31,8 +31,25 @@ function start() { on = true; if (open < 0.3) open = 1; render(); canvas.hidden 
 function stop() { on = false; canvas.hidden = true; cancelAnimationFrame(raf); render(); }
 
 let rows = {};
+// ปากแมว: มีเฉพาะปากแบบแยกชิ้น
+function renderCat() {
+  const s = app.model.settings, spot = document.querySelector('#catBox');
+  if (!app.rig?.mouthSet) return spot.replaceChildren();
+  const slider = (label, key, min, max) => {
+    const input = el('input', { type: 'range', min, max, step: 0.01 });
+    input.value = s[key];
+    input.oninput = () => { s[key] = +input.value; app.changed(); };
+    return el('label', { className: 'slider' }, el('span', { textContent: label }), input);
+  };
+  const tick = el('input', { type: 'checkbox', checked: s.catMouth, onchange: () => { s.catMouth = tick.checked; app.changed(); renderCat(); } });
+  spot.replaceChildren(el('label', { className: 'check' }, tick, ' ปากแมว (ω)'), ...(s.catMouth ? [
+    slider('ความโค้ง น้อย–มาก', 'catCurve', 0.2, 2), slider('สองโค้ง ชิด–ห่าง', 'catGap', 0.25, 0.75),
+  ] : []));
+}
+
 function render() {
   if (!app.model) return;
+  renderCat();
   const list = parts();
   if (!items().length) { on = false; canvas.hidden = true; return box.replaceChildren(); }
   if (!on) return box.replaceChildren(el('button', { className: 'wide', textContent: 'จัดตำแหน่งปากตอนอ้า', onclick: start }));

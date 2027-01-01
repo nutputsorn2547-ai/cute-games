@@ -12,6 +12,8 @@ VT.mouthAtWeight = (open, o = 0) => smooth(open / lerp(0.5, 0.35, o)); // ปา
 // ปากเอียงยกมุมเดียว: ระยะที่ยกขึ้น ณ ตำแหน่ง t (-1 = มุมซ้าย, 1 = มุมขวา) มุมที่ยิ้มงอนขึ้นมากกว่า อีกมุมแค่ลดลงนิดเดียว
 const lift = (T, t) => { const up = Math.max(0, t * Math.sign(T)); return T * 0.16 * t + Math.abs(T) * 0.3 * up * up; };
 const liftSlope = (T, t) => T * 0.16 + T * 0.6 * Math.max(0, t * Math.sign(T));
+// ปากแมว (ω): โค้งสองลูกต่อกันตรงกลาง ค่า 1 = ยอดกลางและมุมปาก, 0 = ก้นโค้ง · g = ก้นโค้งห่างจากกลางแค่ไหน
+const omega = (t, g) => { const u = Math.min(1, Math.abs(t)); return 1 - Math.sin((Math.PI / 2) * (u < g ? u / g : (1 - u) / (1 - g))); };
 const INNER = ['mp_molar_upper', 'mp_molar_lower', 'mp_tongue', 'mp_teeth_upper', 'mp_teeth_lower'];
 
 // แนวบน กลาง ล่าง ของภาพในแต่ละช่วงแนวนอน (พิกัดเอกสาร)
@@ -121,16 +123,22 @@ Object.assign(VT.Rig.prototype, {
     let h = v * M.span * s.mouthHeight * all.h * (1 + 0.15 * o);
     const grin = p.grin || 0;
     const w = M.W * (1 + 0.1 * Math.max(0, f) + 0.28 * grin) * (1 - 0.1 * v * (1 - Math.max(0, f))) * (1 - 0.52 * o) * all.w;
-    const bend = M.W * 0.42 * s.mouthBend * (f + 0.25 * grin);
-    const share = lerp(f > 0 ? lerp(0.22, 0.08, f) : lerp(0.22, 0.42, -f), 0.42, o);
-    const rest = (t) => cy + bend * (0.5 - t * t) - lift(T, t) * M.W;
+    // ปากแมวหายไปตอนคว่ำหรือทำปากโอ
+    const cat = clamp(Math.max(s.catMouth ? 1 : 0, p.mouthCat || 0), 0, 1) * (1 - o) * (1 - smooth(-f / 0.5));
+    const deep = M.W * 0.36 * s.catCurve * cat, gap = clamp(s.catGap, 0.2, 0.8);
+    const bend = M.W * 0.42 * s.mouthBend * (f + 0.25 * grin) * (1 - 0.75 * cat);
+    const share = lerp(lerp(f > 0 ? lerp(0.22, 0.08, f) : lerp(0.22, 0.42, -f), 0.42, o), 0.04, cat);
+    const plain = (t) => cy + bend * (0.5 - t * t) - lift(T, t) * M.W;
+    const rest = deep ? (t) => plain(t) + deep * (0.5 - omega(t, gap)) : plain;
+    // ตอนอ้า ปากบนยังเป็นรูปแมว ส่วนปากล่างคลายเป็นโค้งเดียว
+    const loose = smooth(v / 0.35), under = deep ? (t) => plain(t) + deep * (0.5 - lerp(omega(t, gap), t ** 4, loose)) : rest;
     const round = (t) => (1 - t * t) ** lerp(0.85, 0.55, Math.max(o, v * 0.35));
-    if (M.chin) for (const t of [0, 0.35, -0.35, 0.65, -0.65]) h = Math.min(h, Math.max(M.span * 0.12 * v, (M.chin(cx + t * w) - rest(t)) / ((1 - share) * all.d * round(t))));
+    if (M.chin) for (const t of [0, 0.35, -0.35, 0.65, -0.65]) h = Math.min(h, Math.max(M.span * 0.12 * v, (M.chin(cx + t * w) - under(t)) / ((1 - share) * all.d * round(t))));
     this.lips = {
-      v, h: h * (share + (1 - share) * all.d), w, o, bend, cx, T,
+      v, h: h * (share + (1 - share) * all.d), w, o, bend, cx, T, cat, sink: deep * 0.4,
       upper: (t) => { t = clamp(t, -1, 1); return rest(t) - h * share * round(t); },
-      lower: (t) => { t = clamp(t, -1, 1); return rest(t) + h * (1 - share) * all.d * round(t); },
-      tilt: Math.atan2(-2 * bend, w), // ความชันของเส้นที่มุมปาก
+      lower: (t) => { t = clamp(t, -1, 1); return under(t) + h * (1 - share) * all.d * round(t); },
+      tilt: Math.atan2(-2 * bend - (deep * Math.PI * 0.35) / (1 - gap), w), // ความชันของเส้นที่มุมปาก
     };
   },
 
@@ -194,7 +202,12 @@ Object.assign(VT.Rig.prototype, {
     for (let i = 0; i < n; i++) {
       const t = a[i], y = P[i * 2 + 1];
       P[i * 2] = L.cx + t * L.w;
-      if (part === 'mp_line_upper') P[i * 2 + 1] = L.upper(t) + b[i];
+      if (L.cat && part.startsWith('mp_line') && Math.abs(t) < 1) {
+        // โค้งชัน: ขยายความหนาไปตามแนวตั้งฉากของเส้น เส้นจะหนาเท่ากันตลอด
+        const edge = part === 'mp_line_upper' ? L.upper : L.lower, e = 0.02, k = Math.atan((edge(t + e) - edge(t - e)) / (2 * e * L.w)) * L.cat;
+        P[i * 2] -= b[i] * Math.sin(k);
+        P[i * 2 + 1] = edge(t) + b[i] * Math.cos(k);
+      } else if (part === 'mp_line_upper') P[i * 2 + 1] = L.upper(t) + b[i];
       else if (part === 'mp_line_lower') P[i * 2 + 1] = below(t, b[i]);
       else if (part === 'mp_lip_upper') P[i * 2 + 1] = L.upper(t) + b[i] * thin;
       else if (part === 'mp_lip_lower') P[i * 2 + 1] = below(t, b[i] * thin);
@@ -204,7 +217,7 @@ Object.assign(VT.Rig.prototype, {
         const upper = part.endsWith('_upper'), tongue = part === 'mp_tongue';
         // ขนาดคงเดิมเสมอ ปากแคบลงก็แค่โดนขอบปากบัง: เลื่อนหลบเข้าไปหลังริมฝีปากแทนการหด
         const show = L.h * (tongue ? 0.6 : 0.42), hide = Math.max(0, box.h + item.gap - show);
-        const at = (upper ? L.upper(0) : L.lower(0)) - L.bend * t * t * (tongue ? 0.2 : 0.6) - lift(L.T, t) * M.W * (tongue ? 0.5 : 1);
+        const at = (upper ? L.upper(0) + L.sink : L.lower(0)) - L.bend * t * t * (tongue ? 0.2 : 0.6) - lift(L.T, t) * M.W * (tongue ? 0.5 : 1);
         P[i * 2] = L.cx + t * M.W;
         P[i * 2 + 1] = upper ? at + (y - box.y + item.gap) - hide : at - (box.y + box.h - y + item.gap) + hide;
       }

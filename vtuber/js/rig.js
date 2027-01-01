@@ -11,7 +11,7 @@ const smoother = (t) => { t = clamp(t, 0, 1); return t * t * t * (t * (t * 6 - 1
 VT.neutralParams = () => ({
   angleX: 0, angleY: 0, angleZ: 0, eyeL: 1, eyeR: 1, smileL: 0, smileR: 0,
   gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, grin: 0,
-  mouthOpen: 0, mouthForm: 1, mouthO: 0, mouthTilt: 0, posX: 0, posY: 0,
+  mouthOpen: 0, mouthForm: 1, mouthO: 0, mouthTilt: 0, mouthCat: 0, posX: 0, posY: 0,
   irisScale: 1, blush: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
 });
 
@@ -132,7 +132,7 @@ function buildMesh(layer, dense) {
   const soft = VT.isSoft(layer.part);
   // ขนตาแบ่งช่องถี่ ให้ขอบโค้งตามกันได้แนบ
   const fine = /^(lash|mp_)/.test(layer.part);
-  const cols = fine ? clamp(Math.round(layer.w / 7), 12, 32) : clamp(Math.round(layer.w / 24), 6, soft ? 20 : 16);
+  const cols = /^mp_(line|lip|inside)/.test(layer.part) ? 48 : fine ? clamp(Math.round(layer.w / 7), 12, 32) : clamp(Math.round(layer.w / 24), 6, soft ? 20 : 16);
   const rows = clamp(Math.round(layer.h / 24), 6, soft ? 32 : 16);
   if (dense) return grid(layer, clamp(Math.round(layer.w / 13), 8, 40), clamp(Math.round(layer.h / 13), 8, 48)); // ชิ้นที่ติดกาวใช้ช่องถี่ กาวจะแนบสนิท
   return grid(layer, cols, rows);
