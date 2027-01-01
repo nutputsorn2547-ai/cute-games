@@ -488,3 +488,5 @@ body.clean #donateBtn, #stage.painting #donateBtn, body.campage #donateBtn { dis
 .tone { display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; }
 .tone input { width:32px; height:32px; padding:2px; border:1px solid var(--line, #dccabb); border-radius:8px; background:#fff; cursor:pointer; }
 .ready .chips .hint { margin:0 4px 0 0; }
+#chars h3 { margin:8px 0 0; font-size:14px; }
+#chars .char strong { font-size:14px; }

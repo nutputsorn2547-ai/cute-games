@@ -127,6 +127,7 @@ const named = (layer) => sideWord(layer.name) || (layer.path ? sideWord(layer.pa
 const onScreen = (layer, cx) => (layer.x + layer.dx + layer.w / 2 < cx ? 'L' : 'R');
 // บางคนตั้ง L = ซ้ายของจอ บางคนตั้ง L = ซ้ายของตัวละคร (อยู่ขวาของจอ) ดูจากตำแหน่งจริงของชิ้นส่วนใหญ่
 VT.nameFlip = false;
+const byPlace = new WeakSet();
 VT.readSides = (model, cx) => {
   let same = 0, other = 0;
   for (const l of model.layers) {
@@ -134,12 +135,18 @@ VT.readSides = (model, cx) => {
     if (n && !n.thai) n.side === onScreen(l, cx) ? same++ : other++;
   }
   VT.nameFlip = other > same;
+  // ก๊อปข้างหนึ่งไปพลิกแล้วลืมแก้ชื่อ (ชื่อ R ทั้งคู่แต่อยู่คนละฝั่ง): ชนิดนั้นดูจากตำแหน่งแทน
+  for (const part of VT.PAIRED) {
+    const set = model.layers.filter((l) => l.part === part && named(l)), many = (list) => new Set(list).size > 1;
+    const wrong = set.length > 1 && !many(set.map((l) => named(l).side)) && many(set.map((l) => onScreen(l, cx)));
+    for (const l of set) wrong ? byPlace.add(l) : byPlace.delete(l);
+  }
 };
 // ในโปรแกรม L = ซ้ายของจอเสมอ
 VT.sideOf = (layer, cx) => {
   // ตา คิ้ว หู อยู่ข้างใครข้างมันเสมอ ดูจากตำแหน่งแม่นกว่าชื่อ
   if (/^(eye|iris|lash|brow|ear|blush)/.test(layer.part) && Math.abs(layer.x + layer.dx + layer.w / 2 - cx) > layer.w * 0.15) return onScreen(layer, cx);
-  const n = named(layer);
+  const n = byPlace.has(layer) ? null : named(layer);
   if (!n) return onScreen(layer, cx);
   return n.thai || !VT.nameFlip ? n.side : n.side === 'L' ? 'R' : 'L';
 };

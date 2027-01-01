@@ -22,7 +22,9 @@ function status(text, ms = 4000) {
 }
 
 // ที่เก็บของโมเดลแต่ละตัว และจำว่าเปิดตัวไหนอยู่
-const keyOf = (m) => (m.charId ? `char:${m.charId}` : m.settings.example ? 'example-mine' : 'last');
+// settings.example: true = มะลิ, 'firefly' = หิ่งห้อย · งานที่แก้กับตัวเริ่มต้นเก็บแยกกันทีละตัว
+const exampleKey = (id) => (id === 'firefly' ? 'example-firefly' : 'example-mine');
+const keyOf = (m) => (m.charId ? `char:${m.charId}` : m.settings.example ? exampleKey(m.settings.example) : 'last');
 function remember(m) {
   try { localStorage.setItem('vtm-current', keyOf(m)); } catch { /* จำไม่ได้ก็ยังใช้ได้ */ }
 }
@@ -97,18 +99,32 @@ async function openFile(file) {
 if (matchMedia('(any-pointer: coarse)').matches) for (const id of ['#psdFile', '#projFile']) $(id).removeAttribute('accept');
 $('#psdFile').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
 $('#projFile').onchange = (e) => { openFile(e.target.files[0]); e.target.value = ''; };
-async function openExample(fresh) {
+// ตัวเริ่มต้นตัวอื่นไฟล์ใหญ่ โหลดเมื่อเลือกเท่านั้น
+function starterData(id) {
+  const got = () => VT.STARTER_MODELS?.[id];
+  if (id !== 'firefly') return VT.DEFAULT_MODEL;
+  return got() || new Promise((ok, fail) => {
+    const s = el('script', { src: `model/${id}.js` });
+    s.onload = () => (got() ? ok(got()) : fail(new Error('ไฟล์ตัวละครไม่ครบ')));
+    s.onerror = () => { s.remove(); fail(new Error('โหลดไฟล์ตัวละครไม่ได้ ลองเช็กอินเทอร์เน็ต')); };
+    document.head.append(s);
+  });
+}
+async function openExample(fresh, id = 'example') {
   try {
-    const saved = fresh ? null : await VT.store.load('example-mine').catch(() => null);
-    const m = saved || await VT.deserialize(JSON.stringify(VT.DEFAULT_MODEL));
-    m.settings.example = true;
+    const saved = fresh ? null : await VT.store.load(exampleKey(id)).catch(() => null);
+    if (!saved && id === 'firefly') status('กำลังโหลดตัวละคร …', 0);
+    const m = saved || await VT.deserialize(JSON.stringify(await starterData(id)));
+    m.settings.example = id === 'firefly' ? id : true;
     setModel(m, 'live', fresh);
+    remember(m);
+    return true;
   } catch (err) {
     console.error(err);
     status('เปิดตัวอย่างไม่ได้: ' + err.message, 8000);
   }
 }
-$('#sampleBtn').onclick = async () => { await VT.library?.keep(); openExample(true); status('โหลดตัวละครเริ่มต้นแล้ว'); };
+$('#sampleBtn').onclick = () => VT.library.open();
 window.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('over'); });
 window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) stage.classList.remove('over'); });
 window.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
@@ -118,7 +134,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.rem
   try { key = localStorage.getItem('vtm-current'); } catch { /* ใช้ตัวอย่าง */ }
   const found = key?.startsWith('example') ? null : await VT.store.load(key || 'last').catch(() => null);
   if (found?.layers.length) { setModel(found, 'live', false); remember(found); VT.store.backup(key || 'last').catch(() => {}); }
-  else await openExample(false);
+  else if (!(key === 'example-firefly' && await openExample(false, 'firefly'))) await openExample(false);
   status('ตามองตามเมาส์ · คลิกบนภาพเพื่อให้หันหัวตาม', 6000);
 })();
 VT.store.load('last').then((m) => {
@@ -1011,7 +1027,7 @@ VT.app = {
   camOnly: false,
   serialize: () => model && VT.serialize(model),
   zoomView, el, clamp, canvas, stage, status, changed, rebuild, renderSettings,
-  setModel, openExample, remember, exportFile, rebuildSoon, renderLists, assignMany,
+  setModel, openExample, exampleKey, remember, exportFile, rebuildSoon, renderLists, assignMany,
   // ค่าดิบจากกล้องที่ใช้อยู่ (ไม่มีหรือเก่าเกินคืน null)
   faceRaw() {
     const source = phoneOn ? VT.phone : camOn ? tracker : null;

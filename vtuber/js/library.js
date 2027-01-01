@@ -45,7 +45,7 @@ async function store(m) {
 async function keep() {
   const m = app.model;
   if (!m) return;
-  if (m.settings.example) return VT.store.save(m, 'example-mine');
+  if (m.settings.example) return VT.store.save(m, app.exampleKey(m.settings.example));
   return store(m);
 }
 
@@ -61,10 +61,13 @@ async function saveCurrent() {
   }
 }
 
-async function pick(id) {
+// ตัวละครที่มากับโปรแกรม
+const STARTERS = [{ id: 'example', name: 'มะลิ', img: 'img/starter-mali.webp' }, { id: 'firefly', name: 'หิ่งห้อย', img: 'img/starter-firefly.webp' }];
+
+async function pick(id, fresh = false) {
   try {
     await keep();
-    if (id === 'example') await app.openExample(false);
+    if (STARTERS.some((s) => s.id === id)) { if (!await app.openExample(fresh, id)) return; app.status(fresh ? 'โหลดตัวละครเริ่มต้นใหม่แล้ว' : 'เปิดตัวละครเริ่มต้นแล้ว'); }
     else {
       const m = await VT.store.load(`char:${id}`);
       if (!m) throw new Error('ไม่พบข้อมูลตัวละครนี้');
@@ -118,11 +121,21 @@ async function render() {
         el('button', { textContent: now ? 'ใช้อยู่' : 'เลือก', className: now ? '' : 'primary', onclick: () => (now ? close() : pick(meta.id)) }),
         el('button', { textContent: 'ลบ', onclick: () => remove(meta) })));
   });
+  const mine = app.model?.settings.example;
+  const starters = STARTERS.map((s) => {
+    const now = !!mine && !app.model.charId && (mine === true ? 'example' : mine) === s.id;
+    return el('div', { className: 'char' + (now ? ' on' : '') },
+      el('img', { src: s.img, alt: '', onclick: () => (now ? close() : pick(s.id)) }), el('strong', { textContent: s.name }),
+      el('div', { className: 'row' },
+        el('button', { textContent: now ? 'ใช้อยู่' : 'เลือก', className: now ? '' : 'primary', onclick: () => (now ? close() : pick(s.id)) }),
+        el('button', { textContent: 'คืนค่าเดิม', title: 'โหลดใหม่เหมือนตอนแรก', onclick: () => { if (confirm(`โหลด "${s.name}" ใหม่เหมือนตอนแรก? สิ่งที่แก้กับตัวนี้ไว้จะหายไป`)) pick(s.id, true); } })));
+  });
   panel.replaceChildren(el('div', { className: 'box' },
     el('h2', { textContent: 'เลือกตัวละคร' }),
+    el('h3', { textContent: 'ตัวละครเริ่มต้น' }), el('div', { className: 'grid' }, ...starters),
+    el('h3', { textContent: 'ตัวละครของฉัน' }),
     cards.length ? el('div', { className: 'grid' }, ...cards) : el('p', { className: 'hint', textContent: 'ยังไม่มีตัวละครที่เซฟไว้ กด "เซฟตัวละคร" เพื่อเก็บตัวที่เปิดอยู่' }),
     el('button', { className: 'wide', textContent: 'เซฟตัวที่เปิดอยู่เป็นตัวใหม่', onclick: () => { if (app.model) delete app.model.charId; saveCurrent(); } }),
-    el('button', { className: 'wide', textContent: 'เปิดตัวละครเริ่มต้น', onclick: () => pick('example') }),
     ...(spare ? [el('button', { className: 'wide', textContent: `กู้คืนงานฉบับ ${new Date(spare.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}`, onclick: () => restoreSpare(spare) })] : []),
     el('button', { className: 'wide', textContent: 'ส่งออกตัวที่เปิดอยู่เป็นไฟล์ (สำรอง / ย้ายเครื่อง)', onclick: () => app.exportFile() }),
     el('button', { className: 'wide', textContent: 'เปิดจากไฟล์ .vtm', onclick: () => { close(); document.querySelector('#projFile').click(); } }),
@@ -132,9 +145,10 @@ async function render() {
 function close() { panel.hidden = true; }
 
 document.querySelector('#saveBtn').onclick = saveCurrent;
-document.querySelector('#charBtn').onclick = () => { panel.hidden = false; render(); };
+const open = () => { panel.hidden = false; render(); };
+document.querySelector('#charBtn').onclick = open;
 panel.onclick = (e) => { if (e.target === panel) close(); };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
-VT.library = { keep, saveCurrent };
+VT.library = { open, keep, saveCurrent };
 })();
