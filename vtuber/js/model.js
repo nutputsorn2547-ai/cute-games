@@ -180,14 +180,81 @@ VT.sortDeco = function (model) {
   for (const l of model.layers) if (l.part === 'accessory' && l.y + l.dy + l.h / 2 > head.cy + head.ry * 1.12) l.part = 'deco';
 };
 
+// เส้นผ่าซ้าย-ขวา: ยึดกลางจมูก ไม่มีจมูกใช้กลางตาทั้งสองข้าง แล้วค่อยใช้กลางใบหน้า
+VT.noseLine = function (model) {
+  const spot = (list) => {
+    let sum = 0, n = 0;
+    for (const l of list) {
+      const { width: w, height: h } = l.canvas, d = l.canvas.getContext('2d').getImageData(0, 0, w, h).data;
+      for (let i = 3, p = 0; i < d.length; i += 4, p++) if (d[i] > 40) { sum += VT.layerPoint(l, ((p % w) + 0.5) / w, (Math.floor(p / w) + 0.5) / h).x * d[i]; n += d[i]; }
+    }
+    return n ? sum / n : null;
+  };
+  const nose = spot(model.layers.filter((l) => l.part === 'nose'));
+  if (nose !== null) return { x: nose, from: 'nose' };
+  const eyes = VT.boundsOf(model.layers.filter((l) => l.visible && /^(eyewhite|iris|lash)$/.test(l.part)));
+  return eyes ? { x: eyes.x + eyes.w / 2, from: 'eyes' } : { x: VT.headFrame(model).cx, from: 'face' };
+};
+// แบ่งหนึ่งเลเยอร์ตามเส้นตั้งที่ x (พิกัดเอกสาร) · เส้นที่ติดกันเป็นชิ้นเดียวอยู่ด้วยกัน ตัดตรงเส้นเฉพาะชิ้นที่พาดสองฝั่งจริง
+// คืน null ถ้าเลเยอร์นี้มีข้างเดียว
+VT.cutSides = function (l, x, dry = false) {
+  const { width: W, height: H } = l.canvas, g = l.canvas.getContext('2d'), img = g.getImageData(0, 0, W, H), D = img.data;
+  const o = VT.layerPoint(l, 0, 0).x, ax = (VT.layerPoint(l, 1, 0).x - o) / W, ay = (VT.layerPoint(l, 0, 1).x - o) / H;
+  const right = (px, py) => o + ax * (px + 0.5) + ay * (py + 0.5) >= x;
+  let L = 0, Rr = 0;
+  for (let y = 0, i = 3; y < H; y++) for (let px = 0; px < W; px++, i += 4) if (D[i] > 24) right(px, y) ? Rr++ : L++;
+  if (!L || !Rr || Math.min(L, Rr) / (L + Rr) < 0.1) return null;
+  if (dry) return [];
+  const side = new Uint8Array(W * H), seen = new Uint8Array(W * H), stack = new Int32Array(W * H); // 1 = ซ้าย 2 = ขวา
+  for (let s = 0; s < W * H; s++) {
+    if (seen[s] || D[s * 4 + 3] <= 3) continue;
+    let top = 0, end = 0, a = 0, b = 0; stack[end++] = s; seen[s] = 1;
+    while (top < end) {
+      const p = stack[top++], px = p % W, py = (p / W) | 0; right(px, py) ? b++ : a++;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = px + dx, ny = py + dy, q = ny * W + nx;
+        if (nx >= 0 && ny >= 0 && nx < W && ny < H && !seen[q] && D[q * 4 + 3] > 3) { seen[q] = 1; stack[end++] = q; }
+      }
+    }
+    const whole = Math.min(a, b) / (a + b) < 0.12 ? (a > b ? 1 : 2) : 0;
+    for (let i = 0; i < end; i++) { const p = stack[i]; side[p] = whole || (right(p % W, (p / W) | 0) ? 2 : 1); }
+  }
+  const made = [];
+  for (const [n, suffix] of [[1, 'ซ้าย'], [2, 'ขวา']]) {
+    const c = VT.makeCanvas(W, H), h = c.getContext('2d'), out = h.createImageData(W, H);
+    for (let p = 0; p < W * H; p++) if (side[p] === n) for (let k = 0; k < 4; k++) out.data[p * 4 + k] = D[p * 4 + k];
+    h.putImageData(out, 0, 0);
+    const part = VT.makeLayer(`${l.name} ${suffix}`, c, l.x, l.y);
+    if (!part) continue;
+    const { id, name, canvas, x: X, y: Y, w, h: hh, dx, dy, version, key, lightMap, ...rest } = l;
+    Object.assign(part, structuredClone(rest));
+    // ชิ้นที่เคยย่อ หมุน หรือย้ายไว้ ต้องอยู่ที่เดิม
+    const at = VT.layerPoint(l, (part.x - l.x + part.w / 2) / l.w, (part.y - l.y + part.h / 2) / l.h);
+    part.dx = at.x - part.x - part.w / 2; part.dy = at.y - part.y - part.h / 2;
+    made.push(part);
+  }
+  return made.length === 2 ? made : null;
+};
+// แบ่งหลายเลเยอร์พร้อมกัน ชิ้นที่ครอบตัดไว้ (เช่น ตาดำในตาขาว) ตามไปอยู่กับข้างที่ใกล้กว่า
+VT.splitAt = function (model, list, x) {
+  const halves = new Map(), cx = (l) => l.x + l.dx + l.w / 2, out = [];
+  for (const l of model.layers) { const made = list.includes(l) ? VT.cutSides(l, x) : null; if (made) { halves.set(l.id, made); out.push(...made); } else out.push(l); }
+  for (const l of out) { const made = halves.get(l.clip); if (made) l.clip = made.reduce((a, b) => (Math.abs(cx(a) - cx(l)) <= Math.abs(cx(b) - cx(l)) ? a : b)).id; }
+  model.layers = out;
+  return halves.size;
+};
+VT.isFacePair = (part) => part === 'brow' || (VT.PARTS[part].group === 'eye' && VT.PAIRED.includes(part));
+
 // ถ้าเลเยอร์ตา/คิ้ว/หู มีทั้งสองข้างในเลเยอร์เดียว ให้แยกเป็นซ้าย-ขวา
 VT.splitPairs = function (model, only = null) {
+  // ตาและคิ้ว: ยึดจมูกเป็นเส้นผ่า
+  const face = model.layers.filter((l) => VT.isFacePair(l.part) && (!only || only(l.part)));
+  let count = face.length ? VT.splitAt(model, face, VT.noseLine(model).x) : 0;
   const head = VT.headFrame(model);
   const out = [];
-  let count = 0;
   const halves = new Map();
   for (const l of model.layers) {
-    const pair = VT.PAIRED.includes(l.part) && (!only || only(l.part));
+    const pair = VT.PAIRED.includes(l.part) && !VT.isFacePair(l.part) && (!only || only(l.part));
     const mid = Math.round(head.cx - l.x - l.dx);
     if (pair && mid > l.w * 0.2 && mid < l.w * 0.8 && l.w > head.rx * (l.part === 'mp_corner' ? 0.12 : 0.9)) {
       const d = l.canvas.getContext('2d').getImageData(mid, 0, 1, l.h).data;

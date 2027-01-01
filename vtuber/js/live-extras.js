@@ -97,6 +97,7 @@ async function startMic(quiet) {
   }
   renderMic();
 }
+VT.startMic = startMic;
 function stopMic() {
   mic.source?.disconnect();
   mic.stream?.getTracks().forEach((t) => { t.onended = null; t.stop(); });
@@ -140,7 +141,7 @@ async function renderMic() {
     sel.setAttribute('aria-label', 'เลือกไมค์');
     rows.push(meter, sel, range('ปากอ้า น้อย–มาก', pref.gain, 0.4, 2.5, 0.05, (v) => save({ gain: v })), range('ตัดเสียงรบกวน', pref.gate, 0, 1, 0.02, (v) => save({ gate: v })),
       tick('ทำรูปปากตามสระ (อี กว้าง · โอ กลม)', pref.vowel, (v) => save({ vowel: v })), tick('ตอนเปิดกล้อง ให้ปากฟังเสียงอย่างเดียว', pref.only, (v) => save({ only: v })),
-      hint('ขีดในแถบคือระดับที่ปากเริ่มขยับ ถ้าปากขยับเองตอนเงียบ ให้เพิ่ม “ตัดเสียงรบกวน” · เสียงใช้ในเครื่องนี้เท่านั้น ไม่ถูกส่งไปไหน'));
+      hint('ขีดในแถบคือระดับที่ปากเริ่มขยับ ถ้าปากขยับเองตอนเงียบ ให้เพิ่ม “ตัดเสียงรบกวน” · เสียงใช้ในเครื่องนี้เท่านั้น ยกเว้นตอนกดเปิดเสียงคุยในห้อง'));
   } else rows.push(hint('ใช้ได้ทั้งตอนเปิดและไม่เปิดกล้อง'));
   micBox.replaceChildren(...rows);
 }
@@ -203,6 +204,7 @@ function compose(g, W, H, r, clear) {
     }
   }
   g.drawImage(app.canvas, ox, oy, SW, SH);
+  VT.party?.paint(g, ox, oy, SW, SH);
 }
 async function photo() {
   if (!app.model || app.renderer.lost) return;
@@ -213,9 +215,10 @@ async function photo() {
   app.renderer.noScene = cap.clear; // ขอรูปพื้นใส: ไม่วาดฉากแสงทึบ
   c.width = Math.round(old[0] * k); c.height = Math.round(old[1] * k);
   for (let i = 0; i < 20; i++) app.renderer.draw(app.rig, big, null); // ให้รูปละเอียดขึ้นครบทุกชิ้นก่อน
+  VT.party?.draw(big);
   compose(g, out.width, out.height, r, clear);
   app.renderer.noScene = VT.eco.full = false; app.renderer.detail = fine;
-  [c.width, c.height] = old; app.renderer.draw(app.rig, v, null);
+  [c.width, c.height] = old; app.renderer.draw(app.rig, v, null); VT.party?.draw(v);
   const blob = await new Promise((ok) => out.toBlob(ok, 'image/png'));
   show(blob, `vtuber-${stamp()}.png`, 'image');
 }

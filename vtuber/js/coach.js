@@ -72,7 +72,7 @@ setInterval(() => {
 VT.coach = { start, stop, get on() { return on; }, get step() { return step; } };
 $('#coachBtn').onclick = () => start(0);
 // เปิดเว็บครั้งแรก หรือทำค้างไว้: ขึ้นให้เลย · คนที่เคยใช้อยู่แล้วไม่กวน
-const guest = VT.obsPage || location.hash === '#camera' || document.body.classList.contains('campage');
+const guest = VT.obsPage || /^#(camera|room-)/.test(location.hash) || document.body.classList.contains('campage');
 if (!guest && (saved ? !saved.done : VT.firstVisit)) {
   const wait = setInterval(() => { if (document.body.classList.contains('campage')) return clearInterval(wait); if (!app.model) return; clearInterval(wait); start(clampStep(saved?.step)); }, 150);
 }

@@ -6,7 +6,7 @@
 <title>VTuber Maker</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=12861bb2">
+<link rel="stylesheet" href="css/style.css?v=ebb89d08">
 </head>
 <body>
 <header>
@@ -57,6 +57,7 @@
     <img id="bgPic" alt="" hidden>
     <canvas id="view"></canvas>
     <div id="capFrame" hidden></div>
+    <div id="cutLine" hidden role="slider" aria-label="เส้นแบ่งซ้าย-ขวา" tabindex="0"><i>✂</i></div>
     <canvas id="overlay" hidden></canvas>
     <canvas id="paint" hidden></canvas>
     <canvas id="xform" hidden></canvas>
@@ -128,6 +129,8 @@
       <h2>ระบุชิ้นส่วน</h2>
       <div id="missing"></div>
       <p class="hint">ลากกรอบไปวางบนตัวละคร หรือบนแถวในรายการ · กรอบที่มี ✓ แตะเพื่อดูชิ้นนั้น</p>
+      <button id="cutBtn" class="wide">แบ่งตา-คิ้ว ซ้าย-ขวาอัตโนมัติ</button>
+      <div id="cutBox" hidden></div>
       <div id="palKinds" class="chips"></div>
       <div id="palette"></div>
       <h3>เลเยอร์ทั้งหมด</h3>
@@ -185,6 +188,9 @@
         <button data-e="angry" data-key="8">โมโห <kbd>8</kbd></button>
       </div>
       <button id="tongueQuick" type="button" class="wide" aria-pressed="false">แลบลิ้น <kbd>T</kbd></button>
+      <details class="group" id="partyGroup"><summary>ห้องคุยกับเพื่อน</summary>
+      <div id="partyBox"></div>
+      </details>
       <details class="group"><summary>อีโมทคีย์ลัด</summary>
       <div id="emotes"></div>
       </details>
@@ -297,7 +303,7 @@
 </main>
 
 <script src="js/parts.js?v=477c4ab6"></script>
-<script src="js/model.js?v=ec280eb1"></script>
+<script src="js/model.js?v=86461063"></script>
 <script src="js/rig.js?v=5eca509f"></script>
 <script src="js/mouth.js?v=134f7819"></script>
 <script src="js/ready-mouth.js?v=83176bf9"></script>
@@ -311,7 +317,7 @@
 <script src="js/tracker.js?v=3dfc6ba2"></script>
 <script src="js/phone-link.js?v=bfffdf04"></script>
 <script src="js/facemask.js?v=91da100c"></script>
-<script src="js/app.js?v=025a621b"></script>
+<script src="js/app.js?v=6687c650"></script>
 <script src="js/picker.js?v=84eace55"></script>
 <script src="js/glue-ui.js?v=51f99e6f"></script>
 <script src="js/points.js?v=0f928d3e"></script>
@@ -322,6 +328,7 @@
 <script src="js/multi.js?v=ebbff37e"></script>
 <script src="js/part-filter.js?v=5771ee34"></script>
 <script src="js/transform.js?v=c7711233"></script>
+<script src="js/cut-sides.js?v=61da8d50"></script>
 <script src="js/mouth-place.js?v=b8f6f489"></script>
 <script src="js/history.js?v=863ee1e3"></script>
 <script src="js/emotes.js?v=b903251b"></script>
@@ -329,15 +336,16 @@
 <script src="js/library.js?v=71dde71d"></script>
 <script src="js/touch.js?v=aafc22be"></script>
 <script src="js/segments.js?v=da19270d"></script>
-<script src="js/live-extras.js?v=4af33779"></script>
+<script src="js/live-extras.js?v=ab4f65e2"></script>
 <script src="js/wardrobe.js?v=20e11adc"></script>
 <script src="js/props.js?v=97e549ac"></script>
 <script src="js/light-ui.js?v=61bb0287"></script>
 <script src="js/light-pen.js?v=4e6aab37"></script>
 <script src="js/obs-link.js?v=1d3c7e8c"></script>
-<script src="js/backup.js?v=035b8feb"></script>
+<script src="js/party.js?v=071cbdc4"></script>
+<script src="js/backup.js?v=c429cbd7"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
-<script src="js/guide.js?v=64aeb570"></script>
-<script src="js/coach.js?v=b75adf28"></script>
+<script src="js/guide.js?v=d27b77c1"></script>
+<script src="js/coach.js?v=27cca8c0"></script>
 </body>
 </html>

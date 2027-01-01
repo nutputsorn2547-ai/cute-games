@@ -131,7 +131,7 @@ app.hooks.change.add(() => {
   const e = read().edits; e[k] = (e[k] || 0) + 1; write({ edits: e });
 });
 const worked = () => Object.values(read().edits).reduce((a, b) => a + b, 0);
-const quiet = () => document.hidden || document.body.matches('.clean, .campage, .obs') || app.tab === 'paint' || VT.lightPen?.on || VT.coach?.on || app.camOn || !document.querySelector('#chars').hidden;
+const quiet = () => document.hidden || document.body.matches('.clean, .campage, .obs') || app.tab === 'paint' || VT.lightPen?.on || VT.coach?.on || VT.party?.on || !!document.querySelector('.party-sheet:not([hidden])') || app.camOn || !document.querySelector('#chars').hidden;
 async function check() {
   const s = read();
   if (!bar.hidden) { if (quiet()) bar.hidden = true; return; }
