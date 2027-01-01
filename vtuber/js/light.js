@@ -20,7 +20,7 @@ VT.sceneOf = (s) => { VT.lightOf(s); return { ...VT.SCENE, ...s.scene }; };
 const QUAD = 'attribute vec2 p; varying vec2 v; void main(){ v=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
 const BLUR = 'precision highp float; varying vec2 v; uniform sampler2D s; uniform vec2 d; void main(){ vec4 c=texture2D(s,v)*.1633; c+=(texture2D(s,v+d)+texture2D(s,v-d))*.1531; c+=(texture2D(s,v+d*2.)+texture2D(s,v-d*2.))*.1225; c+=(texture2D(s,v+d*3.)+texture2D(s,v-d*3.))*.0837; c+=(texture2D(s,v+d*4.)+texture2D(s,v-d*4.))*.0591; gl_FragColor=c; }';
 const FINAL = `precision highp float; varying vec2 v;
-uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B, spot; uniform float spotR; uniform sampler2D mark0; uniform float mark, auto0, paint, candle; uniform float R, T, deep, inner, face, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
+uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B, spot; uniform float spotR; uniform sampler2D mark0; uniform float mark, auto0, paint, candle; uniform float lite, R, T, deep, inner, face, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
 uniform vec3 c1, c2, b1, b2, shadeC, sky1, sky2;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float sm(float a,float b,float x){ return smoothstep(a,b,x); }
@@ -46,6 +46,7 @@ vec3 rim(vec2 dir, vec4 m){
   if(deep>.01 || candle>.5){
     float s=0., n=0., side=clamp(len*1.6,0.,1.); vec2 u = len>.001 ? dir/len : vec2(0.,1.);
     for(int i=0;i<10;i++){
+      if(lite>.5 && mod(float(i),2.)>.5) continue;
       float an=float(i)*.628318; vec2 k=vec2(cos(an),sin(an)); float h=max(dot(k,u),0.), g=mix(1.,h*h*h,side);
       vec2 e=k*mix(.2,1.5,deep)*R/res;
       s+=g*((1.-texture2D(wide0,v+e*.3).a)*.5+(1.-texture2D(wide0,v+e*.65).a)*.3+(1.-texture2D(wide0,v+e).a)*.2); n+=g;
@@ -127,10 +128,10 @@ void main(){
       if(rays==4) s*=1.-.72*sm(1.64,1.58,d);
       s+=(hash(v*res+fract(T))-.5)*.012; b=vec4(clamp(screen(s,g),0.,1.),1.);
     } else { g=1.-exp(-g); float k=clamp(max(g.r,max(g.g,g.b)),0.,1.); b=vec4(g,k); }
-    if(motes>0){ for(int i=0;i<2;i++){ vec4 t=mote(float(i)+2.); float k=t.a*.8; b = back>1.5 ? vec4(screen(b.rgb,t.rgb*k),1.) : over(vec4(t.rgb*k,k),b); } }
+    if(motes>0){ for(int i=0;i<2;i++){ if(lite>.5) break; vec4 t=mote(float(i)+2.); float k=t.a*.8; b = back>1.5 ? vec4(screen(b.rgb,t.rgb*k),1.) : over(vec4(t.rgb*k,k),b); } }
   }
   o = over(o,b);
-  if(back>.5 && motes>0 && front>.5) for(int i=0;i<2;i++){ vec4 t=mote(float(i)); float k=t.a*(motes==2?.3:motes==5?.95:.85); if(motes==5) o=over(vec4(t.rgb*k,k),o); else o=vec4(mix(o.rgb,1.-(1.-o.rgb)*(1.-t.rgb*k),1.),max(o.a,k)); }
+  if(back>.5 && motes>0 && front>.5) for(int i=0;i<2;i++){ if(lite>.5 && i>0) break; vec4 t=mote(float(i)); float k=t.a*(motes==2?.3:motes==5?.95:.85); if(motes==5) o=over(vec4(t.rgb*k,k),o); else o=vec4(mix(o.rgb,1.-(1.-o.rgb)*(1.-t.rgb*k),1.),max(o.a,k)); }
   gl_FragColor=vec4(min(o.rgb,vec3(o.a)),o.a);
 }`;
 // รอยปากกาแสง เก็บแยกในแต่ละเลเยอร์ตามพิกัดของภาพ: แดง = เติมแสง เขียว = ไม่ให้โดนแสง น้ำเงิน = สีเดิม (ไม่มีทั้งแสงและเงา) ดำ = ตามแบบที่เลือก
@@ -170,7 +171,7 @@ proto.fxSetup = function () {
   const marker = () => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, MARK_V)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, MARK_F)); ['p', 't'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); return { prog, ...Object.fromEntries(['view', 's', 'map', 'alpha', 'has'].map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
   const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'spot', 'spotR', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'auto0', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), maps: new Map(), newTex: tex, mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
+  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'spot', 'spotR', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'auto0', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'lite', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), maps: new Map(), newTex: tex, mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
   gl.activeTexture(gl.TEXTURE0);
 };
 proto.draw = function (rig, view, highlight) {
@@ -251,7 +252,7 @@ proto.shine = function (rig, view, o, bg) {
   gl.uniform1i(u.img, 3); gl.uniform1i(u.flat0, 4); gl.uniform1i(u.near0, 5); gl.uniform1i(u.wide0, 6);
   gl.uniform2f(u.res, W, H); gl.uniform2f(u.head, rig.head.cx * view.scale + view.x, H - rig.head.cy * view.scale - view.y); gl.uniform2f(u.L, A.x, A.y);
   const spot = bg.at || VT.sceneSpot(rig, view, W, H); gl.uniform2f(u.spot, spot.x * W, (1 - spot.y) * H); gl.uniform1f(u.spotR, Math.max(1, spot.r * H)); gl.uniform2f(u.B, G.x, G.y);
-  gl.uniform1f(u.R, Math.max(1, R)); gl.uniform1f(u.T, T); gl.uniform1f(u.two, o.two ? 1 : 0); gl.uniform1f(u.bTwo, bg.two ? 1 : 0); gl.uniform1f(u.front, bg.front ? 1 : 0);
+  gl.uniform1f(u.lite, VT.eco?.fx ? 1 : 0); gl.uniform1f(u.R, Math.max(1, R)); gl.uniform1f(u.T, T); gl.uniform1f(u.two, o.two ? 1 : 0); gl.uniform1f(u.bTwo, bg.two ? 1 : 0); gl.uniform1f(u.front, bg.front ? 1 : 0);
   gl.uniform1f(u.power, o.on ? o.power * A.k * 1.25 : 0); gl.uniform1f(u.shade, o.on && o.auto ? o.shade : 0); gl.uniform1f(u.size, o.size); gl.uniform1f(u.deep, o.deep); gl.uniform1f(u.inner, o.inner ? 1 : 0); gl.uniform1f(u.face, o.face ? 1 : 0);
   gl.uniform1f(u.back, !bg.on ? 0 : bg.mode === 'glow' ? 1 : 2); gl.uniform1f(u.moteCount, bg.moteCount);
   gl.uniform1f(u.glow, bg.glow * G.k); gl.uniform1f(u.rayPower, bg.rayPower * G.k); gl.uniform1i(u.rays, bg.rays); gl.uniform1i(u.motes, bg.motes);

@@ -135,9 +135,11 @@ async function render() {
     el('h3', { textContent: 'ตัวละครเริ่มต้น' }), el('div', { className: 'grid' }, ...starters),
     el('h3', { textContent: 'ตัวละครของฉัน' }),
     cards.length ? el('div', { className: 'grid' }, ...cards) : el('p', { className: 'hint', textContent: 'ยังไม่มีตัวละครที่เซฟไว้ กด "เซฟตัวละคร" เพื่อเก็บตัวที่เปิดอยู่' }),
+    VT.backup.box(),
     el('button', { className: 'wide', textContent: 'เซฟตัวที่เปิดอยู่เป็นตัวใหม่', onclick: () => { if (app.model) delete app.model.charId; saveCurrent(); } }),
     ...(spare ? [el('button', { className: 'wide', textContent: `กู้คืนงานฉบับ ${new Date(spare.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}`, onclick: () => restoreSpare(spare) })] : []),
-    el('button', { className: 'wide', textContent: 'ส่งออกตัวที่เปิดอยู่เป็นไฟล์ (สำรอง / ย้ายเครื่อง)', onclick: () => app.exportFile() }),
+    el('h3', { textContent: 'ไฟล์ของตัวเดียว' }),
+    el('button', { className: 'wide', textContent: 'ส่งออกเฉพาะตัวที่เปิดอยู่ (.vtm)', onclick: () => app.exportFile() }),
     el('button', { className: 'wide', textContent: 'เปิดจากไฟล์ .vtm', onclick: () => { close(); document.querySelector('#projFile').click(); } }),
     el('button', { className: 'wide', textContent: 'ปิด', onclick: close })));
 }
@@ -150,5 +152,5 @@ document.querySelector('#charBtn').onclick = open;
 panel.onclick = (e) => { if (e.target === panel) close(); };
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 
-VT.library = { open, keep, saveCurrent };
+VT.library = { open, keep, saveCurrent, thumb };
 })();

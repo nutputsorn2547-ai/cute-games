@@ -205,7 +205,7 @@ window.addEventListener('keydown', (e) => {
   const it = app.model.settings.wear?.items?.find((i) => i.key && i.key === e.code);
   if (it) wear(it);
 }, true);
-VT.wardrobe = { add(layers, name) { const it = add('item', layers, name); state().on.item = [...(state().on.item || []), it.id]; return it; }, worn, layersOf, render, wear, bring, saveWorn, state };
+VT.wardrobe = { async reload() { shared = (await VT.store.get('wears')) || []; render(); }, add(layers, name) { const it = add('item', layers, name); state().on.item = [...(state().on.item || []), it.id]; return it; }, worn, layersOf, render, wear, bring, saveWorn, state };
 (VT.extras ||= []).push(render);
 VT.store.get('wears').then((w) => { shared = w || []; render(); }).catch(() => {});
 render();

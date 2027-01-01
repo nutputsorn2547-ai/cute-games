@@ -40,8 +40,16 @@ function changed() {
   clearTimeout(saveTimer);
   const target = model;
   if (!target?.layers.length) return; // ห้ามเซฟโมเดลว่างทับของเดิม
-  saveTimer = setTimeout(() => VT.store.save(target, keyOf(target)).then(() => { if (target === model) remember(target); }).catch(() => status('บันทึกอัตโนมัติไม่สำเร็จ กรุณากด "บันทึกไฟล์"', 6000)), 900);
+  saveTimer = setTimeout(() => { saveTimer = 0; VT.store.save(target, keyOf(target)).then(() => { if (target === model) remember(target); }).catch(() => status('บันทึกอัตโนมัติไม่สำเร็จ พื้นที่อาจเต็ม กรุณาสำรองเป็นไฟล์ที่ "เลือกตัวละคร"', 8000)); }, 900);
 }
+// เซฟทันทีโดยไม่รอ: ก่อนสำรอง และตอนสลับไปแอปอื่นหรือปิดหน้า
+async function saveNow(force) {
+  if (!model?.layers.length || VT.obsPage || (!saveTimer && !force)) return;
+  clearTimeout(saveTimer); saveTimer = 0;
+  const m = model; await VT.store.save(m, keyOf(m)); if (m === model) remember(m);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow().catch(() => {}); });
+window.addEventListener('pagehide', () => saveNow().catch(() => {}));
 
 let cost = 0, waiting = false;
 function rebuild() {
@@ -61,7 +69,7 @@ function rebuildSoon() {
 function setModel(m, goto = 'layers', save = true) {
   model = m;
   seenOnce = false; blankFor = 0;
-  auto = 1; before = 0; settled = false; frames = []; total = 0;
+  restart();
   keepInSight();
   rebuild();
   $('#empty').hidden = true;
@@ -89,6 +97,7 @@ async function openFile(file) {
       setModel(m);
       status(`นำเข้า ${m.layers.length} เลเยอร์แล้ว` + (split ? ` · แยกซ้าย-ขวาให้ ${split} เลเยอร์` : '') + ' · ตรวจชื่อและลำดับได้เลย', 7000);
     } else {
+      if (await VT.isBackup?.(file)) { await VT.backup.restore(file); return; }
       const m = await VT.deserialize(await file.text());
       delete m.settings.example;
       delete m.charId;
@@ -138,7 +147,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.rem
 (async () => {
   if (VT.obsPage) return; // หน้าสำหรับ OBS: รอรับตัวละครจากหน้าหลัก
   let key = null;
-  try { key = localStorage.getItem('vtm-current'); } catch { /* ใช้ตัวอย่าง */ }
+  try { key = localStorage.getItem('vtm-current'); VT.firstVisit = !key; } catch { /* ใช้ตัวอย่าง */ }
   const found = key?.startsWith('example') ? null : await VT.store.load(key || 'last').catch(() => null);
   if (found?.layers.length) { setModel(found, 'live', false); remember(found); VT.store.backup(key || 'last').catch(() => {}); }
   else if (!(key === 'example-firefly' && await openExample(false, 'firefly'))) await openExample(false);
@@ -973,46 +982,69 @@ function step(now) {
   if (now - looked > 700) { looked = now; lookForModel(); }
 }
 
-/* ---------- ความคมของภาพ: เครื่องไม่ไหวลดลงเอง ---------- */
-const SHARP = { auto: null, high: 1, low: 0.5 };
+/* ---------- ความลื่น: เครื่องไม่ไหวเข้าโหมดประหยัดเอง พอไหวแล้วค่อย ๆ คืน ---------- */
+// ขั้นของโหมดประหยัด: q = ความคม, fx = แสงและฉากแบบเบา, cam = เว้นช่วงอ่านกล้อง (มิลลิวินาที)
+const ECO = [{ q: 1, fx: 0, cam: 0 }, { q: 0.8, fx: 0, cam: 40 }, { q: 0.65, fx: 1, cam: 60 }, { q: 0.5, fx: 1, cam: 90 }], MAX = ECO.length - 1;
 const gpu = renderer.device;
 let slow = gpu.software; // เครื่องช้ามาก ยอมลดความคมเพิ่มอีกขั้น
-const least = () => (slow || sharp === 'low' ? 0.5 : 0.8) / Math.min(devicePixelRatio || 1, 2);
-let auto = 1, frames = [], total = 0, before = 0, settled = false, fps = 0;
+let level = 0, frames = [], total = 0, fps = 0, bad = 0, good = 0, first = 0, settled = false, patience = 14, trial = 0, was = '', told = false;
 let sharp = 'auto';
 try { sharp = localStorage.getItem('vtm-sharp') || 'auto'; } catch { /* ใช้อัตโนมัติ */ }
-if (!(sharp in SHARP)) sharp = 'auto';
-const quality = () => Math.max(Math.min(1, least()), SHARP[sharp] ?? auto);
+if (!['auto', 'high', 'low', 'eco'].includes(sharp)) sharp = 'auto';
+const lean = () => (sharp === 'auto' ? level : sharp === 'high' ? 0 : MAX);
+const least = () => (slow || lean() === MAX ? 0.5 : 0.8) / Math.min(devicePixelRatio || 1, 2);
+const quality = () => Math.max(Math.min(1, least()), ECO[lean()].q);
+VT.eco = { full: false, get level() { return lean(); }, get fx() { return !this.full && ECO[lean()].fx; }, get cam() { return VT.app?.camOnly ? 0 : ECO[lean()].cam; } };
+function calm() { frames = []; total = 0; }
+function restart() { level = bad = good = first = trial = 0; settled = false; patience = 14; calm(); }
+function setLevel(n) {
+  level = n; bad = good = 0;
+  renderer.detail = lean() ? 0.75 : 1;
+  if (n > 1 && !told) { told = true; status('เครื่องเริ่มช้า เข้าโหมดประหยัดให้แล้ว · ปรับได้ที่ ปรับ > ความลื่นและโหมดประหยัด', 6000); }
+}
 function pace(gap) {
-  if (!model || !canvas.width || gap > 4000 || document.hidden) { frames = []; total = 0; return; }
+  if (!model || !canvas.width || gap > 4000 || document.hidden) return calm();
   frames.push(gap); total += gap;
   if (total < 1500 || frames.length < 4) return;
   const mid = frames.sort((a, b) => a - b)[frames.length >> 1];
   fps = Math.round((frames.length * 1000) / total);
-  frames = []; total = 0;
+  calm();
   tellPace();
-  renderer.detail = sharp === 'low' || (sharp === 'auto' && auto < 1) ? 0.75 : 1;
-  if (sharp !== 'auto' || settled) return;
-  // ลดแล้วไม่เร็วขึ้น แปลว่าไม่ได้ช้าที่การวาดภาพ: คืนความคมแล้วเลิกลอง
-  // (ช้ามากให้คงค่าเบาไว้ ดีกว่าเด้งกลับไปหนัก)
-  if (before && mid > before * 0.93 && mid < 45) { auto = 1; settled = true; return; }
-  if (mid < 24) { before = 0; return; }
-  if (mid > 60) slow = true;
-  if (auto <= least()) { settled = true; return; }
-  before = mid; auto = Math.max(least(), auto * (mid > 60 ? 0.6 : 0.8));
+  renderer.detail = lean() ? 0.75 : 1;
+  if (sharp !== 'auto') return;
+  // เปิดหรือปิดกล้อง แสง ฉาก: งานของเครื่องเปลี่ยน เริ่มดูใหม่
+  const s = model.settings, now = [camOn, phoneOn, !!s.light?.on, !!s.scene?.on].join();
+  if (now !== was) { if (was) { settled = false; patience = 14; bad = good = first = 0; } was = now; return; }
+  if (trial) trial--;
+  if (mid > 24) {
+    good = 0;
+    if (settled) return;
+    if (++bad < (level || mid > 60 ? 1 : 2)) return; // สะดุดครั้งเดียวไม่นับ
+    if (!first) first = mid;
+    if (trial) { patience = Math.min(400, patience * 2); trial = 0; } // คืนแล้วช้าอีก รอบหน้ารอนานขึ้น
+    if (mid > 60) slow = true;
+    if (level < MAX) return setLevel(mid > 60 ? Math.min(MAX, level + 2) : level + 1);
+    // ลดจนสุดแล้วไม่เร็วขึ้น แปลว่าจอหรือเครื่องล็อกไว้ที่ 30 ภาพ: คืนความคมแล้วเลิกลอง
+    settled = true;
+    if (mid > first * 0.93 && mid < 45) setLevel(0);
+    return;
+  }
+  bad = 0; first = 0;
+  if (level && mid < 18.5 && ++good >= patience) { trial = 4; setLevel(level - 1); }
 }
 function tellPace() {
   const box = $('#pace');
   if (!box.offsetParent) return;
   const px = [...renderer.merged.values(), ...renderer.textures.values()].reduce((n, t) => n + t.pixels, 0), full = model.layers.reduce((n, l) => n + l.canvas.width * l.canvas.height, 0);
   box.textContent = `${fps} ภาพ/วินาที · ${model.layers.length} เลเยอร์ · รูปบนจอ ${(px / 1e6).toFixed(1)} จากเต็ม ${(full / 1e6).toFixed(1)} ล้านพิกเซล`
-    + (gpu.software ? ' · เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ทำให้ช้า เปิดได้ที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่' : '');
+    + (gpu.software ? ' · เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ทำให้ช้า เปิดได้ที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่' : '')
+    + (lean() ? ` · โหมดประหยัดขั้น ${lean()}/${MAX}: ลดความคม${VT.eco.fx ? ' ละออง และรายละเอียดแสง' : ''} อ่านกล้องห่างขึ้น` : '');
 }
 $('#sharp').value = sharp;
 if (renderer.missing) setTimeout(() => status('เบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงตัวละครไม่ได้ · เปิด "ใช้การเร่งกราฟิก" ในตั้งค่าเบราว์เซอร์ > ระบบ หรือลอง Chrome', 0), 1500);
 if (gpu.software) setTimeout(() => !VT.app.camOnly && status('เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ภาพจะกระตุก · เปิดที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่', 15000), 4000);
 $('#sharp').onchange = (e) => {
-  sharp = e.target.value; auto = 1; before = 0; settled = false; frames = []; total = 0;
+  sharp = e.target.value; restart(); renderer.detail = lean() ? 0.75 : 1; tellPace();
   try { localStorage.setItem('vtm-sharp', sharp); } catch { /* ใช้ได้แค่รอบนี้ */ }
 };
 
@@ -1061,7 +1093,7 @@ let drawn = 0;
 (function loop(now) {
   requestAnimationFrame(loop);
   if (now) {
-    if (now - drawn < 12) return; // จอ 120/144 Hz ไม่ต้องวาดทุกครั้ง
+    if (now - drawn < (sharp === 'eco' ? 30 : 12)) return; // จอ 120/144 Hz ไม่ต้องวาดทุกครั้ง · ประหยัดแบต = 30 ภาพ/วินาที
     pace(now - drawn);
     drawn = now;
   }
@@ -1073,6 +1105,7 @@ let drawn = 0;
 // ให้โมดูลวาดรูปและวางจุดเรียกใช้
 VT.app = {
   camOnly: false,
+  saveNow, starterData, demo: (kind) => { trying = { kind, left: 5 }; }, get camOn() { return camOn; },
   serialize: () => model && VT.serialize(model),
   zoomView, el, clamp, canvas, stage, status, changed, rebuild, renderSettings,
   setModel, openExample, exampleKey, remember, exportFile, rebuildSoon, renderLists, assignMany,
@@ -1099,5 +1132,5 @@ VT.app = {
 };
 
 // ใช้ตอนทดสอบ
-VT.debug = { get model() { return model; }, get rig() { return rig; }, params, manual, step, openFile, layerAt, renderer };
+VT.debug = { get model() { return model; }, get rig() { return rig; }, params, manual, step, pace, openFile, layerAt, renderer };
 })();

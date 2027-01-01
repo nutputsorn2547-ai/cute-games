@@ -129,6 +129,8 @@ VT.Tracker = class {
   // เรียกทุกเฟรม; คืนค่าดิบเมื่อเจอหน้า
   poll(now) {
     if (!this.running || this.video.readyState < 2 || this.video.currentTime === this.lastFrame) return;
+    if (now - (this.polled || 0) < (VT.eco?.cam || 0)) return; // โหมดประหยัด: อ่านกล้องห่างขึ้น
+    this.polled = now;
     this.lastFrame = this.video.currentTime;
     const res = this.landmarker.detectForVideo(this.video, now);
     if (!res.faceBlendshapes?.length || !res.facialTransformationMatrixes?.length) return;

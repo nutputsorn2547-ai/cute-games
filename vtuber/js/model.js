@@ -247,14 +247,17 @@ VT.headFrame = function (model) {
 
 // บีบอัดเฉพาะชิ้นที่ภาพเปลี่ยน ทีละชิ้นและไม่ขวางการวาดภาพ
 VT.encodeLayers = async function (model) {
-  for (const l of [...model.layers]) {
+  const todo = model.layers.filter((l) => !memoOf(l).map.has('png'));
+  const one = async (l) => {
     const { map } = memoOf(l);
-    if (map.has('png')) continue;
-    const blob = await new Promise((ok) => l.canvas.toBlob(ok, 'image/png'));
-    if (!blob) continue;
+    // toBlob รอให้เครื่องว่างก่อน เครื่องช้าอาจรอนานมาก: เกินเวลาให้บีบอัดเองทันที งานจะได้ไม่หายถ้าปิดหน้าเร็ว
+    const blob = await Promise.race([new Promise((ok) => l.canvas.toBlob(ok, 'image/png')), new Promise((ok) => setTimeout(ok, 350))]);
+    if (memoOf(l).map !== map || map.has('png')) return; // ถูกวาดเพิ่มระหว่างรอ: ใช้ไม่ได้
+    if (!blob) { map.set('png', l.canvas.toDataURL('image/png')); await new Promise((ok) => setTimeout(ok)); return; }
     const png = await new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(blob); });
-    if (memoOf(l).map === map) map.set('png', png); // ถูกวาดเพิ่มระหว่างรอ: ใช้ไม่ได้
-  }
+    if (memoOf(l).map === map) map.set('png', png);
+  };
+  for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(one));
 };
 VT.serialize = function (model) {
   const { layers, ...head } = {
