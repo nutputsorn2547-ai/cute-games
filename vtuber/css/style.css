@@ -157,7 +157,7 @@ li.layer .clip { display:flex; align-items:center; gap:6px; width:100%; padding-
 li.layer .clip select { flex:1; min-width:0; width:auto; }
 li.layer .clip.on { color:var(--accent); font-weight:600; }
 
-#xform, #mouthGrip { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
+#xform, #mouthGrip, #lightGrip { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
 .xform-stick { position:sticky; top:0; z-index:2; background:var(--panel); padding:4px 0; }
 li.layer.sel { border-color:#7c3aed; box-shadow:0 0 0 2px #7c3aed55; }
 
@@ -527,3 +527,4 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 .sunpad { user-select:none; -webkit-user-select:none; }
 .sunpad span { position:absolute; inset:0; display:grid; place-items:center; font-size:12px; pointer-events:none; }
 .sunpad i { position:absolute; width:28px; height:28px; margin:-14px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1.5px var(--text), 0 2px 8px #0004; pointer-events:none; }
+#lightGrip { cursor:none; }

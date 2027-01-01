@@ -6,8 +6,14 @@ const lightBox = $('#lightBox'), sceneBox = $('#sceneBox');
 // rays: 1 แสงแดด 2 ไฟเวที 3 ม่านออโรรา 4 วงแหวน 5 ใต้น้ำ 6 แสงผ่านหน้าต่าง · motes: 1 ฝุ่น 2 โบเก้ 3 ดาว 4 สะเก็ดไฟ 5 กลีบดอก 6 ฟอง 7 หิมะ
 // แต่ละแบบมีสองส่วนที่เข้าคู่กัน: แสงบนตัว (หมวดแสง) และฉาก (หมวดพื้นหลัง)
 const cut = (v, keys) => Object.fromEntries(Object.keys(keys).filter((k) => k in v).map((k) => [k, v[k]]));
-const P = (id, name, place, v) => { v = { two: false, move: '', ...v }; return { id, name, place, v: cut(v, VT.LIGHT), s: cut(v, VT.SCENE) }; };
+const P = (id, name, place, v) => { v = { two: false, move: '', ...v }; return { id, name, place, v: { ...cut(v, VT.LIGHT), kind: 'rim', face: false, inner: false, shade: 0, size: v.size * 0.85, deep: 0.45 }, s: cut(v, VT.SCENE) }; };
+// แสงใกล้ตัว: สว่างกลางตัว ขอบมืด
+const N = (id, name, place, v, s) => ({ id, name, place, v: { two: false, size: 0.3, inner: false, face: true, color2: '#ff6f91', ...v, kind: 'near' }, s: { two: false, move: '', ...s } });
 const PRESETS = [
+  N('candle', 'แสงเทียน', 'ห้องแสงเทียน', { x: 0, y: -0.5, color: '#ffb35c', power: 1, deep: 0.36, shade: 0.95, shadeColor: '#1c0d12', move: 'fire' }, { color: '#ff9a3c', color2: '#ffd08a', x: 0, y: -0.6, sky1: '#0e0709', sky2: '#3d1d10', glow: 0.35, rays: 0, rayPower: 0, motes: 2, moteCount: 0.35, move: 'fire' }),
+  N('lantern', 'โคมไฟอุ่นจากด้านบน', 'ตลาดกลางคืน', { x: 0.1, y: 0.35, color: '#ffc98a', power: 0.9, deep: 0.5, shade: 0.88, shadeColor: '#1d1428', move: '' }, { color: '#ffb35c', color2: '#ff6f5c', x: 0.3, y: 0.8, sky1: '#15102a', sky2: '#3c2033', glow: 0.3, rays: 0, rayPower: 0, motes: 2, moteCount: 0.7 }),
+  N('screen', 'แสงจอในห้องมืด', 'ห้องมืด', { x: 0, y: -0.55, color: '#8fc6ff', power: 0.9, deep: 0.36, shade: 0.93, shadeColor: '#0d1228', move: 'breathe' }, { color: '#4f86d8', color2: '#8f6fff', x: 0, y: -0.7, sky1: '#070912', sky2: '#16213f', glow: 0.3, rays: 0, rayPower: 0, motes: 1, moteCount: 0.3, move: 'breathe' }),
+  N('magic', 'พลังเวทกลางตัว', 'ห้องเวทมนตร์', { x: 0, y: -0.75, color: '#d79bff', power: 1.1, deep: 0.4, shade: 0.9, shadeColor: '#160e33', move: 'breathe' }, { color: '#b070ff', color2: '#6fe0ff', x: 0, y: 0.05, sky1: '#0c0820', sky2: '#341a5c', glow: 0.5, rays: 4, rayPower: 0.3, motes: 3, moteCount: 0.6, move: 'breathe' }),
   P('golden', 'แสงเย็นสีทอง', 'ฟ้ายามเย็น', { x: 0.62, y: 0.55, color: '#ffb257', color2: '#ff7f8e', power: 0.95, size: 0.55, shade: 0.42, shadeColor: '#7d5a86', sky1: '#f2a27e', sky2: '#ffd9a0', glow: 0.75, rays: 1, rayPower: 0.5, motes: 1, moteCount: 0.6 }),
   P('moon', 'แสงจันทร์', 'คืนพระจันทร์', { x: -0.5, y: 0.72, color: '#a9ccff', color2: '#7f8cff', power: 0.95, size: 0.4, shade: 0.62, shadeColor: '#46588f', sky1: '#131c46', sky2: '#3a4d8c', glow: 0.5, rays: 1, rayPower: 0.18, motes: 3, moteCount: 0.55 }),
   P('neon', 'นีออนสองสี', 'นีออน', { x: 0.85, y: 0.2, color: '#ff3fa4', color2: '#27d8ff', two: true, power: 1.1, size: 0.5, shade: 0.58, shadeColor: '#4b3f8f', sky1: '#170f35', sky2: '#3a1a5e', glow: 0.7, rays: 0, rayPower: 0.4, motes: 2, moteCount: 0.5 }),
@@ -93,15 +99,19 @@ function render() {
   const aside = lightBox.closest('aside'), top = aside?.scrollTop;
   {
     const { o, ink, pick, row, fold, grid } = parts('light');
-    lightBox.replaceChildren(
+    const near = o.kind === 'near';
+    if (VT.lightPen?.on) VT.lightPen.controls(lightBox); else lightBox.replaceChildren(
       ...(o.preset ? [tick('เปิดแสงบนตัวละคร', o.on, (v) => put('light', { on: v }, true))] : []),
       grid('name', useLight),
       ...(o.preset && o.on ? [
-        el('p', { className: 'lead', textContent: 'ทิศของแสง' }), dial('light', o, 'ทิศของแสงบนตัวละคร'), hint('ลากดวงไฟไปรอบตัวละคร วางตรงกลางคือแสงจากหลังพอดี'),
+        btn(app.model.settings.lightMask ? 'ปากกาแสง (ระบายไว้แล้ว กดเพื่อแก้)' : 'ปากกาแสง: ระบายหรือลบจุดที่โดนแสง', () => VT.lightPen.start(), 'wide primary'),
+        ...(app.model.settings.lightMask ? [row('แรงแสงที่ระบาย', 'paint', 0, 1.2)] : []),
+        el('p', { className: 'lead', textContent: near ? 'ตำแหน่งดวงไฟ' : 'ทิศของแสง' }), dial('light', o, near ? 'ตำแหน่งดวงไฟหน้าตัวละคร' : 'ทิศของแสงบนตัวละคร'), hint(near ? 'ดวงไฟอยู่ข้างหน้า ตรงที่วางจะสว่างที่สุด แล้วค่อย ๆ มืดไปถึงขอบ' : 'ลากดวงไฟไปรอบตัวละคร วางตรงกลางคือแสงจากหลังพอดี'),
         el('div', { className: 'tones' }, ink('สีแสง', 'color'), ...(o.two ? [ink('แสงอีกฝั่ง', 'color2')] : [])),
+        ...(near ? [row('แรงแสง', 'power', 0, 1.6), row('แสงแคบ–กว้าง', 'deep'), row('ขอบมืดน้อย–มาก', 'shade'), el('div', { className: 'tones' }, ink('สีของขอบมืด', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move')] : [
         tick('เพิ่มแสงอีกฝั่ง (สองสี)', o.two, (v) => put('light', { two: v }, true)),
-        row('แรงแสง', 'power', 0, 1.6), row('ขอบบาง–หนา', 'size'), row('เงาบนตัว', 'shade', 0, 0.9), pick('การเคลื่อนไหว', MOVES, 'move'),
-        fold('shade', 'สีของเงาบนตัว', el('div', { className: 'tones' }, ink('สีเงา', 'shadeColor'))),
+        row('แรงแสง', 'power', 0, 1.6), row('แสงลึกเข้ามา', 'deep'), row('เส้นขอบบาง–หนา', 'size'), pick('การเคลื่อนไหว', MOVES, 'move'),
+        fold('shade', 'แสงด้านในตัวละคร', tick('ให้แสงโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })), row('เงาเข้มบนตัว', 'shade', 0, 0.9), el('div', { className: 'tones' }, ink('สีเงา', 'shadeColor')))]),
         btn('คืนค่าเดิมของแสงนี้', () => put('light', { ...byId(o.preset).v }, true)),
       ] : []),
       hint('แสงอยู่บนตัวละครเท่านั้น พื้นหลังไม่เปลี่ยน ใช้กับพื้นเขียวได้ · ฉากอยู่ในหมวด “พื้นหลัง”'));
@@ -130,7 +140,7 @@ const uncover = () => { if (app.model && of('scene').on && of('scene').mode === 
 $('#bgs').addEventListener('click', (e) => e.target.dataset.bg && uncover());
 $('#bgColor').addEventListener('input', uncover);
 $('#bgBox').addEventListener('change', (e) => e.target.type === 'file' && uncover(), true);
-VT.light = { PRESETS, use: (id) => useLight(byId(id)), scene: (id) => useScene(byId(id)), put, render };
+VT.light = { PRESETS, samples: () => { delete drawnFor.light; samples(); }, use: (id) => useLight(byId(id)), scene: (id) => useScene(byId(id)), put, render };
 (VT.extras ||= []).push(render);
 render();
 })();

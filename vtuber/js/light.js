@@ -1,9 +1,9 @@
 'use strict';
 // แสงจากด้านหลัง: วาดตัวละครเสร็จแล้วค่อยแต่งทั้งภาพ
-// 1) ภาพแบน: แดง=ตัว เขียว=หัวและผม น้ำเงิน=แขน ใช้หาขอบของแต่ละส่วน  2) เบลอสองระดับ  3) รวมขอบแสง เงา ฉาก ลำแสง และละออง
+// 1) ภาพแบน: แดง=ใบหน้า เขียว=หัวและผม น้ำเงิน=แขน ใช้หาขอบของแต่ละส่วน  2) เบลอสองระดับ  3) รวมขอบแสง เงา ฉาก ลำแสง และละออง
 (() => {
 const VT = window.VT, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-VT.LIGHT = { on: false, preset: '', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, power: 0.8, size: 0.5, shade: 0.35, shadeColor: '#5a3b6e', move: '' };
+VT.LIGHT = { on: false, preset: '', kind: 'rim', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, power: 0.8, size: 0.3, deep: 0.45, inner: false, face: false, paint: 0.8, shade: 0, shadeColor: '#5a3b6e', move: '' };
 VT.SCENE = { on: false, preset: '', mode: 'scene', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, sky1: '#ffb98a', sky2: '#8a5a8c', glow: 0.6, rays: 1, rayPower: 0.6, motes: 1, moteCount: 0.5, front: true, move: '' };
 VT.lightOf = (s) => {
   // ไฟล์จากรุ่นแรกที่แสงกับฉากรวมกันอยู่: แยกออกจากกัน
@@ -12,24 +12,32 @@ VT.lightOf = (s) => {
     if (old.back !== 'none' && old.on && !s.scene?.preset) s.scene = { ...Object.fromEntries(Object.keys(VT.SCENE).filter((k) => k in old).map((k) => [k, old[k]])), mode: old.back };
     s.light = Object.fromEntries(Object.keys(VT.LIGHT).filter((k) => k in old).map((k) => [k, old[k]]));
   }
+  // รุ่นก่อนย้อมเงาทั้งตัว: ตัดออก เหลือแสงจากขอบ
+  if (s.light?.on !== undefined && s.light.deep === undefined) s.light = { ...s.light, shade: 0, deep: VT.LIGHT.deep };
   return { ...VT.LIGHT, ...s.light };
 };
 VT.sceneOf = (s) => { VT.lightOf(s); return { ...VT.SCENE, ...s.scene }; };
 const QUAD = 'attribute vec2 p; varying vec2 v; void main(){ v=p*.5+.5; gl_Position=vec4(p,0.,1.); }';
 const BLUR = 'precision highp float; varying vec2 v; uniform sampler2D s; uniform vec2 d; void main(){ vec4 c=texture2D(s,v)*.1633; c+=(texture2D(s,v+d)+texture2D(s,v-d))*.1531; c+=(texture2D(s,v+d*2.)+texture2D(s,v-d*2.))*.1225; c+=(texture2D(s,v+d*3.)+texture2D(s,v-d*3.))*.0837; c+=(texture2D(s,v+d*4.)+texture2D(s,v-d*4.))*.0591; gl_FragColor=c; }';
 const FINAL = `precision highp float; varying vec2 v;
-uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B; uniform float R, T, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
+uniform sampler2D img, flat0, near0, wide0; uniform vec2 res, head, L, B; uniform sampler2D mark0; uniform float mark, paint, candle; uniform float R, T, deep, inner, face, two, bTwo, front, power, size, shade, back, glow, rayPower, moteCount; uniform int rays, motes;
 uniform vec3 c1, c2, b1, b2, shadeC, sky1, sky2;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float sm(float a,float b,float x){ return smoothstep(a,b,x); }
 vec3 screen(vec3 a, vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }
-// ขอบที่หันเข้าหาแสง: ตรงนี้ทึบ แต่ขยับไปทางแสงแล้วโล่ง
+// x = เส้นขอบสว่าง  y = แสงที่ไล่จากขอบนอกลึกเข้ามา (ยิ่งใกล้ที่โล่งทางฝั่งแสงยิ่งสว่าง)
 vec2 rim(vec2 dir, vec4 m){
-  float w = mix(.05,.16,size); vec2 o = dir*w*R/res, o2 = dir*(.2+.4*size)*R/res;
-  vec4 a = texture2D(near0, v+o), b = texture2D(wide0, v+o2), t = texture2D(near0, v+o*.45);
-  float edge = max(sm(.25,.9,1.-a.a), max(m.g*sm(.35,.95,1.-a.g)*.75, m.b*sm(.35,.95,1.-a.b)*.6));
-  float core = max(sm(.42,.8,1.-t.a), m.g*sm(.5,.85,1.-t.g)*.5);
-  return vec2((edge*.65+core*.6)*mix(1.9,1.,clamp(length(dir)*1.7,0.,1.)), sm(.15,1.,1.-b.a));
+  float w = mix(.035,.15,size), len = length(dir); vec2 o = dir*w*R/res;
+  vec4 a = texture2D(near0, v+o), t = texture2D(near0, v+o*.45);
+  float edge = sm(.25,.9,1.-a.a), core = sm(.42,.8,1.-t.a);
+  if(inner>.5){ edge = max(edge, max(m.g*sm(.35,.95,1.-a.g)*.75, m.b*sm(.35,.95,1.-a.b)*.6)); core = max(core, m.g*sm(.5,.85,1.-t.g)*.5); }
+  float s=0., n=0., side=clamp(len*1.6,0.,1.); vec2 u = len>.001 ? dir/len : vec2(0.,1.);
+  for(int i=0;i<10;i++){
+    float an=float(i)*.628318; vec2 k=vec2(cos(an),sin(an)); float h=max(dot(k,u),0.), g=mix(1.,h*h*h,side);
+    vec2 e=k*mix(.2,1.5,deep)*R/res;
+    s+=g*((1.-texture2D(wide0,v+e*.3).a)*.5+(1.-texture2D(wide0,v+e*.65).a)*.3+(1.-texture2D(wide0,v+e).a)*.2); n+=g;
+  }
+  return vec2((edge*.65+core*.6)*mix(1.9,1.,clamp(len*1.7,0.,1.)), sm(.06,.92,s/max(n,.001)));
 }
 vec3 cRay(vec2 q, vec2 sp){
   float d = length(q-sp);
@@ -62,10 +70,28 @@ void main(){
   vec3 ray = back>.5 ? cRay(q,sp)*rayPower*1.5 : vec3(0.); float d=length(q-sp), sun=exp(-d*d*.16)*.75+exp(-d*d*1.1)*(rays==1?.55+.6*rayPower:.45);
   vec3 x = c.a>.001 ? c.rgb/c.a : vec3(0.); float lum=dot(x,vec3(.3,.59,.11));
   vec2 r1=rim(L,m), r2 = two>.5 ? rim(vec2(-L.x,L.y*.35),m) : vec2(0.);
-  float lift=clamp(r1.y*.7+r2.y*.35,0.,1.);
-  x *= mix(vec3(1.), shadeC, shade*(1.-.6*lift));
-  x += x*(c1*r1.y+c2*r2.y)*power*.55;
+  float keep = face>.5 ? 1. : 1.-m.r/max(m.a,.01)*.999; // ใบหน้าไม่โดนย้อม
+  // ปากกา: k.x เติม k.y ลบ
+  vec2 k = mark>.5 ? clamp(texture2D(mark0,v).rg/max(m.a,.02),0.,1.) : vec2(0.);
+  float add=k.x*paint*min(power,1.2);
+  if(candle>.5){
+    // แสงใกล้ตัว: ดวงไฟอยู่ข้างหน้า สว่างกลางตัวแล้วมืดลงจนถึงขอบ
+    float far=length((q-L*1.9)*vec2(1.,.85)), reach=mix(.55,2.4,deep), g=exp(-far*far/(2.*reach*reach));
+    float lit=clamp(max(g*(1.-.95*rim(vec2(0.),m).y)*(1.-k.y), add),0.,1.);
+    x *= mix(vec3(1.), shadeC, shade*(1.-sm(0.,.85,lit)));
+    x = mix(x, screen(x*mix(vec3(1.),c1,.45), c1*(.18+.44*lum)), lit*clamp(power*.85,0.,1.));
+    x = screen(x, c1*lit*lit*max(power-.4,0.)*.3);
+    r1=r2=vec2(0.); add=0.; k=vec2(0.);
+  }
+  r1*=1.-k.y; r2*=1.-k.y;
+  float side = two>.5 ? sm(-.45,.45,dot(q,normalize(L+vec2(.001)))) : 1.;
+  float d1=clamp(max(r1.y*power*.8*keep, add*side),0.,1.), d2=clamp(max(r2.y*power*.65*keep, add*(1.-side)),0.,1.);
+  if(candle<.5) x *= mix(vec3(1.), shadeC, shade*keep*(1.-.6*clamp(d1+d2*.5,0.,1.)));
+  // ย้อมด้วยสีแสงแล้วค่อยเติมความสว่าง ชุดสีขาวจะได้เห็นสีแสงด้วย
+  x = mix(x, screen(x*mix(vec3(1.),c1,.55), c1*(.3+.4*lum)), d1);
+  x = mix(x, screen(x*mix(vec3(1.),c2,.55), c2*(.3+.4*lum)), d2);
   float solid=sm(.25,.85,c.a), grain=(.85+lum*.55)*solid;
+  x = screen(x, (c1*side+c2*(1.-side))*add*.22);
   x = screen(x, mix(c1,vec3(1.),r1.x*r1.x*.35)*r1.x*grain*power);
   x = screen(x, mix(c2,vec3(1.),r2.x*r2.x*.3)*r2.x*grain*power*.9);
   vec4 o = vec4(x*c.a, c.a), b = vec4(0.);
@@ -83,6 +109,27 @@ void main(){
   if(back>.5 && motes>0 && front>.5) for(int i=0;i<2;i++){ vec4 t=mote(float(i)); float k=t.a*(motes==2?.3:motes==5?.95:.85); if(motes==5) o=over(vec4(t.rgb*k,k),o); else o=vec4(mix(o.rgb,1.-(1.-o.rgb)*(1.-t.rgb*k),1.),max(o.a,k)); }
   gl_FragColor=vec4(min(o.rgb,vec3(o.a)),o.a);
 }`;
+// แผนที่ปากกาแสง (พิกัดตามภาพตัวละครตอนยืนนิ่ง): แดง = เติมแสง เขียว = ไม่ให้โดนแสง ดำ = ตามแบบที่เลือก
+const MARK_V = 'attribute vec2 p, t, b; uniform vec4 view; uniform vec2 doc; varying vec2 v, m; void main(){ v=t; m=b/doc; gl_Position=vec4(p.x*view.x+view.z, p.y*view.y+view.w, 0., 1.); }';
+const MARK_F = 'precision highp float; varying vec2 v, m; uniform sampler2D s, map; uniform float alpha; void main(){ float a=texture2D(s,v).a*alpha; if(a<.004) discard; vec4 k=texture2D(map,clamp(m,0.,1.)); gl_FragColor=vec4(k.r*a,k.g*a,0.,a); }';
+const live = { text: '', canvas: null, version: 0, loading: '', hold: null };
+VT.lightMark = {
+  live,
+  of(model) {
+    const text = model.settings.lightMask || '';
+    if (live.hold === model) return live.canvas; // กำลังระบายอยู่
+    if (!text) return null;
+    if (text === live.text) return live.canvas;
+    if (live.loading !== text) {
+      live.loading = text;
+      const i = new Image();
+      i.onload = () => { if (live.loading !== text || live.hold) return; const c = VT.makeCanvas(i.naturalWidth, i.naturalHeight); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); Object.assign(live, { text, canvas: c, version: live.version + 1, loading: '' }); };
+      i.onerror = () => Object.assign(live, { loading: '', text, canvas: null });
+      i.src = text;
+    }
+    return null;
+  },
+};
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 // หมุนสีไปรอบวง (แสงเปลี่ยนสีเอง)
 const spin = (c, a) => { const k = Math.cos(a), s = Math.sin(a), n = (1 - k) / 3, t = Math.sqrt(1 / 3) * s, [r, g, b] = c; return [(k + n) * r + (n - t) * g + (n + t) * b, (n + t) * r + (k + n) * g + (n - t) * b, (n - t) * r + (n + t) * g + (k + n) * b].map((v) => clamp(v, 0, 1)); };
@@ -93,9 +140,10 @@ proto.setup = function () { this.fx = null; setup.call(this); };
 proto.fxSetup = function () {
   const gl = this.gl, make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const link = (fs, names) => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, QUAD)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); return { prog, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
+  const marker = () => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, MARK_V)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, MARK_F)); ['p', 't', 'b'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); return { prog, ...Object.fromEntries(['view', 'doc', 's', 'map', 'alpha'].map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
   const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'L', 'B', 'R', 'T', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
+  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), baseBuf: gl.createBuffer(), map: tex(), mapAt: '', mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
   gl.activeTexture(gl.TEXTURE0);
 };
 proto.draw = function (rig, view, highlight) {
@@ -120,22 +168,43 @@ proto.shine = function (rig, view, o, bg) {
   const gl = this.gl, X = this.fx, { width: W, height: H } = this.canvas, on = (unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); };
   const sizeOf = (b) => [Math.max(1, Math.ceil(W / b.d)), Math.max(1, Math.ceil(H / b.d))];
   if (X.size !== `${W}x${H}`) {
-    for (const b of [X.flat, X.n0, X.n1, X.w0, X.w1]) { on(3, b.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ...sizeOf(b), 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0); }
+    for (const b of [X.flat, X.mark, X.n0, X.n1, X.w0, X.w1]) { on(3, b.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ...sizeOf(b), 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, b.t, 0); }
     X.size = `${W}x${H}`;
   }
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   on(3, X.img); gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, W, H, 0);
   // ภาพแบนแยกส่วน ชิ้นที่อยู่หน้ากว่าบังชิ้นหลังเสมอ
-  for (const u of [3, 4, 5, 6]) on(u, null);
+  for (const u of [3, 4, 5, 6, 7]) on(u, null);
   gl.bindFramebuffer(gl.FRAMEBUFFER, X.flat.f); gl.viewport(0, 0, ...sizeOf(X.flat)); gl.clear(gl.COLOR_BUFFER_BIT); gl.activeTexture(gl.TEXTURE0);
   const plan = this.planFor(rig);
   this.maskOn = 0;
+  const shown = [];
   for (const it of rig.items) {
     const l = it.layer, a = it.alpha * l.opacity;
     if (it.virtual || it.solid || plan.skip.has(it) || l.clip || !l.visible || a <= 0.05 || ['eye', 'mouth'].includes(it.def.group) || (l.blend && l.blend !== 'normal')) continue;
     if (!this.screenBox(it, view, W, H)) continue;
-    this.tint = ARM.test(l.part) ? [0, 0, 1] : HEAD.test(it.def.group) && l.part !== 'hair_back' ? [0, 1, 0] : [1, 0, 0];
+    this.tint = ARM.test(l.part) ? [0, 0, 1] : /^(face|nose|blush)$/.test(l.part) ? [1, 1, 0] : HEAD.test(it.def.group) && l.part !== 'hair_back' ? [0, 1, 0] : [0, 0, 0];
     this.drawItem(it, a, 0.004, 1, null, null, plan.clips.get(it));
+    shown.push([it, a]);
+  }
+  // แผนที่ปากกาแสง เกาะไปกับตัวละครตามจุดเดิมบนภาพ
+  const map = o.on ? VT.lightMark.of(rig.model) : null;
+  if (map) {
+    const at = `${VT.lightMark.live.version}`;
+    if (X.mapAt !== at) { on(3, X.map); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, map); X.mapAt = at; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, X.mark.f); gl.clear(gl.COLOR_BUFFER_BIT);
+    const K = X.marker; this.use(K); on(3, X.map); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(K.s, 0); gl.uniform1i(K.map, 3);
+    gl.uniform4f(K.view, (2 * view.scale) / W, (-2 * view.scale) / H, (2 * view.x) / W - 1, 1 - (2 * view.y) / H); gl.uniform2f(K.doc, rig.model.width, rig.model.height);
+    gl.enableVertexAttribArray(2);
+    for (const [it, a] of shown) {
+      const r = this.res(it.mesh, it.layer); if (!r.count) continue;
+      gl.bindTexture(gl.TEXTURE_2D, this.texture(it.layer, plan.clips.get(it))); gl.uniform1f(K.alpha, a);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf); gl.bufferData(gl.ARRAY_BUFFER, it.mesh.pos, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, r.uv); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, X.baseBuf); gl.bufferData(gl.ARRAY_BUFFER, it.mesh.base, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.idx); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.disableVertexAttribArray(2);
   }
   // เบลอ
   gl.disable(gl.BLEND);
@@ -149,16 +218,16 @@ proto.shine = function (rig, view, o, bg) {
   const T = (performance.now() / 1000) % 3600, u = X.last, V = (n, c) => gl.uniform3fv(u[n], c);
   const A = alive(o, T), G = alive(bg, T);
   this.use(u);
-  on(3, X.img); on(4, X.flat.t); on(5, X.n0.t); on(6, X.w0.t);
+  on(3, X.img); on(4, X.flat.t); on(5, X.n0.t); on(6, X.w0.t); on(7, X.mark.t); gl.uniform1i(u.mark0, 7); gl.uniform1f(u.mark, map ? 1 : 0); gl.uniform1f(u.paint, o.paint); gl.uniform1f(u.candle, o.on && o.kind === 'near' ? 1 : 0);
   gl.uniform1i(u.img, 3); gl.uniform1i(u.flat0, 4); gl.uniform1i(u.near0, 5); gl.uniform1i(u.wide0, 6);
   gl.uniform2f(u.res, W, H); gl.uniform2f(u.head, rig.head.cx * view.scale + view.x, H - rig.head.cy * view.scale - view.y); gl.uniform2f(u.L, A.x, A.y); gl.uniform2f(u.B, G.x, G.y);
   gl.uniform1f(u.R, Math.max(1, R)); gl.uniform1f(u.T, T); gl.uniform1f(u.two, o.two ? 1 : 0); gl.uniform1f(u.bTwo, bg.two ? 1 : 0); gl.uniform1f(u.front, bg.front ? 1 : 0);
-  gl.uniform1f(u.power, o.on ? o.power * A.k * 1.25 : 0); gl.uniform1f(u.shade, o.on ? o.shade : 0); gl.uniform1f(u.size, o.size);
+  gl.uniform1f(u.power, o.on ? o.power * A.k * 1.25 : 0); gl.uniform1f(u.shade, o.on ? o.shade : 0); gl.uniform1f(u.size, o.size); gl.uniform1f(u.deep, o.deep); gl.uniform1f(u.inner, o.inner ? 1 : 0); gl.uniform1f(u.face, o.face ? 1 : 0);
   gl.uniform1f(u.back, !bg.on ? 0 : bg.mode === 'glow' ? 1 : 2); gl.uniform1f(u.moteCount, bg.moteCount);
   gl.uniform1f(u.glow, bg.glow * G.k); gl.uniform1f(u.rayPower, bg.rayPower * G.k); gl.uniform1i(u.rays, bg.rays); gl.uniform1i(u.motes, bg.motes);
   V('c1', A.c1); V('c2', A.c2); V('b1', G.c1); V('b2', G.c2); V('shadeC', rgb(o.shadeColor)); V('sky1', rgb(bg.sky1)); V('sky2', rgb(bg.sky2));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
-  for (const n of [3, 4, 5, 6]) on(n, null);
+  for (const n of [3, 4, 5, 6, 7]) on(n, null);
   gl.activeTexture(gl.TEXTURE0); gl.enable(gl.BLEND);
 };
 })();
