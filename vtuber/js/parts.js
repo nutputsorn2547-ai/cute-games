@@ -52,6 +52,8 @@ VT.PARTS = {
   hat_back:           { label: 'หมวก: ส่วนที่อยู่หลังหัว', group: 'head', depth: -0.55, color: '#5fc4a6', icon: 'hatb' },
   // ห้อยกับอะไรก็ขยับตามสิ่งนั้น (ดู hangOn ใน rig.js)
   charm:              { label: 'ของห้อยประดับ (แกว่งได้)', group: 'hair', depth: 0.45, color: '#7ee0c0', icon: 'charm' },
+  // ติดกับชิ้นที่อยู่ข้างใต้ ขยับตามทั้งชิ้นโดยไม่บิดงอ (ดู stickOn ใน rig.js)
+  deco:               { label: 'เครื่องประดับอื่น ๆ (ติดเสื้อผ้า/ตัว)', group: 'static', depth: 0, color: '#7ee0c0', icon: 'deco' },
   neck:               { label: 'คอ',              group: 'neck', depth: 0,     color: '#f2b8a0', icon: 'neck' },
   torso_upper:        { label: 'ลำตัวบน / อก',      group: 'limb', bone: 'chest',    depth: 0, color: '#9aa7c7', icon: 'body' },
   torso_mid:          { label: 'ลำตัวกลาง / เอว',    group: 'limb', bone: 'waist',    depth: 0, color: '#9aa7c7', icon: 'torsom' },
@@ -66,17 +68,18 @@ VT.PARTS = {
   foot:               { label: 'เท้า / รองเท้า',      group: 'limb', bone: 'foot',     depth: 0, color: '#7fc4d8', icon: 'foot' },
   skirt:              { label: 'กระโปรง / ชายผ้า',    group: 'limb', bone: 'hips',     depth: 0, color: '#ff9fc4', icon: 'skirt' },
   tail:               { label: 'หางสัตว์',          group: 'limb', bone: 'hips',     depth: 0, color: '#ffb25c', icon: 'tail' },
+  wing:               { label: 'ปีก (กระพือได้)',     group: 'limb', depth: 0, color: '#a9c8ff', icon: 'wing' },
   body:               { label: 'ลำตัว / เสื้อ / แขน',  group: 'body', depth: 0,     color: '#9aa7c7', icon: 'body' },
   other:              { label: 'อื่น ๆ (อยู่นิ่ง)',    group: 'static', depth: 0,   color: '#888888', icon: 'other' },
 };
 
 // ชนิดที่มีฟิสิก
-VT.HAIR_TYPES = ['hair_front', 'hair_side', 'hair_ear', 'hair_back', 'ahoge', 'ear', 'tail', 'skirt', 'charm'];
+VT.HAIR_TYPES = ['hair_front', 'hair_side', 'hair_ear', 'hair_back', 'ahoge', 'ear', 'tail', 'skirt', 'charm', 'wing'];
 // ชิ้นหูแยกใช้ค่าฟิสิกของหู
 VT.physType = (part) => (part.startsWith('ear_') ? 'ear' : part);
 VT.isSoft = (part) => VT.HAIR_TYPES.includes(VT.physType(part));
 // ชิ้นที่แยกซ้าย-ขวา
-VT.PAIRED = ['mp_corner', 'eyewhite', 'iris', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'charm'];
+VT.PAIRED = ['mp_corner', 'eyewhite', 'iris', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'charm', 'wing'];
 
 VT.icon = function (key) {
   const s = (d, extra = '') => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -121,6 +124,8 @@ VT.icon = function (key) {
     hat: '<path d="M10 25C9 10 14 6 20 6s11 4 10 19"/><path d="M3 27c9-4 25-4 34 0-8 6-26 6-34 0z"/>',
     hatb: '<path d="M10 25C9 10 14 6 20 6s11 4 10 19" opacity=".3"/><path d="M3 27c9-7 25-7 34 0"/>',
     charm: '<path d="M20 3v13"/><circle cx="20" cy="20" r="4"/><path d="M16 25l-3 11M20 25v12M24 25l3 11"/>',
+    deco: '<path d="M11 4v32h18V4M11 4l9 9 9-9" opacity=".3"/><path d="M20 15l2.500 5 5.500.8-4 3.900 1 5.500-5-2.600-5 2.600 1-5.500-4-3.900 5.500-.8z" fill="currentColor" fill-opacity=".35"/>',
+    wing: '<path d="M5 31C6 16 16 6 35 6c-1 5-3 8-6 10 1 3-2 6-5 7 0 3-3 5-6 5-3 3-8 4-13 3zM12 25c4-5 8-8 14-10"/>',
     neck: '<path d="M14 6c1 12 0 20-5 27h22c-5-7-6-15-5-27"/>',
     body: '<path d="M6 35c1-18 6-22 14-22s13 4 14 22M20 13v10"/>',
     m_grin: '<path d="M4 15c6 13 26 13 32 0M4 15l-1-3M36 15l1-3"/>',
@@ -191,6 +196,8 @@ VT.matchName = function (raw) {
   if (has(/ผมข้าง|จอน|sidehair|hairside|横髪/)) return 'hair_side';
   if (has(/ผมหลัง|หางม้า|ทวิน|backhair|hairback|ponytail|twintail|後ろ髪/)) return 'hair_back';
   if (has(/ห้อย|พู่(?!กัน)|ระย้า|จี้|พวงกุญแจ|ต่างหู|ตุ้มหู|กระดิ่ง|charm|pendant|tassel|dangl|keychain|earring|イヤリング/)) return 'charm';
+  if (!has(/ปีกหมวก|ปีกจมูก|ใต้ปีก/) && (has(/ปีก|翼|羽/) || /(^|[\s_\-])wings?($|[\s_\-\d])/.test(words) || has(/(angel|demon|dragon|bat|butterfly|fairy|left|right|back|front)wing/))) return 'wing';
+  if (has(/เข็มกลัด|กระดุม|เข็มขัด|หัวเข็มขัด|เนคไท|เน็คไท|เนกไท|ไทด์|หูกระต่าย|สร้อย|กระเป๋า|สายสะพาย|กำไล|นาฬิกา|แหวน|ผ้าพันคอ|ป้ายชื่อ|ตรา|เหรียญ|(โบว์|โบ|ริบบิ้น|ลูกไม้|ดอกไม้|เครื่องประดับ|ของประดับ)(ที่|ติด|บน)?(เสื้อ|ชุด|อก|เอว|หลัง|กระโปรง|คอ|แขน|ขา|มือ|รองเท้า|ตัว|อื่น)|brooch|button|belt|buckle|necktie|bowtie|necklace|choker|pocket|badge|bracelet|wristwatch|scarf|handbag|backpack|medal|emblem|(body|cloth|clothes|dress|shirt|chest|waist)(accessory|ribbon|bow|ornament)|otheraccessor|deco(ration)?$/) || /(^|[\s_\-])(tie|bag|ring|deco|ornament|watch)s?($|[\s_\-\d])/.test(words)) return 'deco';
   if (has(/หมวก|beret|帽/) || /(^|[\s_\-])(hat|cap|hood)s?($|[\s_\-\d])/.test(words)) return has(/หลัง|back|ใต้ปีก|ด้านใน|inside/) ? 'hat_back' : 'hat';
   if (has(/หูฟัง|โบว์|ริบบิ้น|กิ๊บ|มงกุฎ|แว่น|เครื่องประดับ|ribbon|accessory|headphone|glasses|crown|hairpin/)) return 'accessory';
   if (has(/ผม|hair|髪/)) return 'hair_front';

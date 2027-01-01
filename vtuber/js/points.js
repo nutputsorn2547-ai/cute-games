@@ -14,7 +14,7 @@ const layers = () => {
 const current = () => app.model.layers.find((l) => l.id === layerId);
 
 // จุดของเลเยอร์: ถ้ายังไม่เคยแก้ ใช้ค่าที่ระบบเดา
-const bonesOf = (l) => l.bones || VT.autoBones(l, app.model.settings.physics[VT.physType(l.part)].segments);
+const bonesOf = (l) => l.bones || VT.autoBones(l, app.model.settings.physics[VT.physType(l.part)].segments, VT.headFrame(app.model).cx);
 function edit(fn) {
   const l = current();
   if (!l) return;

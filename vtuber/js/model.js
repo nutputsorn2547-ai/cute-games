@@ -33,7 +33,9 @@ VT.defaultSettings = () => ({
     tail:       { segments: 4, softness: 0.6,  bounce: 0.6,  amount: 0.9 },
     skirt:      { segments: 2, softness: 0.5,  bounce: 0.5,  amount: 0.5 },
     charm:      { segments: 3, softness: 0.6,  bounce: 0.85, amount: 1 },
+    wing:       { segments: 3, softness: 0.5,  bounce: 0.5,  amount: 0.6 },
   },
+  wingFlap: 0.35, wingSpeed: 0.5,
   wind: 0.15, browThrough: true,
   turnX: 1, turnY: 1, tilt: 1, breath: 1,
   turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, gazeL: 1, gazeR: 1, gazeU: 1, gazeD: 1, irisClip: true, lashFlick: 0.1,
@@ -167,6 +169,13 @@ VT.loadPSD = async function (buffer) {
   return { width, height, layers, settings: VT.defaultSettings(), skippedEmpty };
 };
 
+// โบว์ ริบบิ้น ฯลฯ ที่เดาว่าเป็นเครื่องประดับหัว แต่อยู่ต่ำกว่าคาง: เป็นของติดตัว
+VT.sortDeco = function (model) {
+  if (!model.layers.some((l) => l.part === 'face')) return;
+  const head = VT.headFrame(model);
+  for (const l of model.layers) if (l.part === 'accessory' && l.y + l.dy + l.h / 2 > head.cy + head.ry * 1.12) l.part = 'deco';
+};
+
 // ถ้าเลเยอร์ตา/คิ้ว/หู มีทั้งสองข้างในเลเยอร์เดียว ให้แยกเป็นซ้าย-ขวา
 VT.splitPairs = function (model) {
   const head = VT.headFrame(model);
@@ -180,7 +189,7 @@ VT.splitPairs = function (model) {
       const d = l.canvas.getContext('2d').getImageData(mid, 0, 1, l.h).data;
       let empty = true;
       for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { empty = false; break; }
-      if (empty) {
+      if (empty || l.part === 'wing') { // ปีกสองข้างที่โคนติดกัน ตัดตรงกลางได้ เพราะโคนแทบไม่ขยับ
         const made = [];
         halves.set(l.id, made);
         for (const [suffix, sx, sw] of [['ซ้าย', 0, mid], ['ขวา', mid, l.w - mid]]) {

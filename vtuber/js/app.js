@@ -75,6 +75,7 @@ async function openFile(file) {
     if (head !== '8BPS' && !head.replace(/^\u00ef\u00bb\u00bf/, '').trimStart().startsWith('{')) throw new Error(`"${file.name}" ไม่ใช่ไฟล์ PSD หรือไฟล์ตัวละคร (.vtm)`);
     if (head === '8BPS') {
       const m = await VT.loadPSD(await file.arrayBuffer());
+      VT.sortDeco(m);
       const split = VT.splitPairs(m);
       await VT.library?.keep();
       setModel(m);
@@ -145,6 +146,7 @@ function showTab(name) {
   for (const b of $('#tabs').children) b.classList.toggle('on', b.dataset.tab === name);
   for (const p of document.querySelectorAll('.panel')) p.classList.toggle('on', p.dataset.panel === name);
   renderLists();
+  if (model) renderWing();
   if (name === 'paint') VT.paint?.open();
   if (name === 'layers' && model) VT.transform?.open();
   VT.history?.buttons();
@@ -429,6 +431,7 @@ $('#earHairBtn').onclick = addEarHair;
 $('#autoBtn').onclick = () => {
   if (!model) return;
   for (const l of model.layers) l.part = VT.guessPart(l.name, l.path);
+  VT.sortDeco(model);
   VT.splitPairs(model);
   rebuild(); renderLists(); changed();
 };
@@ -475,6 +478,7 @@ function renderSettings() {
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
   renderGaze();
+  renderWing();
   VT.emotes?.render();
   VT.mouthPlace?.render();
   $('#motion').replaceChildren(
@@ -487,6 +491,18 @@ function renderSettings() {
     slider('เงาหน้าม้า', s.bangShade, 0, 1, 0.05, (v) => (s.bangShade = v)),
     slider('จุดหมุนคอ ↔', s.neckX, -0.3, 0.3, 0.01, (v) => { s.neckX = v; rig.head = VT.headFrame(model); }),
     slider('จุดหมุนคอ ↕', s.neckY, -0.4, 0.4, 0.01, (v) => { s.neckY = v; rig.head = VT.headFrame(model); }));
+}
+
+// ปีก: แสดงเมื่อมีชิ้นที่กำหนดเป็นปีก
+function renderWing() {
+  const s = model.settings, group = $('#wingGroup');
+  group.hidden = !model.layers.some((l) => l.part === 'wing');
+  if (group.hidden) return;
+  const fly = el('button', { className: 'wide' + (manual.flap ? ' primary' : ''), textContent: manual.flap ? 'หยุดกระพือแรง' : 'กระพือแรง', onclick: () => { manual.flap = !manual.flap; renderWing(); } });
+  $('#wingBox').replaceChildren(
+    slider('กระพือ น้อย–มาก', s.wingFlap, 0, 1, 0.05, (v) => (s.wingFlap = v)),
+    slider('ช้า–เร็ว', s.wingSpeed, 0.1, 2, 0.05, (v) => (s.wingSpeed = v)), fly,
+    el('p', { className: 'hint', textContent: 'ตั้งเป็นปุ่มลัดได้ที่ อีโมทคีย์ลัด > กระพือปีกแรง · ความนุ่มและแรงแกว่งอยู่ในแท็บฟิสิก' }));
 }
 
 // ตาดำมองได้ไกลแค่ไหน: ระหว่างเลื่อนแถบ ตาจะมองสุดไปทางนั้นให้เห็นผล
@@ -815,6 +831,7 @@ function targetParams(now, dt) {
     t[`curl${side}`] = a[side + 'c'] || 0;
   }
   if (manual.pose === 'wave') { t.armRe += Math.sin(clock * 7) * 0.14; t.armRw = Math.sin(clock * 7 - 0.6) * 0.3; }
+  t.flap = manual.flap ? 1 : 0;
   t.lean = manual.lean + ($('#idle').checked && !source ? Math.sin(clock * 0.8) * 0.08 : 0);
   // กดค้าง Z / C เพื่อขยิบตาซ้าย / ขวา
   if (held.has('KeyZ')) t.eyeL = 0;

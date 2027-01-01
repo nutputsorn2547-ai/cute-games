@@ -12,7 +12,7 @@ VT.neutralParams = () => ({
   angleX: 0, angleY: 0, angleZ: 0, eyeL: 1, eyeR: 1, smileL: 0, smileR: 0,
   gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, grin: 0,
   mouthOpen: 0, mouthForm: 1, mouthO: 0, mouthTilt: 0, mouthCat: 0, posX: 0, posY: 0,
-  irisScale: 1, blush: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
+  irisScale: 1, blush: 0, flap: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
 });
 
 /* ---------- เมทริกซ์ 2 มิติ [a b c d e f] ---------- */
@@ -68,8 +68,25 @@ function findBandCentre(layer, v0, v1) {
   return n ? sx / n / Math.max(1, layer.w - 1) : 0.5;
 }
 
+// แบบเดียวกันแต่เป็นแถบแนวตั้ง [u0, u1]: สีอยู่สูงแค่ไหน
+const columnCentre = (layer, u0, u1) => VT.memo(layer, `column${u0},${u1}`, () => {
+  const { width: w, height: h } = layer.canvas, d = layer.canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  let sy = 0, n = 0;
+  for (let x = Math.floor(u0 * (w - 1)); x <= Math.ceil(u1 * (w - 1)); x++) for (let y = 0; y < h; y++) { const a = d[(y * w + x) * 4 + 3]; sy += a * y; n += a; }
+  return n ? sy / n / Math.max(1, h - 1) : 0.5;
+});
+
 // จุดฟิสิกเริ่มต้น (โคน → ปลาย) ที่ระบบเดาให้
-VT.autoBones = function (layer, segments) {
+VT.autoBones = function (layer, segments, cx = layer.x + layer.dx) {
+  // ปีก: โคนอยู่ขอบด้านที่ติดตัว ไล่ออกไปตามแนวเนื้อปีกจนถึงปลาย
+  if (layer.part === 'wing') {
+    const right = layer.x + layer.dx + layer.w / 2 >= cx, out = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = lerp(0.03, 0.97, i / segments), u = right ? t : 1 - t, half = 0.06;
+      out.push({ u, v: columnCentre(layer, clamp(u - half, 0, 1), clamp(u + half, 0, 1)), w: 1 });
+    }
+    return out;
+  }
   let root, tip;
   const part = layer.part;
   if (part === 'ahoge' || VT.physType(part) === 'ear' || part === 'tail') {
@@ -323,12 +340,13 @@ VT.Rig = class {
       const def = VT.PARTS[layer.part] || VT.PARTS.other;
       const mesh = buildMesh(layer, sticky.has(layer.key));
       const item = { layer, def, mesh, side: VT.sideOf(layer, this.head.cx), alpha: 1 };
+      if (layer.part === 'wing') item.def = this.full ? { ...def, bone: 'chest' } : { ...def, group: 'body' };
       if (VT.isSoft(layer.part)) this.setBones(item);
       if (def.bone === 'finger') item.pivot = VT.layerPoint(layer, bandCentre(layer, 0, 0.2), 0.12);
       return item;
     });
     this.joinEars();
-    for (const it of this.items) if (it.layer.part === 'charm') this.hangOn(it);
+    for (const it of this.items) if (it.layer.part === 'charm') this.hangOn(it); else if (it.layer.part === 'deco') this.stickOn(it);
     const hair = this.items.filter((it) => /^(hair_|ahoge)/.test(it.layer.part));
     const mid = (l) => l.x + l.dx + l.w / 2;
     // ชนิดเดียวกันเรียงซ้ายไปขวาแล้วสลับทิศ (เช่น ผมข้างซ้ายกับขวาสวนกัน)
@@ -666,6 +684,51 @@ VT.Rig = class {
     if (side) item.side = side;
   }
 
+  // เครื่องประดับติดตัว: ดูว่าวางทับชิ้นไหนมากที่สุด แล้วขยับ หมุน ตามชิ้นนั้นทั้งชิ้น
+  stickOn(item) {
+    const order = this.items.indexOf(item), l = item.layer, votes = new Map();
+    const solid = (o) => o !== item && o.layer.visible && o.layer.opacity > 0.1 && !['charm', 'deco'].includes(o.layer.part) && !['static', 'eye', 'mouth'].includes(o.def.group);
+    const under = this.items.slice(0, order).reverse().filter(solid), over = this.items.slice(order + 1).filter(solid);
+    const at = VT.layerPoint(l, 0.5, 0.5), dots = [];
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const q = VT.layerPoint(l, (i + 0.5) / 7, (j + 0.5) / 7); if (VT.hitLayer(l, q.x, q.y)) dots.push(q); }
+    for (const list of [under, over]) {
+      if (votes.size) break;
+      for (const q of dots) { const o = list.find((x) => VT.hitLayer(x.layer, q.x, q.y)); if (o) votes.set(o, (votes.get(o) || 0) + 1); }
+    }
+    const host = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+    item.host = host || null;
+    if (!host) { // ไม่ทับอะไรเลย: ขยับไปกับส่วนที่อยู่ระดับเดียวกัน
+      item.def = at.y < this.head.neckY ? { group: 'head', depth: 0.2 } : this.full ? VT.PARTS[at.y > (this.joints.waist?.y ?? Infinity) ? 'torso_lower' : 'torso_upper'] : VT.PARTS.body;
+      return;
+    }
+    item.side = host.side;
+    // จุดบนชิ้นที่ติดอยู่ แถวใต้เครื่องประดับ ใช้อ่านว่าตรงนั้นเลื่อนและหมุนไปเท่าไร
+    const B = host.mesh.base, size = Math.hypot(item.mesh.x1 - item.mesh.x0, item.mesh.y1 - item.mesh.y0) / 2, all = [];
+    for (let i = 0; i < B.length; i += 2) all.push([Math.hypot(B[i] - at.x, B[i + 1] - at.y), i]);
+    all.sort((a, b) => a[0] - b[0]);
+    const reach = Math.max(size * 0.7, all[Math.min(11, all.length - 1)][0]) * 1.01, near = all.filter(([d]) => d <= reach).map(([d, i]) => [i, 1 - (d / reach) * 0.8]);
+    let n = 0, x = 0, y = 0;
+    for (const [i, w] of near) { n += w; x += B[i] * w; y += B[i + 1] * w; }
+    item.stick = { near, n, x: x / n, y: y / n };
+  }
+
+  followHost(item) {
+    const { near, n, x: cx, y: cy } = item.stick, B = item.host.mesh.base, Q = item.host.mesh.pos, P = item.mesh.pos;
+    let x = 0, y = 0, a = 0, b = 0, q = 0;
+    for (const [i, w] of near) { x += Q[i] * w; y += Q[i + 1] * w; }
+    x /= n; y /= n;
+    for (const [i, w] of near) {
+      const u = B[i] - cx, v = B[i + 1] - cy, s = Q[i] - x, t = Q[i + 1] - y;
+      a += w * (u * s + v * t); b += w * (u * t - v * s); q += w * (u * u + v * v);
+    }
+    a /= q || 1; b /= q || 1;
+    const size = Math.hypot(a, b) || 1, k = clamp(size, 0.8, 1.2) / size;
+    a *= k; b *= k;
+    for (let i = 0; i < P.length; i += 2) { const u = P[i] - cx, v = P[i + 1] - cy; P[i] = x + u * a - v * b; P[i + 1] = y + u * b + v * a; }
+    item.turn = Math.atan2(b, a);
+    item.alpha *= item.host.alpha;
+  }
+
   // หูสัตว์แยกชิ้น: ทุกชิ้นข้างเดียวกันผูกกับกระดูกของชิ้นหลัก จะได้ขยับเป็นหูเดียว
   joinEars() {
     for (const side of ['L', 'R']) {
@@ -690,7 +753,7 @@ VT.Rig = class {
   setBones(item) {
     const { layer } = item;
     const custom = layer.bones && layer.bones.length > 1;
-    const list = custom ? layer.bones : VT.autoBones(layer, this.model.settings.physics[VT.physType(layer.part)].segments);
+    const list = custom ? layer.bones : VT.autoBones(layer, this.model.settings.physics[VT.physType(layer.part)].segments, this.head.cx);
     item.segments = list.length - 1;
     item.bones = list.map((b) => ({ ...VT.layerPoint(layer, b.u, b.v), w: b.w ?? 1 }));
     item.bind = bindBones(item.mesh, item.bones);
@@ -757,6 +820,10 @@ VT.Rig = class {
     a.x = ax; a.y = p.angleY;
 
     this.time += dt;
+    const hard = clamp(p.flap || 0, 0, 1);
+    this.wingBeat = (this.wingBeat || 0) + dt * Math.PI * 2 * s.wingSpeed * lerp(1, 3.2, hard);
+    this.wingPower = lerp(s.wingFlap * 0.42, 0.5 + 0.2 * s.wingFlap, hard);
+    if (this.rawMouth) this.wingPower = 0; // ตอนจัดเลเยอร์/วาด ปีกอยู่ท่าที่วาดมา
     const steps = Math.ceil(dt / (1 / 120)), h = dt / steps;
     for (const item of this.items) {
       if (!item.bones || item.lead) continue;
@@ -768,7 +835,7 @@ VT.Rig = class {
       const ratio = lerp(0.85, 0.22, cfg.bounce);
       // ของห้อยหนักที่ปลาย: สิ่งที่ห้อยอยู่เอียงไปทางไหน ตัวมันยังห้อยดิ่งลง
       const plumb = type === 'charm' ? clamp((item.turn || 0) / (0.55 * Math.max(0.2, cfg.amount)), -7, 7) : null, most = plumb === null ? 1.2 : 7;
-      const rooted = type === 'ahoge' || type === 'ear' || type === 'tail';
+      const rooted = type === 'ahoge' || type === 'ear' || type === 'tail' || type === 'wing';
       for (let n = 0; n < steps; n++) {
         for (let i = 0; i < c.a.length; i++) {
           const ki = stiff * (1 + i * 0.9); // ข้อปลายถี่กว่าข้อโคน กันการสั่นพ้องสะสม
@@ -788,16 +855,35 @@ VT.Rig = class {
     }
   }
 
+  // ปีก: กระพือขึ้นลงจากโคน ปลายตามหลังโคนเป็นคลื่น บวกกับแรงเหวี่ยงตอนตัวขยับ
+  flapWing(item, P) {
+    const B = item.bones, out = B.at(-1).x >= B[0].x ? 1 : -1, amount = this.model.settings.physics.wing.amount;
+    const chain = this.chains[item.layer.id], n = item.segments;
+    const beat = (lag) => { const v = Math.sin(this.wingBeat - lag); return v > 0 ? v : v * 0.55; }; // ยกสูงกว่ากดลง
+    const ang = Array.from({ length: n }, (_, i) => (out * this.wingPower * beat(i * 0.55) * (0.55 + (0.75 * (i + 1)) / n) + chain.a[i] * amount * 0.4) * B[i + 1].w);
+    const fold = 1 - 0.3 * this.wingPower * (1 - Math.cos(this.wingBeat * 2 - 0.5)) * 0.5; // มุมเฉียงเข้าหาคนดู ปีกจึงดูแคบลง
+    this.bendBy(item, P, ang);
+    for (let i = 0; i < P.length; i += 2) P[i] = B[0].x + (P[i] - B[0].x) * ((P[i] - B[0].x) * out > 0 ? fold : 1);
+  }
+
   bend(item, P) {
+    if (item.layer.part === 'wing') return this.flapWing(item, P);
     const B = item.bones, chain = this.chains[(item.lead || item).layer.id];
     const cfg = this.model.settings.physics[VT.physType(item.layer.part)];
-    const ang = [], Q = [{ x: B[0].x, y: B[0].y }];
+    const ang = [];
     for (let i = 0; i < item.segments; i++) {
       const dx = B[i + 1].x - B[i].x, dy = B[i + 1].y - B[i].y;
       const dir = dy >= -0.3 * Math.hypot(dx, dy) ? 1 : -1; // ท่อนที่ชี้ขึ้นต้องกลับทิศ
-      const a = chain.a[i] * cfg.amount * 0.55 * B[i + 1].w * dir;
-      const c = Math.cos(a), s = Math.sin(a);
-      ang.push(a);
+      ang.push(chain.a[i] * cfg.amount * 0.55 * B[i + 1].w * dir);
+    }
+    this.bendBy(item, P, ang);
+  }
+
+  // งอตามมุมของแต่ละท่อน
+  bendBy(item, P, ang) {
+    const B = item.bones, Q = [{ x: B[0].x, y: B[0].y }];
+    for (let i = 0; i < item.segments; i++) {
+      const dx = B[i + 1].x - B[i].x, dy = B[i + 1].y - B[i].y, c = Math.cos(ang[i]), s = Math.sin(ang[i]);
       Q.push({ x: Q[i].x + dx * c + dy * s, y: Q[i].y - dx * s + dy * c });
     }
     for (let v = 0; v < item.bind.length; v++) {
@@ -1170,6 +1256,7 @@ VT.Rig = class {
       if (jawDrop && (part === 'face' || def.group === 'mouth')) {
         for (let i = 1; i < P.length; i += 2) P[i] += jawDrop * clamp((P[i] - jawTop) / (H.ry * 0.6), 0, 1);
       }
+      if (item.stick) item.turn = 0; // ตั้งใหม่ใน followHost
       if (def.group === 'static' || item.alpha <= 0) continue;
 
       if (['head', 'eye', 'mouth', 'hair'].includes(def.group)) {
@@ -1239,7 +1326,7 @@ VT.Rig = class {
       item.mesh.pos.set(item.mesh.base);
       this.report(item.layer.name || item.layer.part, err);
     }
-    for (const [what, run] of [['ผมข้าง', () => this.twistLocks(p)], ['ปรับทรงเอง', () => this.applyShapes(felt)], ['กาว', () => this.applyGlue()]]) try { run(); } catch (err) { this.report(what, err); }
+    for (const [what, run] of [['ผมข้าง', () => this.twistLocks(p)], ['ปรับทรงเอง', () => this.applyShapes(felt)], ['เครื่องประดับ', () => { for (const it of this.items) if (it.stick && it.alpha > 0) this.followHost(it); }], ['กาว', () => this.applyGlue()]]) try { run(); } catch (err) { this.report(what, err); }
     // เงาตกลงล่างเล็กน้อย และเลื่อนสวนทางที่หัน เพราะหน้าม้าลอยอยู่หน้าหน้าผาก
     for (const it of this.casts) {
       const from = it.castOf, P = it.mesh.pos, F = from.mesh.pos, high = from.tuft ? s.tuftLift : 0;

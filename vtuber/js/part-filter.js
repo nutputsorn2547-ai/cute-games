@@ -5,7 +5,7 @@ const VT = window.VT, app = VT.app, el = app.el;
 const box = document.querySelector('#partFilter'), list = document.querySelector('#assignList');
 const CATS = [
   ['hair', 'ผม', (k) => /^hair|^ahoge$/.test(k)], ['eye', 'ตา-คิ้ว', (k) => k === 'brow' || VT.PARTS[k].group === 'eye'], ['mouth', 'ปาก', (k) => VT.PARTS[k].group === 'mouth'],
-  ['ear', 'หู', (k) => /^ear/.test(k)], ['deco', 'หมวก-ของประดับ', (k) => /^(accessory|hat|hat_back|charm)$/.test(k)],
+  ['ear', 'หู', (k) => /^ear/.test(k)], ['deco', 'หมวก-ของประดับ', (k) => /^(accessory|hat|hat_back|charm|deco)$/.test(k)],
   ['body', 'ตัว-แขนขา', (k) => ['limb', 'body', 'neck'].includes(VT.PARTS[k].group)], ['none', 'ยังไม่กำหนด', (k) => k === 'other'], ['face', 'ใบหน้า', () => true],
 ];
 const catOf = (part) => CATS.find(([, , is]) => is(part))[0];
