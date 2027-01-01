@@ -477,6 +477,7 @@ function renderSettings() {
     slider('ตาดำเด้ง', s.irisBounce, 0, 0.15, 0.005, (v) => (s.irisBounce = v)),
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
+  $('#weightBox').replaceChildren(slider('ทิ้งน้ำหนักตามหน้า', s.weight, 0, 2, 0.05, (v) => (s.weight = v)));
   renderGaze();
   renderWing();
   VT.emotes?.render();

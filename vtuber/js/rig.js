@@ -335,6 +335,14 @@ VT.Rig = class {
     this.body = VT.boundsOf(model.layers.filter((l) => l.part === 'body')) || { x: 0, y: this.head.neckY, w: model.width, h: model.height - this.head.neckY };
     this.full = model.layers.some((l) => /^(torso_|thigh|shin|foot)/.test(l.part));
     this.joints = VT.joints(model);
+    // จุดกลางสะโพก และปลายขาแต่ละข้าง (ข้อเท้า ถ้าไม่ได้แยกเท้าใช้ขอบล่างของขา)
+    const legs = ['L', 'R'].map((side) => this.joints[`thigh_${side}`]).filter(Boolean), low = this.joints.waist;
+    this.pelvis = legs.length ? { x: legs.reduce((n, q) => n + q.x, 0) / legs.length, y: legs[0].y } : low || { x: this.head.neckX, y: this.head.neckY };
+    this.soles = {};
+    for (const side of ['L', 'R']) {
+      const leg = VT.boundsOf(model.layers.filter((l) => /^(thigh|shin)$/.test(l.part) && VT.sideOf(l, this.head.cx) === side));
+      this.soles[side] = this.joints[`foot_${side}`] || (leg && { x: leg.x + leg.w / 2, y: leg.y + leg.h });
+    }
     const sticky = new Set((model.settings.glues || []).flatMap((g) => [g.a, g.b]));
     this.items = model.layers.map((layer) => {
       const def = VT.PARTS[layer.part] || VT.PARTS.other;
@@ -1056,17 +1064,23 @@ VT.Rig = class {
   pose(p, shiftX, shiftY, breath) {
     const s = this.model.settings, J = this.joints, H = this.head;
     const M = {};
-    M.hips = this.full ? move(shiftX * 0.25, 0) : move(shiftX, shiftY);
+    const W = this.sway?.x || 0, lag = clamp(this.sway?.v || 0, -4, 4);
+    // ทิ้งน้ำหนัก: สะโพกเลื่อนไปฝั่งที่หัน ข้างที่รับน้ำหนักยกขึ้นเล็กน้อย
+    M.hips = this.full ? mul(move(shiftX * 0.25 + W * H.r * 0.15, Math.abs(W) * H.r * 0.016), rotAt(this.pelvis, -W * 0.03)) : move(shiftX, shiftY);
+    if (this.full) this.plantLegs(M, p, W);
+    const twist = this.full ? W * 0.075 : 0;
     const lean = this.full ? p.lean * 0.16 + p.angleX * 0.012 + p.angleZ * 0.03 * s.tilt : 0;
     const angle = (bone, side) => {
       const sign = side === 'L' ? 1 : -1;
       const q = (name) => p[`arm${side}${name}`] || 0;
-      if (bone === 'waist') return lean * 0.6;
-      if (bone === 'chest') return lean * 0.4;
+      if (bone === 'waist') return lean * 0.6 + twist * 0.6;
+      if (bone === 'chest') return lean * 0.4 + twist * 0.4;
+      // แขนห้อยตามน้ำหนัก: ข้างที่ไม่ได้รับน้ำหนักกางออกนิดหน่อย และแกว่งตามหลังตัว
+      const free = Math.max(0, W * sign), loose = 1 - 0.8 * clamp(Math.abs(q('s')), 0, 1);
       if (bone === 'shoulder') return sign * (q('s') * 0.18 + breath * 0.008);
-      if (bone === 'upperarm') return sign * (q('s') * 2.4 + breath * 0.01);
-      if (bone === 'forearm') return sign * q('e') * 2.3;
-      if (bone === 'hand') return sign * q('w') * 1.1;
+      if (bone === 'upperarm') return sign * (q('s') * 2.4 + breath * 0.01 + free * 0.07 * loose) + (lag * 0.03 - W * 0.025) * loose;
+      if (bone === 'forearm') return sign * (q('e') * 2.3 + free * 0.1 * loose) + lag * 0.02 * loose;
+      if (bone === 'hand') return sign * (q('w') * 1.1 + free * 0.05 * loose) + lag * 0.02 * loose;
       if (bone === 'thigh') return sign * (side === 'L' ? p.legL : p.legR) * 0.5;
       return 0;
     };
@@ -1084,6 +1098,38 @@ VT.Rig = class {
     const nx = chest[0] * H.neckX + chest[2] * H.neckY + chest[4], ny = chest[1] * H.neckX + chest[3] * H.neckY + chest[5];
     const head = this.full ? move(nx - H.neckX + shiftX * 0.75, ny - H.neckY + shiftY) : move(shiftX, shiftY);
     return { get, head };
+  }
+
+  // ขายืนอยู่กับที่: เท้าไม่ไถลตามสะโพก ขาข้างที่ไม่ได้รับน้ำหนักงอเข่าออกเล็กน้อย
+  plantLegs(M, p, W) {
+    const J = this.joints;
+    for (const side of ['L', 'R']) {
+      const hip = J[`thigh_${side}`], end = this.soles[side];
+      if (!hip || !end) continue;
+      const sign = side === 'L' ? 1 : -1, knee = J[`shin_${side}`], stand = rotAt(hip, sign * (side === 'L' ? p.legL : p.legR) * 0.5);
+      const K = knee ? rotAt(knee, -sign * 0.2 * Math.max(0, W * sign)) : null; // ปลายขาหุบเข้า เข่าจึงกางออก
+      const at = (m, q) => ({ x: m[0] * q.x + m[2] * q.y + m[4], y: m[1] * q.x + m[3] * q.y + m[5] });
+      // หมุน (และยืดหดไม่ถึงสองเปอร์เซ็นต์) ให้โคนขาติดสะโพก ปลายขาอยู่ที่เดิม
+      const a = at(M.hips, hip), b = at(stand, end), f = K ? at(K, end) : end;
+      const ux = f.x - hip.x, uy = f.y - hip.y, vx = b.x - a.x, vy = b.y - a.y, d = ux * ux + uy * uy || 1;
+      const c = (ux * vx + uy * vy) / d, s = (ux * vy - uy * vx) / d;
+      const leg = [c, s, -s, c, a.x - c * hip.x + s * hip.y, a.y - s * hip.x - c * hip.y];
+      M[`thigh_${side}`] = leg;
+      M[`shin_${side}`] = K ? mul(leg, K) : leg;
+      if (J[`foot_${side}`]) M[`foot_${side}`] = stand;
+    }
+  }
+
+  // น้ำหนักตัวย้ายตามหน้าแบบหน่วง ๆ: หันก่อน แล้วตัวค่อยตามไป
+  stepSway(dt, p) {
+    const w = (this.sway ||= { x: 0, v: 0 }), s = this.model.settings;
+    if (this.rawMouth) { w.x = w.v = 0; return; }
+    const want = clamp(p.angleX + p.angleZ * 0.45 + p.lean * 0.5, -1.2, 1.2) * s.weight;
+    for (let t = Math.min(dt, 0.1); t > 1e-6; t -= 1 / 120) {
+      const h = Math.min(t, 1 / 120);
+      w.v += (26 * (want - w.x) - 7.5 * w.v) * h;
+      w.x += w.v * h;
+    }
   }
 
   stepBounce(dt, p) {
@@ -1176,6 +1222,7 @@ VT.Rig = class {
     this.dt = dt;
     this.stepPhysics(dt, p);
     this.stepBounce(dt, p);
+    this.stepSway(dt, felt);
     this.stepFlick(dt, p);
     this.stepPuff(dt, p);
     const puffing = Math.abs(this.puff.a) + Math.abs(this.puff.b) + Math.abs(this.puff.c) + Math.abs(this.puff.d) > 0.002;
@@ -1187,7 +1234,7 @@ VT.Rig = class {
     const cr = Math.cos(theta), sr = Math.sin(theta);
     const breath = Math.sin(this.time * 1.9) * s.breath;
     const moveX = p.posX * H.r * 0.5, moveY = p.posY * H.r * 0.35;
-    const bodyShiftX = moveX + p.angleX * H.r * 0.035 + p.angleZ * H.r * 0.03;
+    const bodyShiftX = moveX + p.angleX * H.r * 0.035 + p.angleZ * H.r * 0.03 + (this.full ? 0 : this.sway.x * H.r * 0.06);
     const headBob = -breath * H.r * 0.006 + moveY;
     const bottom = this.body.y + this.body.h;
     const bones = this.pose(p, bodyShiftX, headBob, breath);

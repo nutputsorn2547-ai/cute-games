@@ -35,7 +35,7 @@ VT.defaultSettings = () => ({
     charm:      { segments: 3, softness: 0.6,  bounce: 0.85, amount: 1 },
     wing:       { segments: 3, softness: 0.5,  bounce: 0.5,  amount: 0.6 },
   },
-  wingFlap: 0.35, wingSpeed: 0.5,
+  weight: 1, wingFlap: 0.35, wingSpeed: 0.5,
   wind: 0.15, browThrough: true,
   turnX: 1, turnY: 1, tilt: 1, breath: 1,
   turnL: 1, turnR: 1, turnU: 1, turnD: 1, mouthSmooth: 0.5, jaw: 0.05, sway: 0.35, lidLevel: 0, lidBend: 0.3, lowerFollow: 1, pitchCurve: 0.5, irisBounce: 0.05, gazeL: 1, gazeR: 1, gazeU: 1, gazeD: 1, irisClip: true, lashFlick: 0.1,
