@@ -1344,7 +1344,7 @@ VT.Rig = class {
       }
       if (emoteOnly.has(layer.name) && !this.shown?.has(layer.name)) item.alpha = 0;
       // อ้าปากแล้วคางยืดลง: ส่วนล่าง 30% ของใบหน้า
-      if (jawDrop && (part === 'face' || def.group === 'mouth')) {
+      if (jawDrop && (part === 'face' || part === 'face_item' || def.group === 'mouth')) {
         for (let i = 1; i < P.length; i += 2) P[i] += jawDrop * clamp((P[i] - jawTop) / (H.ry * 0.6), 0, 1);
       }
       if (item.stick) item.turn = 0; // ตั้งใหม่ใน followHost
