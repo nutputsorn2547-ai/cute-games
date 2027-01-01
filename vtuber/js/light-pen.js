@@ -4,7 +4,7 @@
 const VT = window.VT, app = VT.app, el = app.el, clamp = app.clamp, { range, tick, btn, hint } = VT.ui, { state, touch } = VT.lightMap;
 const canvas = el('canvas', { id: 'lightGrip', hidden: true });
 app.canvas.after(canvas);
-const PENS = { add: ['เติมแสง', '#ff0000', '#ffb02e'], cut: ['ลบแสง', '#00ff00', '#3b6cff'], auto: ['คืนเดิม', '#000000', '#888888'] };
+const PENS = { add: ['เติมแสง', '#ff0000', '#ffb02e'], cut: ['ลบแสง', '#00ff00', '#3b6cff'], plain: ['สีเดิม', '#0000ff', '#2fa866'], auto: ['ลบรอยปากกา', '#000000', '#888888'] };
 const pen = { kind: 'add', size: 0.25, soft: 0.6, power: 0.8, veil: true, show: false };
 let on = false, picking = false, raf = 0, part = '', one = 0, work = [], last = null, mouse = null, veil = null, veilAt = '', model = null, held = new Set();
 
@@ -41,7 +41,7 @@ function stop() {
 function keep(list) {
   for (const l of list) {
     const m = state(l), c = m.canvas, d = ctx(c).getImageData(0, 0, c.width, c.height).data;
-    let any = false; for (let i = 0; i < d.length && !any; i += 4) any = d[i] > 3 || d[i + 1] > 3;
+    let any = false; for (let i = 0; i < d.length && !any; i += 4) any = d[i] > 3 || d[i + 1] > 3 || d[i + 2] > 3;
     m.text = any ? c.toDataURL('image/png') : '';
     if (any) l.lightMap = m.text; else delete l.lightMap;
   }
@@ -70,7 +70,7 @@ function blend() {
     const c = w.m.canvas, t = w.tint, h = ctx(t), g = ctx(c);
     h.globalCompositeOperation = 'copy'; h.drawImage(w.stroke, 0, 0);
     h.globalCompositeOperation = 'source-in'; h.fillStyle = PENS[pen.kind][1]; h.fillRect(0, 0, c.width, c.height);
-    g.globalAlpha = 1; g.drawImage(w.base, 0, 0); g.globalAlpha = pen.kind === 'auto' ? 1 : pen.power; g.drawImage(t, 0, 0); g.globalAlpha = 1;
+    g.globalAlpha = 1; g.drawImage(w.base, 0, 0); g.globalAlpha = pen.kind === 'add' ? pen.power : 1; g.drawImage(t, 0, 0); g.globalAlpha = 1;
     touch(w.m); w.dirty = false;
   }
 }
@@ -127,8 +127,8 @@ function makeVeil() {
   }
   if (pen.show) for (const l of list) {
     const m = state(l); if (!m.canvas) continue;
-    const c = m.canvas, d = ctx(c).getImageData(0, 0, c.width, c.height), D = d.data; // ส้ม = เติม ฟ้า = ลบ
-    for (let i = 0; i < D.length; i += 4) { const a = D[i], b = D[i + 1], s = a + b || 1; D[i + 3] = Math.max(a, b); D[i] = (255 * a + 59 * b) / s; D[i + 1] = (150 * a + 108 * b) / s; D[i + 2] = (20 * a + 255 * b) / s; }
+    const c = m.canvas, d = ctx(c).getImageData(0, 0, c.width, c.height), D = d.data; // ส้ม = เติม ฟ้า = ลบ เขียว = สีเดิม
+    for (let i = 0; i < D.length; i += 4) { const a = D[i], b = D[i + 1], n = D[i + 2], s = a + b + n || 1; D[i + 3] = Math.max(a, b, n); D[i] = (255 * a + 59 * b + 47 * n) / s; D[i + 1] = (150 * a + 108 * b + 200 * n) / s; D[i + 2] = (20 * a + 255 * b + 102 * n) / s; }
     const t = VT.makeCanvas(c.width, c.height), h = t.getContext('2d'); h.putImageData(d, 0, 0); h.globalCompositeOperation = 'destination-in'; h.drawImage(l.canvas, 0, 0, c.width, c.height);
     doc(); VT.drawLayer(g, { ...l, canvas: t });
   }
@@ -153,13 +153,14 @@ function controls(box) {
   const which = el('select', {}, ...kinds.map((k) => { const list = all.filter((l) => l.part === k); return el('option', { value: k, textContent: VT.PARTS[k].label + (list.length > 1 ? ` (${list.length} ชิ้น)` : '') + dot(list) }); })); which.value = part; which.onchange = () => choose(which.value); which.setAttribute('aria-label', 'ส่วนที่จะแก้แสง');
   const single = el('select', {}, el('option', { value: 0, textContent: 'ทุกชิ้นของส่วนนี้' }), ...mine.map((l) => el('option', { value: l.id, textContent: l.name + dot([l]) }))); single.value = one; single.onchange = () => choose(part, +single.value); single.setAttribute('aria-label', 'เลือกทีละชิ้น');
   box.replaceChildren(el('fieldset', { id: 'penBox' }, el('legend', { textContent: 'ปากกาแก้แสง' }),
+    tick('ปิดแสงและเงาที่ระบบสร้าง เหลือเฉพาะที่ฉันระบาย', !o.auto, (v) => { VT.light.put('light', { auto: !v }); if (v) pen.kind = 'add'; again(); }),
     el('p', { className: 'lead', textContent: '1. เลือกส่วน' }), which, ...(mine.length > 1 ? [single] : []), btn(picking ? 'แตะส่วนที่ต้องการบนตัวละคร …' : 'จิ้มเลือกบนตัวละคร', () => { picking = !picking; again(); }),
     el('p', { className: 'lead', textContent: '2. ระบาย' }), el('div', { className: 'chips' }, ...Object.entries(PENS).map(([k, [t]]) => chip(t, pen.kind === k, () => { pen.kind = k; picking = false; again(); }))),
-    hint({ add: 'ระบายจุดที่ส่วนนี้ควรโดนแสง', cut: 'ระบายจุดที่แสงเข้าผิด ไม่ควรโดน', auto: 'ลบรอยปากกาตรงนั้น กลับเป็นแสงเดิม' }[pen.kind] + ' · สองนิ้วหรือล้อเมาส์เพื่อซูม'),
-    range('ขนาดปากกา', pen.size, 0.03, 1, 0.01, (v) => { pen.size = v; }), range('ขอบคม–ฟุ้ง', pen.soft, 0, 1, 0.02, (v) => { pen.soft = v; }), ...(pen.kind === 'auto' ? [] : [range('น้ำหนัก เบา–แรง', pen.power, 0.1, 1, 0.02, (v) => { pen.power = v; })]),
+    hint({ add: 'ระบายจุดที่ส่วนนี้ควรโดนแสง', cut: 'ระบายจุดที่แสงเข้าผิด ตรงนั้นจะเหลือแต่เงา', plain: 'ลบทั้งแสงและเงาที่ระบบสร้าง กลับเป็นสีที่วาดมา', auto: 'ลบสิ่งที่ระบายไว้ตรงนั้น กลับเป็นแสงของระบบ' }[pen.kind] + ' · สองนิ้วหรือล้อเมาส์เพื่อซูม'),
+    range('ขนาดปากกา', pen.size, 0.03, 1, 0.01, (v) => { pen.size = v; }), range('ขอบคม–ฟุ้ง', pen.soft, 0, 1, 0.02, (v) => { pen.soft = v; }), ...(pen.kind !== 'add' ? [] : [range('น้ำหนัก เบา–แรง', pen.power, 0.1, 1, 0.02, (v) => { pen.power = v; })]),
     range('แรงแสงที่ระบาย', o.paint, 0, 1.2, 0.02, (v) => VT.light.put('light', { paint: v })),
-    tick('จางส่วนอื่นไว้', pen.veil, (v) => { pen.veil = v; }), tick('โชว์รอยที่ระบาย (ส้ม = เติม ฟ้า = ลบ)', pen.show, (v) => { pen.show = v; }),
-    btn('เอาแสงออกจากส่วนนี้', () => { fill(chosen(), '#00ff00'); pen.kind = 'add'; again(); }), btn('ล้างรอยของส่วนนี้', () => { fill(chosen(), '#000000'); again(); }), btn('ล้างรอยทุกส่วน', () => { fill(app.model.layers.filter((l) => l.lightMap), '#000000'); again(); }),
+    tick('จางส่วนอื่นไว้', pen.veil, (v) => { pen.veil = v; }), tick('โชว์รอยที่ระบาย (ส้ม = เติม ฟ้า = ลบ เขียว = สีเดิม)', pen.show, (v) => { pen.show = v; }),
+    btn('เอาแสงออกจากส่วนนี้', () => { fill(chosen(), '#00ff00'); pen.kind = 'add'; again(); }), btn('ใช้สีเดิมทั้งส่วนนี้ (ไม่มีแสงและเงา)', () => { fill(chosen(), '#0000ff'); pen.kind = 'add'; again(); }), btn('ล้างรอยของส่วนนี้', () => { fill(chosen(), '#000000'); again(); }), btn('ล้างรอยทุกส่วน', () => { fill(app.model.layers.filter((l) => l.lightMap), '#000000'); again(); }),
     btn('เสร็จแล้ว', stop, 'wide primary')));
 }
 VT.lightPen = {

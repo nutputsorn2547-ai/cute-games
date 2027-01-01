@@ -112,7 +112,7 @@ function render() {
         ...(near ? [row('แรงแสง', 'power', 0, 1.6), row('แสงแคบ–กว้าง', 'deep'), row('ขอบมืดน้อย–มาก', 'shade'), el('div', { className: 'tones' }, ink('สีของขอบมืด', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move')] : [
         tick('เพิ่มแสงอีกฝั่ง (สองสี)', o.two, (v) => put('light', { two: v }, true)),
         row('แรงแสง', 'power', 0, 1.6), row('แสงลึกเข้ามา', 'deep'), row('เส้นขอบบาง–หนา', 'size'), row('เงาด้านในอ่อน–เข้ม', 'shade'), el('div', { className: 'tones' }, ink('สีเงาด้านใน', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move'),
-        fold('shade', 'ปรับเพิ่ม', tick('แสงและเงาโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })))]),
+        fold('shade', 'ปรับเพิ่ม', tick('ใช้แสงและเงาที่ระบบสร้าง', o.auto, (v) => put('light', { auto: v })), tick('แสงและเงาโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })))]),
         btn('คืนค่าเดิมของแสงนี้', () => put('light', { ...byId(o.preset).v }, true)),
       ] : []),
       hint('แสงอยู่บนตัวละครเท่านั้น พื้นหลังไม่เปลี่ยน ใช้กับพื้นเขียวได้ · ฉากอยู่ในหมวด “พื้นหลัง”'));
