@@ -18,14 +18,18 @@ function draw(canvas, c, line, flip) {
   const puff = (p0, p1, s) => { const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, dx = p1[0] - p0[0], dy = p1[1] - p0[1]; return [mx + dy * 0.1 * s * (0.3 + c.round), my - dx * 0.1 * s * (0.3 + c.round)]; };
   const turn = Math.sign((b[0] - a[0]) * (t[1] - a[1]) - (b[1] - a[1]) * (t[0] - a[0])) || 1;
   p.moveTo(...a); p.lineTo(...b); p.quadraticCurveTo(...puff(b, t1, turn), ...t1); p.quadraticCurveTo(...t, ...t2); p.quadraticCurveTo(...puff(t2, a, turn), ...a); p.closePath();
-  if (!c.edge) {
-    g.translate(0, 0.07); // พ้นเส้นปาก เส้นจะได้ไม่ขาด
-    // เงาจางรอบเขี้ยวแทนเส้นขอบ เห็นชัดแม้ผิวขาว
-    if (c.shade > 0.01) { g.save(); g.globalAlpha = c.shade; g.shadowColor = '#8a4a58'; g.shadowBlur = 0.15 * k; g.shadowOffsetY = 0.045 * k; g.fillStyle = '#8a4a58'; g.fill(p); g.restore(); }
-  }
+  g.translate(0, 0.05); // พ้นเส้นปาก เส้นจะได้ไม่ขาด
+  // ด้านบนไม่มีเงาและไม่มีเส้น จางหายเข้ากับผิว · ไล่จากขอบบน (0) ไปปลายเขี้ยว (1)
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], ex = b[0] - a[0], ey = b[1] - a[1], e2 = ex * ex + ey * ey || 1, hit = ((t[0] - m[0]) * ex + (t[1] - m[1]) * ey) / e2, foot = [m[0] + ex * hit, m[1] + ey * hit];
+  const fade = (from, to, col) => { const q = g.createLinearGradient(...foot, ...t), n = parseInt(col.slice(1), 16), C = (o) => `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${o})`; for (let n = 0; n <= 6; n++) q.addColorStop(from + (to - from) * n / 6, C(smooth(n / 6))); return q; };
+  const mask = (from, to) => { g.save(); g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade(from, to, '#000000'); g.fillRect(F.x0 - 1, F.y0 - 1, F.x1 - F.x0 + 2, F.y1 - F.y0 + 2); g.restore(); };
+  if (!c.edge && c.shade > 0.01) { g.save(); g.globalAlpha = c.shade; g.shadowColor = '#8a4a58'; g.shadowBlur = 0.15 * k; g.shadowOffsetY = 0.045 * k; g.fillStyle = '#8a4a58'; g.fill(p); g.restore(); mask(0.2, 0.75); }
   g.fillStyle = c.color; g.fill(p);
-  g.save(); g.clip(p); const f = g.createLinearGradient(0, Math.min(a[1], b[1]), 0, t[1]); f.addColorStop(0, `rgba(90,40,60,${c.edge ? 0.28 : 0.2 * c.shade})`); f.addColorStop(0.35, 'rgba(90,40,60,0)'); g.fillStyle = f; g.fillRect(F.x0, F.y0, F.x1 - F.x0, F.y1 - F.y0); g.restore();
-  if (c.edge && c.thick > 0.02) { g.strokeStyle = line; g.lineWidth = 0.13 * c.thick; g.lineJoin = g.lineCap = 'round'; g.stroke(p); }
+  if (c.edge && c.thick > 0.02) {
+    const o = new Path2D(); o.moveTo(...b); o.quadraticCurveTo(...puff(b, t1, turn), ...t1); o.quadraticCurveTo(...t, ...t2); o.quadraticCurveTo(...puff(t2, a, turn), ...a);
+    g.strokeStyle = fade(0.12, 0.5, line); g.lineWidth = 0.13 * c.thick; g.lineJoin = g.lineCap = 'round'; g.stroke(o);
+  }
+  mask(0, 0.3);
   return k;
 }
 const dark = (layer) => VT.memo(layer, 'dark', () => {
