@@ -193,6 +193,22 @@ function isInk(layer) {
   }
   return inkCache.get(layer.canvas);
 }
+// ขนตาล่างมักวาดเส้นบางหรือแปรงนุ่ม ความทึบไม่ถึงเกณฑ์ข้างบน ดูความคมของเส้นแทน (เส้นมีขอบเยอะเมื่อเทียบกับเนื้อสี ส่วนเงาไล่สีแทบไม่มีขอบ)
+const strokeCache = new WeakMap();
+function isLowerInk(layer) {
+  if (isInk(layer)) return true;
+  if (!strokeCache.has(layer.canvas)) {
+    const w = layer.canvas.width, h = layer.canvas.height, d = layer.canvas.getContext('2d').getImageData(0, 0, w, h).data;
+    let edge = 0, sum = 0, x0 = w, x1 = 0;
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const i = (y * w + x) * 4 + 3, a = d[i];
+      if (a > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+      sum += a; edge += Math.hypot(d[i + 4] - a, d[i + w * 4] - a);
+    }
+    strokeCache.set(layer.canvas, sum > 0 && (edge / sum) * (x1 - x0) > 14);
+  }
+  return strokeCache.get(layer.canvas);
+}
 const inkOnly = (layers) => (layers.some(isInk) ? layers.filter(isInk) : layers);
 
 // ขอบล่างของลายเส้น แบ่งเป็นช่องตามแนวนอน (ช่องว่างเติมจากข้าง ๆ แล้วเกลี่ยให้เรียบ)
@@ -331,17 +347,17 @@ VT.Rig = class {
         const lashes = mine('lash');
         e.bottom = edgeOf(mine('eyewhite'), e, 40, e.y + e.h);
         const upper = inkOnly(lashes.filter((l) => !low(l) && (l.w > e.w * 0.3 || l.h > e.h * 0.35)));
-        const lower = inkOnly([...mine('lash_lower'), ...lashes.filter(low)]);
+        const below = [...mine('lash_lower'), ...lashes.filter(low)], lower = below.some(isLowerInk) ? below.filter(isLowerInk) : below;
         e.open = openingOf(mine('eyewhite'), upper, lower);
         // สีฟุ้งใต้ตา (เงา) อยู่กับที่ ไม่ดัดตามขนตา
-        for (const it of this.items) if (it.side === side && (it.layer.part === 'lash' || it.layer.part === 'lash_lower')) it.soft = !isInk(it.layer);
+        for (const it of this.items) if (it.side === side && (it.layer.part === 'lash' || it.layer.part === 'lash_lower')) it.soft = !(isLowerLash(it, e) ? isLowerInk : isInk)(it.layer);
       }
     }
     // ให้ขนตาล่างวาดก่อนขนตาบน ตอนหลับตาขอบบนจะได้ซ่อนอยู่ข้างใต้
     for (const side of ['L', 'R']) {
       const e = this.eyes[side];
       if (!e) continue;
-      const under = this.items.filter((it) => it.side === side && !it.layer.clip && isLowerLash(it, e) && isInk(it.layer));
+      const under = this.items.filter((it) => it.side === side && !it.layer.clip && isLowerLash(it, e) && isLowerInk(it.layer));
       const upperInk = (o) => o.side === side && o.layer.part === 'lash' && !isLowerLash(o, e) && isInk(o.layer);
       const top = this.items.findIndex(upperInk);
       for (const it of under) {

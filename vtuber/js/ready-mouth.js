@@ -121,7 +121,7 @@ function paint(L, c) {
     g.restore();
   }
   g.fillStyle = c.line;
-  const th = 0.075 * c.thick, open = smooth(room / 0.25);
+  const th = 0.042 * c.thick, open = smooth(room / 0.25);
   stroke(g, up, th * lerp(0.95, 1.15, open), lerp(0.35, 0.6, open));
   if (seen > 0) { g.globalAlpha = seen; stroke(g, low, th * 0.8, lerp(0.35, 0.6, open)); g.globalAlpha = 1; }
 }
@@ -216,7 +216,7 @@ VT.readyMouth = {
       const slider = (label, key, min, max, move) => { const i = el('input', { type: 'range', min, max, step: 0.01 }); i.value = c[key]; i.oninput = () => { put({ [key]: +i.value }); if (move) app.rebuildSoon(); }; return el('label', { className: 'slider' }, el('span', { textContent: label }), i); };
       rows.push(el('div', { className: 'ready' }, chips,
         el('div', { className: 'tones' }, color('ลิ้น', 'tongue'), color('ในปาก', 'inside'), color('เส้น', 'line'), color('ฟัน', 'white')),
-        slider('ขนาดปาก', 'size', 0.5, 2, true), slider('เลื่อน ↔', 'x', -0.4, 0.4, true), slider('เลื่อน ↕', 'y', -0.4, 0.4, true), slider('เส้น บาง–หนา', 'thick', 0.4, 2.2),
+        slider('ขนาดปาก', 'size', 0.5, 2, true), slider('เลื่อน ↔', 'x', -0.4, 0.4, true), slider('เลื่อน ↕', 'y', -0.4, 0.4, true), slider('เส้น บาง–หนา', 'thick', 0.3, 3),
         el('button', { className: 'wide', textContent: 'คืนค่าเริ่มต้น', onclick: () => { s.ready = { ...VT.READY, on: true }; app.changed(); app.rebuild(); this.render(); } }),
         el('p', { className: 'hint', textContent: 'ปากที่วาดมาถูกซ่อนไว้ ไม่ได้ลบ เอาติ๊กออกก็กลับมา' })));
     }
