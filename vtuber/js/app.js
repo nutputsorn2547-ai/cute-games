@@ -841,7 +841,7 @@ function targetParams(now, dt) {
   const t = VT.neutralParams();
   clock += dt;
   watchPhone();
-  const shaping = VT.points?.pose?.() || VT.mouthPlace?.pose() || VT.lightPen?.pose();
+  const shaping = VT.points?.pose?.() || VT.mouthPlace?.pose() || VT.lightPen?.pose() || VT.fangTool?.pose();
   if (shaping) { rig.rawMouth = false; return shaping; } // กำลังปรับทรงของช่วงนั้น
   rig.rawMouth = true; // ท่านิ่งให้เห็นชิ้นปากตามที่วาด
   if (tab === 'paint' || VT.points?.editing || VT.transform?.editing) return t; // ท่านิ่งตอนวาดหรือวางจุด

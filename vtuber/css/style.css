@@ -157,7 +157,7 @@ li.layer .clip { display:flex; align-items:center; gap:6px; width:100%; padding-
 li.layer .clip select { flex:1; min-width:0; width:auto; }
 li.layer .clip.on { color:var(--accent); font-weight:600; }
 
-#xform, #mouthGrip, #lightGrip { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
+#xform, #mouthGrip, #lightGrip, #fangGrip { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:move; }
 .xform-stick { position:sticky; top:var(--coach,0px); z-index:2; background:var(--panel); padding:4px 0; }
 li.layer.sel { border-color:#7c3aed; box-shadow:0 0 0 2px #7c3aed55; }
 
@@ -591,3 +591,4 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 .cuts { display:grid; max-height:230px; overflow:auto; } .cuts label { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:13px; cursor:pointer; } .cuts span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cuts small { color:var(--dim); }
 button.danger:not(:disabled) { color:#b3261e; border-color:#e7b9b3; } button.danger:hover:not(:disabled) { background:#fdecea; }
 .cuts canvas { width:30px; height:30px; flex:none; border-radius:6px; background:repeating-conic-gradient(#e9e4ee 0 25%, #fff 0 50%) 0 0/10px 10px; } #cutBox .lead, #cutBox .chips { margin:0; }
+.fang { display:grid; gap:8px; padding-bottom:12px; margin-bottom:10px; border-bottom:1px solid var(--line); } .fang > * { margin:0 !important; } #fangGrip { cursor:grab; }

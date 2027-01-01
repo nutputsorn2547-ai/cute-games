@@ -451,6 +451,7 @@ VT.Rig = class {
     this.prepareIris();
     this.prepareMouth();
     this.prepareTongue();
+    this.prepareFang();
     this.prepareGlue();
     this.prepareShapes();
     for (const side of ['L', 'R']) {
@@ -1316,6 +1317,7 @@ VT.Rig = class {
       const part = layer.part;
 
       if (part === 'tongue_out') this.shapeTongue(item, mouth);
+      else if (part === 'fang') this.shapeFang(item, mouth, p);
       else if (part.startsWith('mp_')) this.shapeMouthPart(item);
       else if (def.group === 'mouth') {
         item.alpha = part === mouth ? 1 : 0;

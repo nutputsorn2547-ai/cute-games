@@ -43,6 +43,7 @@ VT.PARTS = {
   mp_tongue: { label: 'ลิ้น', group: 'mouth', depth: 0.13, color: '#ff8f9c', icon: 'p_tongue' },
   mp_teeth_upper: { label: 'ฟันบน', group: 'mouth', depth: 0.14, color: '#dfe8ff', icon: 'p_teeth_upper' },
   mp_teeth_lower: { label: 'ฟันล่าง', group: 'mouth', depth: 0.14, color: '#dfe8ff', icon: 'p_teeth_lower' },
+  fang:               { label: 'เขี้ยวเล็กที่ปาก',   group: 'mouth', depth: 0.215, color: '#d8c9b8', icon: 'p_teeth_upper' },
   tongue_out: { label: 'ลิ้นแลบ (ส่าย ห่อ ม้วนได้)', group: 'mouth', depth: 0.2, color: '#ff8f9c', icon: 'tongueout' },
   mp_molar_upper: { label: 'ฟันกรามบน (ด้านใน)', group: 'mouth', depth: 0.06, color: '#dfe8ff', icon: 'p_molar_upper' },
   mp_molar_lower: { label: 'ฟันกรามล่าง (ด้านใน)', group: 'mouth', depth: 0.06, color: '#dfe8ff', icon: 'p_molar_lower' },
@@ -196,6 +197,7 @@ VT.matchName = function (raw) {
   // ปากแบบแยกชิ้น
   const below = has(/ล่าง|lower|bottom|下/), above = has(/บน|upper|top|上/), half = below ? 'lower' : 'upper';
   if (has(/ฟัน(?!เฟือง)|teeth|tooth|molar|歯/)) return (has(/กราม|molar|ซี่ด้านใน|ฟันใน|backteeth|奥歯/) ? 'mp_molar_' : 'mp_teeth_') + half;
+  if (has(/เขี้ยวเล็ก|เขี้ยวน่ารัก|เขี้ยวที่ปาก|snaggle|yaeba|cutefang|littlefang|八重歯/)) return 'fang';
   if (has(/ลิ้นแลบ|แลบลิ้น|tongueout|longtongue/)) return 'tongue_out';
   if (has(/ลิ้น(?!ชัก)|tongue|舌/)) return 'mp_tongue';
   if (has(/มุมปาก|mouthcorner|cornermouth|lipcorner|口角/)) return 'mp_corner';

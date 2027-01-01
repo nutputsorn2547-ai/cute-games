@@ -9,7 +9,7 @@ let on = false, round = false, part = 'all', open = 1, raf = 0; // round = ก�
 const id = () => (round ? 'o:' : '') + part;
 
 const LIMIT = { x: [-1, 1], y: [-1, 1], w: [0.2, 3], h: [0.2, 3], r: [-90, 90], d: [0.1, 3] };
-const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && (app.rig.readyItem ? it === app.rig.readyItem : !it.virtual) && it.layer.part !== 'tongue_out');
+const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && (app.rig.readyItem ? it === app.rig.readyItem : !it.virtual) && it.layer.part !== 'tongue_out' && it.layer.part !== 'fang');
 // ชิ้นที่ปรับแยกได้: ปากแยกชิ้นทุกชิ้น หรือภาพปากที่ใช้ตอนอ้า
 const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.readyItem ? false : app.rig.mouthSet ? k.startsWith('mp_') : !round && /_(open|wide)$/.test(k))); };
 // ปากโอที่ยังไม่เคยปรับ เริ่มจากค่าของปากปกติ
@@ -49,6 +49,7 @@ function renderCat() {
 
 function render() {
   if (!app.model) return;
+  VT.fangTool?.render();
   VT.readyMouth?.render();
   renderCat();
   const list = parts();
