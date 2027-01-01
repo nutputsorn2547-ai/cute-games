@@ -905,6 +905,7 @@ VT.Rig = class {
 
   // ปีก: กระพือขึ้นลงจากโคน ปลายตามหลังโคนเป็นคลื่น บวกกับแรงเหวี่ยงตอนตัวขยับ
   flapWing(item, P) {
+    if (VT.lightPen?.on) return; // กำลังระบายแสง: ปีกอยู่นิ่งตามภาพ
     const B = item.bones, out = B.at(-1).x >= B[0].x ? 1 : -1, amount = this.model.settings.physics.wing.amount;
     const chain = this.chains[item.layer.id], n = item.segments;
     const beat = (lag) => { const v = Math.sin(this.wingBeat - lag); return v > 0 ? v : v * 0.55; }; // ยกสูงกว่ากดลง

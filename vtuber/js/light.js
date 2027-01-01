@@ -3,7 +3,7 @@
 // 1) ภาพแบน: แดง=ใบหน้า เขียว=หัวและผม น้ำเงิน=แขน ใช้หาขอบของแต่ละส่วน  2) เบลอสองระดับ  3) รวมขอบแสง เงา ฉาก ลำแสง และละออง
 (() => {
 const VT = window.VT, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-VT.LIGHT = { on: false, preset: '', kind: 'rim', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, power: 0.8, size: 0.3, deep: 0.45, inner: false, face: false, paint: 0.8, shade: 0, shadeColor: '#5a3b6e', move: '' };
+VT.LIGHT = { on: false, preset: '', kind: 'rim', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, power: 0.8, size: 0.5, deep: 0, inner: true, face: true, paint: 0.8, shade: 0.35, shadeColor: '#5a3b6e', move: '' };
 VT.SCENE = { on: false, preset: '', mode: 'scene', x: 0.5, y: 0.6, color: '#ffb45e', color2: '#ff6f91', two: false, sky1: '#ffb98a', sky2: '#8a5a8c', glow: 0.6, rays: 1, rayPower: 0.6, motes: 1, moteCount: 0.5, front: true, move: '' };
 VT.lightOf = (s) => {
   // ไฟล์จากรุ่นแรกที่แสงกับฉากรวมกันอยู่: แยกออกจากกัน
@@ -12,8 +12,6 @@ VT.lightOf = (s) => {
     if (old.back !== 'none' && old.on && !s.scene?.preset) s.scene = { ...Object.fromEntries(Object.keys(VT.SCENE).filter((k) => k in old).map((k) => [k, old[k]])), mode: old.back };
     s.light = Object.fromEntries(Object.keys(VT.LIGHT).filter((k) => k in old).map((k) => [k, old[k]]));
   }
-  // รุ่นก่อนย้อมเงาทั้งตัว: ตัดออก เหลือแสงจากขอบ
-  if (s.light?.on !== undefined && s.light.deep === undefined) s.light = { ...s.light, shade: 0, deep: VT.LIGHT.deep };
   return { ...VT.LIGHT, ...s.light };
 };
 VT.sceneOf = (s) => { VT.lightOf(s); return { ...VT.SCENE, ...s.scene }; };
@@ -25,19 +23,23 @@ uniform vec3 c1, c2, b1, b2, shadeC, sky1, sky2;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float sm(float a,float b,float x){ return smoothstep(a,b,x); }
 vec3 screen(vec3 a, vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }
-// x = เส้นขอบสว่าง  y = แสงที่ไล่จากขอบนอกลึกเข้ามา (ยิ่งใกล้ที่โล่งทางฝั่งแสงยิ่งสว่าง)
-vec2 rim(vec2 dir, vec4 m){
-  float w = mix(.035,.15,size), len = length(dir); vec2 o = dir*w*R/res;
-  vec4 a = texture2D(near0, v+o), t = texture2D(near0, v+o*.45);
+// x = เส้นขอบสว่าง  y = แสงฟุ้งข้างขอบ  z = แสงที่ไล่ลึกเข้ามา
+vec3 rim(vec2 dir, vec4 m){
+  float w = mix(.05,.16,size), len = length(dir); vec2 o = dir*w*R/res, o2 = dir*(.2+.4*size)*R/res;
+  vec4 a = texture2D(near0, v+o), b = texture2D(wide0, v+o2), t = texture2D(near0, v+o*.45);
   float edge = sm(.25,.9,1.-a.a), core = sm(.42,.8,1.-t.a);
   if(inner>.5){ edge = max(edge, max(m.g*sm(.35,.95,1.-a.g)*.75, m.b*sm(.35,.95,1.-a.b)*.6)); core = max(core, m.g*sm(.5,.85,1.-t.g)*.5); }
-  float s=0., n=0., side=clamp(len*1.6,0.,1.); vec2 u = len>.001 ? dir/len : vec2(0.,1.);
-  for(int i=0;i<10;i++){
-    float an=float(i)*.628318; vec2 k=vec2(cos(an),sin(an)); float h=max(dot(k,u),0.), g=mix(1.,h*h*h,side);
-    vec2 e=k*mix(.2,1.5,deep)*R/res;
-    s+=g*((1.-texture2D(wide0,v+e*.3).a)*.5+(1.-texture2D(wide0,v+e*.65).a)*.3+(1.-texture2D(wide0,v+e).a)*.2); n+=g;
+  float z=0.;
+  if(deep>.01 || candle>.5){
+    float s=0., n=0., side=clamp(len*1.6,0.,1.); vec2 u = len>.001 ? dir/len : vec2(0.,1.);
+    for(int i=0;i<10;i++){
+      float an=float(i)*.628318; vec2 k=vec2(cos(an),sin(an)); float h=max(dot(k,u),0.), g=mix(1.,h*h*h,side);
+      vec2 e=k*mix(.2,1.5,deep)*R/res;
+      s+=g*((1.-texture2D(wide0,v+e*.3).a)*.5+(1.-texture2D(wide0,v+e*.65).a)*.3+(1.-texture2D(wide0,v+e).a)*.2); n+=g;
+    }
+    z=sm(.06,.92,s/max(n,.001));
   }
-  return vec2((edge*.65+core*.6)*mix(1.9,1.,clamp(len*1.7,0.,1.)), sm(.06,.92,s/max(n,.001)));
+  return vec3((edge*.65+core*.6)*mix(1.9,1.,clamp(len*1.7,0.,1.)), sm(.15,1.,1.-b.a), z);
 }
 vec3 cRay(vec2 q, vec2 sp){
   float d = length(q-sp);
@@ -69,7 +71,7 @@ void main(){
   vec4 c=texture2D(img,v), m=texture2D(flat0,v), w=texture2D(wide0,v); vec2 q=(v*res-head)/R, sp=B*2.3+vec2(0.,.1);
   vec3 ray = back>.5 ? cRay(q,sp)*rayPower*1.5 : vec3(0.); float d=length(q-sp), sun=exp(-d*d*.16)*.75+exp(-d*d*1.1)*(rays==1?.55+.6*rayPower:.45);
   vec3 x = c.a>.001 ? c.rgb/c.a : vec3(0.); float lum=dot(x,vec3(.3,.59,.11));
-  vec2 r1=rim(L,m), r2 = two>.5 ? rim(vec2(-L.x,L.y*.35),m) : vec2(0.);
+  vec3 r1=rim(L,m), r2 = two>.5 ? rim(vec2(-L.x,L.y*.35),m) : vec3(0.);
   float keep = face>.5 ? 1. : 1.-m.r/max(m.a,.01)*.999; // ใบหน้าไม่โดนย้อม
   // ปากกา: k.x เติม k.y ลบ
   vec2 k = mark>.5 ? clamp(texture2D(mark0,v).rg/max(m.a,.02),0.,1.) : vec2(0.);
@@ -77,16 +79,20 @@ void main(){
   if(candle>.5){
     // แสงใกล้ตัว: ดวงไฟอยู่ข้างหน้า สว่างกลางตัวแล้วมืดลงจนถึงขอบ
     float far=length((q-L*1.9)*vec2(1.,.85)), reach=mix(.55,2.4,deep), g=exp(-far*far/(2.*reach*reach));
-    float lit=clamp(max(g*(1.-.95*rim(vec2(0.),m).y)*(1.-k.y), add),0.,1.);
+    float lit=clamp(max(g*(1.-.95*rim(vec2(0.),m).z)*(1.-k.y), add),0.,1.);
     x *= mix(vec3(1.), shadeC, shade*(1.-sm(0.,.85,lit)));
     x = mix(x, screen(x*mix(vec3(1.),c1,.45), c1*(.18+.44*lum)), lit*clamp(power*.85,0.,1.));
     x = screen(x, c1*lit*lit*max(power-.4,0.)*.3);
-    r1=r2=vec2(0.); add=0.; k=vec2(0.);
+    r1=r2=vec3(0.); add=0.; k=vec2(0.);
   }
   r1*=1.-k.y; r2*=1.-k.y;
   float side = two>.5 ? sm(-.45,.45,dot(q,normalize(L+vec2(.001)))) : 1.;
-  float d1=clamp(max(r1.y*power*.8*keep, add*side),0.,1.), d2=clamp(max(r2.y*power*.65*keep, add*(1.-side)),0.,1.);
-  if(candle<.5) x *= mix(vec3(1.), shadeC, shade*keep*(1.-.6*clamp(d1+d2*.5,0.,1.)));
+  float lay=sm(0.,.3,deep), d1=clamp(max(r1.z*power*.8*keep*lay, add*side),0.,1.), d2=clamp(max(r2.z*power*.65*keep*lay, add*(1.-side)),0.,1.);
+  if(candle<.5){
+    float lift=clamp(r1.y*.7+r2.y*.35+(d1+d2)*.8,0.,1.);
+    x *= mix(vec3(1.), shadeC, shade*mix(.35,1.,keep)*(1.-.6*lift)); // เงาด้านใน
+    x += x*(c1*r1.y+c2*r2.y)*power*.55*mix(.35,1.,keep);
+  }
   // ย้อมด้วยสีแสงแล้วค่อยเติมความสว่าง ชุดสีขาวจะได้เห็นสีแสงด้วย
   x = mix(x, screen(x*mix(vec3(1.),c1,.55), c1*(.3+.4*lum)), d1);
   x = mix(x, screen(x*mix(vec3(1.),c2,.55), c2*(.3+.4*lum)), d2);
@@ -109,25 +115,28 @@ void main(){
   if(back>.5 && motes>0 && front>.5) for(int i=0;i<2;i++){ vec4 t=mote(float(i)); float k=t.a*(motes==2?.3:motes==5?.95:.85); if(motes==5) o=over(vec4(t.rgb*k,k),o); else o=vec4(mix(o.rgb,1.-(1.-o.rgb)*(1.-t.rgb*k),1.),max(o.a,k)); }
   gl_FragColor=vec4(min(o.rgb,vec3(o.a)),o.a);
 }`;
-// แผนที่ปากกาแสง (พิกัดตามภาพตัวละครตอนยืนนิ่ง): แดง = เติมแสง เขียว = ไม่ให้โดนแสง ดำ = ตามแบบที่เลือก
-const MARK_V = 'attribute vec2 p, t, b; uniform vec4 view; uniform vec2 doc; varying vec2 v, m; void main(){ v=t; m=b/doc; gl_Position=vec4(p.x*view.x+view.z, p.y*view.y+view.w, 0., 1.); }';
-const MARK_F = 'precision highp float; varying vec2 v, m; uniform sampler2D s, map; uniform float alpha; void main(){ float a=texture2D(s,v).a*alpha; if(a<.004) discard; vec4 k=texture2D(map,clamp(m,0.,1.)); gl_FragColor=vec4(k.r*a,k.g*a,0.,a); }';
-const live = { text: '', canvas: null, version: 0, loading: '', hold: null };
-VT.lightMark = {
-  live,
-  of(model) {
-    const text = model.settings.lightMask || '';
-    if (live.hold === model) return live.canvas; // กำลังระบายอยู่
+// รอยปากกาแสง เก็บแยกในแต่ละเลเยอร์ตามพิกัดของภาพ: แดง = เติมแสง เขียว = ไม่ให้โดนแสง ดำ = ตามแบบที่เลือก
+const MARK_V = 'attribute vec2 p, t; uniform vec4 view; varying vec2 v; void main(){ v=t; gl_Position=vec4(p.x*view.x+view.z, p.y*view.y+view.w, 0., 1.); }';
+const MARK_F = 'precision highp float; varying vec2 v; uniform sampler2D s, map; uniform float alpha, has; void main(){ float a=texture2D(s,v).a*alpha; if(a<.004) discard; vec4 k=has>.5?texture2D(map,clamp(v,0.,1.)):vec4(0.); gl_FragColor=vec4(k.r*a,k.g*a,0.,a); }';
+const maps = new WeakMap(); // เลเยอร์ → { text, canvas, version, hold }
+let stamp = 0;
+VT.lightMap = {
+  state: (l) => maps.get(l) || (maps.set(l, { text: '', canvas: null, version: 0, hold: false, loading: '' }), maps.get(l)),
+  touch: (m) => { m.version = ++stamp; },
+  of(l) {
+    const text = l.lightMap || '', m = maps.get(l);
+    if (m?.hold) return m; // กำลังระบายอยู่
     if (!text) return null;
-    if (text === live.text) return live.canvas;
-    if (live.loading !== text) {
-      live.loading = text;
+    const t = m || VT.lightMap.state(l);
+    if (t.text === text) return t.canvas ? t : null;
+    if (t.loading !== text) {
+      t.loading = text;
       const i = new Image();
-      i.onload = () => { if (live.loading !== text || live.hold) return; const c = VT.makeCanvas(i.naturalWidth, i.naturalHeight); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); Object.assign(live, { text, canvas: c, version: live.version + 1, loading: '' }); };
-      i.onerror = () => Object.assign(live, { loading: '', text, canvas: null });
+      i.onload = () => { if (t.loading !== text || t.hold) return; const c = VT.makeCanvas(i.naturalWidth, i.naturalHeight); c.getContext('2d', { willReadFrequently: true }).drawImage(i, 0, 0); Object.assign(t, { text, canvas: c, loading: '', version: ++stamp }); };
+      i.onerror = () => Object.assign(t, { loading: '', text, canvas: null });
       i.src = text;
     }
-    return null;
+    return t.canvas ? t : null;
   },
 };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -140,10 +149,10 @@ proto.setup = function () { this.fx = null; setup.call(this); };
 proto.fxSetup = function () {
   const gl = this.gl, make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const link = (fs, names) => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, QUAD)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, fs)); gl.bindAttribLocation(prog, 0, 'p'); gl.linkProgram(prog); return { prog, ...Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
-  const marker = () => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, MARK_V)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, MARK_F)); ['p', 't', 'b'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); return { prog, ...Object.fromEntries(['view', 'doc', 's', 'map', 'alpha'].map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
+  const marker = () => { const prog = gl.createProgram(); gl.attachShader(prog, make(gl.VERTEX_SHADER, MARK_V)); gl.attachShader(prog, make(gl.FRAGMENT_SHADER, MARK_F)); ['p', 't'].forEach((n, i) => gl.bindAttribLocation(prog, i, n)); gl.linkProgram(prog); return { prog, ...Object.fromEntries(['view', 's', 'map', 'alpha', 'has'].map((n) => [n, gl.getUniformLocation(prog, n)])) }; };
   const tex = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
   const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), baseBuf: gl.createBuffer(), map: tex(), mapAt: '', mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
+  this.fx = { blur: link(BLUR, ['s', 'd']), last: link(FINAL, ['img', 'flat0', 'near0', 'wide0', 'res', 'head', 'L', 'B', 'R', 'T', 'mark0', 'mark', 'paint', 'candle', 'deep', 'inner', 'face', 'two', 'bTwo', 'front', 'power', 'size', 'shade', 'back', 'glow', 'rayPower', 'moteCount', 'rays', 'motes', 'c1', 'c2', 'b1', 'b2', 'shadeC', 'sky1', 'sky2']), quad, marker: marker(), maps: new Map(), newTex: tex, mark: { t: tex(), f: gl.createFramebuffer(), d: 2 }, img: tex(), flat: { t: tex(), f: gl.createFramebuffer(), d: 2 }, n0: { t: tex(), f: gl.createFramebuffer(), d: 4 }, n1: { t: tex(), f: gl.createFramebuffer(), d: 4 }, w0: { t: tex(), f: gl.createFramebuffer(), d: 16 }, w1: { t: tex(), f: gl.createFramebuffer(), d: 16 }, size: '' };
   gl.activeTexture(gl.TEXTURE0);
 };
 proto.draw = function (rig, view, highlight) {
@@ -187,24 +196,26 @@ proto.shine = function (rig, view, o, bg) {
     this.drawItem(it, a, 0.004, 1, null, null, plan.clips.get(it));
     shown.push([it, a]);
   }
-  // แผนที่ปากกาแสง เกาะไปกับตัวละครตามจุดเดิมบนภาพ
-  const map = o.on ? VT.lightMark.of(rig.model) : null;
+  // รอยปากกา วาดตามชิ้น ชิ้นหน้าบังรอยของชิ้นหลัง
+  const marked = o.on ? new Map(shown.map(([it]) => [it, VT.lightMap.of(it.layer)]).filter(([, m]) => m)) : new Map(), map = marked.size > 0;
+  if (X.mapsFor !== rig.model) { for (const t of X.maps.values()) gl.deleteTexture(t.tex); X.maps.clear(); X.mapsFor = rig.model; }
   if (map) {
-    const at = `${VT.lightMark.live.version}`;
-    if (X.mapAt !== at) { on(3, X.map); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, map); X.mapAt = at; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, X.mark.f); gl.clear(gl.COLOR_BUFFER_BIT);
-    const K = X.marker; this.use(K); on(3, X.map); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(K.s, 0); gl.uniform1i(K.map, 3);
-    gl.uniform4f(K.view, (2 * view.scale) / W, (-2 * view.scale) / H, (2 * view.x) / W - 1, 1 - (2 * view.y) / H); gl.uniform2f(K.doc, rig.model.width, rig.model.height);
-    gl.enableVertexAttribArray(2);
-    for (const [it, a] of shown) {
-      const r = this.res(it.mesh, it.layer); if (!r.count) continue;
-      gl.bindTexture(gl.TEXTURE_2D, this.texture(it.layer, plan.clips.get(it))); gl.uniform1f(K.alpha, a);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf); gl.bufferData(gl.ARRAY_BUFFER, it.mesh.pos, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, r.uv); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, X.baseBuf); gl.bufferData(gl.ARRAY_BUFFER, it.mesh.base, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, r.idx); gl.drawElements(gl.TRIANGLES, r.count, gl.UNSIGNED_SHORT, 0);
+    for (const m of marked.values()) {
+      let t = X.maps.get(m); if (!t) X.maps.set(m, (t = { tex: X.newTex(), at: -1 }));
+      if (t.at !== m.version) { on(3, t.tex); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.canvas); t.at = m.version; }
     }
-    gl.disableVertexAttribArray(2);
+    on(3, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, X.mark.f); gl.clear(gl.COLOR_BUFFER_BIT);
+    const K = X.marker; this.use(K); gl.uniform1i(K.s, 0); gl.uniform1i(K.map, 3);
+    gl.uniform4f(K.view, (2 * view.scale) / W, (-2 * view.scale) / H, (2 * view.x) / W - 1, 1 - (2 * view.y) / H);
+    for (const [it, a] of shown) {
+      const q = this.res(it.mesh, it.layer), m = marked.get(it); if (!q.count) continue;
+      if (m) on(3, X.maps.get(m).tex);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texture(it.layer, plan.clips.get(it))); gl.uniform1f(K.alpha, a); gl.uniform1f(K.has, m ? 1 : 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuf); gl.bufferData(gl.ARRAY_BUFFER, it.mesh.pos, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, q.uv); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, q.idx); gl.drawElements(gl.TRIANGLES, q.count, gl.UNSIGNED_SHORT, 0);
+    }
   }
   // เบลอ
   gl.disable(gl.BLEND);

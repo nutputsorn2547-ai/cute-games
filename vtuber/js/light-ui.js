@@ -6,7 +6,7 @@ const lightBox = $('#lightBox'), sceneBox = $('#sceneBox');
 // rays: 1 แสงแดด 2 ไฟเวที 3 ม่านออโรรา 4 วงแหวน 5 ใต้น้ำ 6 แสงผ่านหน้าต่าง · motes: 1 ฝุ่น 2 โบเก้ 3 ดาว 4 สะเก็ดไฟ 5 กลีบดอก 6 ฟอง 7 หิมะ
 // แต่ละแบบมีสองส่วนที่เข้าคู่กัน: แสงบนตัว (หมวดแสง) และฉาก (หมวดพื้นหลัง)
 const cut = (v, keys) => Object.fromEntries(Object.keys(keys).filter((k) => k in v).map((k) => [k, v[k]]));
-const P = (id, name, place, v) => { v = { two: false, move: '', ...v }; return { id, name, place, v: { ...cut(v, VT.LIGHT), kind: 'rim', face: false, inner: false, shade: 0, size: v.size * 0.85, deep: 0.45 }, s: cut(v, VT.SCENE) }; };
+const P = (id, name, place, v) => { v = { two: false, move: '', ...v }; return { id, name, place, v: { ...cut(v, VT.LIGHT), kind: 'rim', face: true, inner: true, deep: 0 }, s: cut(v, VT.SCENE) }; };
 // แสงใกล้ตัว: สว่างกลางตัว ขอบมืด
 const N = (id, name, place, v, s) => ({ id, name, place, v: { two: false, size: 0.3, inner: false, face: true, color2: '#ff6f91', ...v, kind: 'near' }, s: { two: false, move: '', ...s } });
 const PRESETS = [
@@ -104,14 +104,14 @@ function render() {
       ...(o.preset ? [tick('เปิดแสงบนตัวละคร', o.on, (v) => put('light', { on: v }, true))] : []),
       grid('name', useLight),
       ...(o.preset && o.on ? [
-        btn(app.model.settings.lightMask ? 'ปากกาแสง (ระบายไว้แล้ว กดเพื่อแก้)' : 'ปากกาแสง: ระบายหรือลบจุดที่โดนแสง', () => VT.lightPen.start(), 'wide primary'),
-        ...(app.model.settings.lightMask ? [row('แรงแสงที่ระบาย', 'paint', 0, 1.2)] : []),
+        btn(VT.lightPen?.used() ? 'ปากกาแก้แสง (ระบายไว้แล้ว กดเพื่อแก้)' : 'ปากกาแก้แสง: เลือกส่วน แล้วระบาย', () => VT.lightPen.start(), 'wide primary'),
+        ...(VT.lightPen?.used() ? [row('แรงแสงที่ระบาย', 'paint', 0, 1.2)] : []),
         el('p', { className: 'lead', textContent: near ? 'ตำแหน่งดวงไฟ' : 'ทิศของแสง' }), dial('light', o, near ? 'ตำแหน่งดวงไฟหน้าตัวละคร' : 'ทิศของแสงบนตัวละคร'), hint(near ? 'ดวงไฟอยู่ข้างหน้า ตรงที่วางจะสว่างที่สุด แล้วค่อย ๆ มืดไปถึงขอบ' : 'ลากดวงไฟไปรอบตัวละคร วางตรงกลางคือแสงจากหลังพอดี'),
         el('div', { className: 'tones' }, ink('สีแสง', 'color'), ...(o.two ? [ink('แสงอีกฝั่ง', 'color2')] : [])),
         ...(near ? [row('แรงแสง', 'power', 0, 1.6), row('แสงแคบ–กว้าง', 'deep'), row('ขอบมืดน้อย–มาก', 'shade'), el('div', { className: 'tones' }, ink('สีของขอบมืด', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move')] : [
         tick('เพิ่มแสงอีกฝั่ง (สองสี)', o.two, (v) => put('light', { two: v }, true)),
-        row('แรงแสง', 'power', 0, 1.6), row('แสงลึกเข้ามา', 'deep'), row('เส้นขอบบาง–หนา', 'size'), pick('การเคลื่อนไหว', MOVES, 'move'),
-        fold('shade', 'แสงด้านในตัวละคร', tick('ให้แสงโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })), row('เงาเข้มบนตัว', 'shade', 0, 0.9), el('div', { className: 'tones' }, ink('สีเงา', 'shadeColor')))]),
+        row('แรงแสง', 'power', 0, 1.6), row('แสงลึกเข้ามา', 'deep'), row('เส้นขอบบาง–หนา', 'size'), row('เงาด้านในอ่อน–เข้ม', 'shade'), el('div', { className: 'tones' }, ink('สีเงาด้านใน', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move'),
+        fold('shade', 'ปรับเพิ่ม', tick('แสงและเงาโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })))]),
         btn('คืนค่าเดิมของแสงนี้', () => put('light', { ...byId(o.preset).v }, true)),
       ] : []),
       hint('แสงอยู่บนตัวละครเท่านั้น พื้นหลังไม่เปลี่ยน ใช้กับพื้นเขียวได้ · ฉากอยู่ในหมวด “พื้นหลัง”'));
