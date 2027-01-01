@@ -5,7 +5,7 @@
 if (window.VT.obsPage || window.claude?.use || !window.isSecureContext || !location.protocol.startsWith('http')) return;
 const VT = window.VT, app = VT.app, el = app.el, phone = VT.phone, $ = (s) => document.querySelector(s);
 const PREFIX = 'vtuber-maker-v1-', ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
-const KEYS = ['lip', 'yaw', 'pitch', 'roll', 'x', 'y', 'blinkL', 'blinkR', 'jaw', 'smile', 'frown', 'pucker', 'gazeX', 'gazeY', 'browL', 'browR', 'anger', 'sadness', 'smirk'];
+const KEYS = ['lip', 'yaw', 'pitch', 'roll', 'x', 'y', 'blinkL', 'blinkR', 'jaw', 'smile', 'frown', 'pucker', 'gazeX', 'gazeY', 'browL', 'browR', 'anger', 'sadness', 'smirk', ...VT.TONGUE_KEYS, 'tongueOk'];
 const LABEL = 'ใช้มือถือเป็นกล้อง (QR)';
 const btn = $('#qrBtn'), box = $('#qrBox');
 const load = (src) => new Promise((ok, fail) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => fail(new Error('โหลดตัวเชื่อมไม่ได้')) })));
@@ -119,7 +119,7 @@ function send() {
     const r = app.faceRaw();
     if (!r && ++quiet % 12 !== 1) return; // ไม่เจอหน้า: บอกเป็นระยะว่ายังเชื่อมอยู่
     if (r) quiet = 0;
-    conn.send({ f: r ? KEYS.map((k) => Math.round((r[k] || 0) * 1e4) / 1e4) : [] });
+    conn.send({ f: r ? KEYS.map((k) => Math.round(((k === 'tongueOk' ? 'tr0' in r : r[k]) || 0) * 1e4) / 1e4) : [] });
   }, 40);
   navigator.wakeLock?.request('screen').then((w) => (wake = w), () => {});
 }

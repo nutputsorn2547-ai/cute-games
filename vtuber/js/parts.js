@@ -70,6 +70,10 @@ VT.PARTS = {
   foot:               { label: 'เท้า / รองเท้า',      group: 'limb', bone: 'foot',     depth: 0, color: '#7fc4d8', icon: 'foot' },
   skirt:              { label: 'กระโปรง / ชายผ้า',    group: 'limb', bone: 'hips',     depth: 0, color: '#ff9fc4', icon: 'skirt' },
   coat:               { label: 'เสื้อคลุม / ผ้าคลุม (ชายพลิ้ว)', group: 'limb', bone: 'chest', depth: 0, color: '#8fb0ff', icon: 'coat' },
+  // เสื้อผ้าฝั่งหลังตัว: วาดไว้หลังคอ/หลังตัว ทำให้ดูสวมอยู่จริง
+  collar_back:        { label: 'ปกเสื้อด้านหลัง (อยู่หลังคอ)', group: 'limb', bone: 'chest', depth: 0, color: '#7f93bd', icon: 'collarb' },
+  cloth_back:         { label: 'เสื้อผ้าด้านหลังตัว / ซับใน (ชายพลิ้ว)', group: 'limb', bone: 'chest', depth: 0, color: '#7f93bd', icon: 'clothb' },
+  sleeve_back:        { label: 'แขนเสื้อด้านใน (อยู่หลังมือ)', group: 'limb', bone: 'forearm', depth: 0, color: '#9d86d6', icon: 'sleeveb' },
   tail:               { label: 'หางสัตว์',          group: 'limb', bone: 'hips',     depth: 0, color: '#ffb25c', icon: 'tail' },
   wing:               { label: 'ปีก (กระพือได้)',     group: 'limb', depth: 0, color: '#a9c8ff', icon: 'wing' },
   body:               { label: 'ลำตัว / เสื้อ / แขน',  group: 'body', depth: 0,     color: '#9aa7c7', icon: 'body' },
@@ -77,14 +81,26 @@ VT.PARTS = {
 };
 
 // ชนิดที่มีฟิสิก
-VT.HAIR_TYPES = ['hair_front', 'hair_side', 'hair_ear', 'hair_back', 'ahoge', 'ear', 'tail', 'skirt', 'charm', 'cord', 'coat', 'wing'];
+VT.HAIR_TYPES = ['hair_front', 'hair_side', 'hair_ear', 'hair_back', 'ahoge', 'ear', 'tail', 'skirt', 'charm', 'cord', 'coat', 'cloth_back', 'wing'];
 // ชิ้นหูแยกใช้ค่าฟิสิกของหู
 // ห้อยจากจุดบนสุด ทิ้งตัวลงตามแรงดึงดูดเสมอ
 VT.isHang = (part) => part === 'charm' || part === 'cord';
+// ผ้าชั้นนอกและผ้าฝั่งหลัง เกาะตัวแต่ไม่ใช่โครงร่างกาย
+VT.OUTER = ['coat', 'collar_back', 'cloth_back', 'sleeve_back'];
+// ต้องอยู่หลังชิ้นไหน (ใช้ย้ายลำดับให้ตอนกำหนดชนิดเอง)
+VT.BEHIND = { collar_back: ['neck', 'torso_upper', 'torso_mid', 'body'], cloth_back: ['neck', 'torso_upper', 'torso_mid', 'torso_lower', 'body', 'thigh', 'shin', 'collar_back'], sleeve_back: ['forearm', 'hand', 'finger'] };
+VT.tuckBehind = (model, layer) => {
+  const L = model.layers, from = L.indexOf(layer), cx = VT.headFrame(model).cx, set = VT.BEHIND[layer.part];
+  if (!set || from < 0) return false;
+  const at = L.findIndex((l) => l !== layer && l.visible && set.includes(l.part) && (layer.part !== 'sleeve_back' || VT.sideOf(l, cx) === VT.sideOf(layer, cx)));
+  if (at < 0 || from < at) return false;
+  L.splice(from, 1); L.splice(at, 0, layer);
+  return true;
+};
 VT.physType = (part) => (part.startsWith('ear_') ? 'ear' : part);
 VT.isSoft = (part) => VT.HAIR_TYPES.includes(VT.physType(part));
 // ชิ้นที่แยกซ้าย-ขวา
-VT.PAIRED = ['mp_corner', 'eyewhite', 'iris', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'hand', 'thigh', 'shin', 'foot', 'charm', 'wing'];
+VT.PAIRED = ['mp_corner', 'eyewhite', 'iris', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'sleeve_back', 'hand', 'thigh', 'shin', 'foot', 'charm', 'wing'];
 
 VT.icon = function (key) {
   const s = (d, extra = '') => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -131,6 +147,9 @@ VT.icon = function (key) {
     charm: '<path d="M20 3v13"/><circle cx="20" cy="20" r="4"/><path d="M16 25l-3 11M20 25v12M24 25l3 11"/>',
     cord: '<path d="M12 4c3 8-4 14 0 22M28 4c-3 8 4 14 0 22"/><path d="M12 26v9M28 26v9" stroke-width="4"/>',
     coat: '<path d="M14 5l-9 29h11l4-22 4 22h11L26 5M14 5l6 7 6-7"/>',
+    collarb: '<path d="M14 36c1-8 1-13 0-17M26 36c-1-8-1-13 0-17" opacity=".3"/><path d="M6 27C7 13 13 7 20 7s13 6 14 20c-4-6-8-9-14-9s-10 3-14 9z" fill="currentColor" fill-opacity=".35"/>',
+    clothb: '<path d="M13 6h14l3 15H10z" opacity=".3"/><path d="M10 21L5 35c9-4 21-4 30 0l-5-14z" fill="currentColor" fill-opacity=".35"/>',
+    sleeveb: '<path d="M15 20v14c0 4 10 4 10 0V20" opacity=".3"/><path d="M12 4L8 20c7 4 17 4 24 0L28 4"/><ellipse cx="20" cy="20" rx="12" ry="4" fill="currentColor" fill-opacity=".35"/>',
     tongueout: '<path d="M6 11c9 4 19 4 28 0"/><path d="M12 14v13c0 10 16 10 16 0V14M20 15v11"/>',
     deco: '<path d="M11 4v32h18V4M11 4l9 9 9-9" opacity=".3"/><path d="M20 15l2.500 5 5.500.8-4 3.900 1 5.500-5-2.600-5 2.600 1-5.500-4-3.900 5.500-.8z" fill="currentColor" fill-opacity=".35"/>',
     wing: '<path d="M5 31C6 16 16 6 35 6c-1 5-3 8-6 10 1 3-2 6-5 7 0 3-3 5-6 5-3 3-8 4-13 3zM12 25c4-5 8-8 14-10"/>',
@@ -200,6 +219,13 @@ VT.matchName = function (raw) {
   if (has(/ขนตาเส้น|เส้นขนตา|lashstrand|lashtip|strandlash/)) return 'lash_strand';
   if (has(/ขนตาล่าง|ใต้ตา|เปลือกตาล่าง|lowerlash|lashlower|bottomlash|lowerlid|undereye/)) return 'lash_lower';
   if (has(/ขนตา|เปลือกตา|เส้นตา|lash|eyelid|eyeline|まつ/)) return 'lash';
+  // เสื้อผ้าฝั่งหลังตัว ต้องมาก่อนคำว่า คอ แขน เสื้อ
+  if (!has(/ผม|hair|หมวก|hat|กระเป๋า|髪/)) {
+    const rear = has(/ด้านหลัง|หลัง|ด้านใน|ซับใน|ข้างใน|back(?!ground|pack)|behind|inner|inside|lining/);
+    if (rear && has(/ปก|คอเสื้อ|collar|neckline/)) return 'collar_back';
+    if (rear && has(/แขนเสื้อ|ปลายแขน|sleeve|cuff/)) return 'sleeve_back';
+    if (rear && !has(/คลุม|โค้[ทต]|แจ[็๊]?[คก]เก็ต|กระโปรง|skirt|coat|cape|cloak/) && has(/เสื้อ|ชุด|ซับใน|shirt|dress|cloth|outfit|lining|jacket|uniform/)) return 'cloth_back';
+  }
   if (has(/อาโฮ|ahoge|ผมชี้|アホ毛/)) return 'ahoge';
   if (has(/ผมหน้า|หน้าม้า|bang|fronthair|hairfront|fringe|前髪/)) return 'hair_front';
   if (has(/ผมข้าง|จอน|sidehair|hairside|横髪/)) return 'hair_side';

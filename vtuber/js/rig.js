@@ -96,7 +96,7 @@ VT.autoBones = function (layer, segments, cx = layer.x + layer.dx) {
     if (part === 'cord') { // เชือก: จุดไล่ตามเส้นที่วาดจริง โค้งมาก็แกว่งตามโค้ง
       return Array.from({ length: segments + 1 }, (_, i) => { const v = lerp(0.02, 0.98, i / segments); return { u: bandCentre(layer, clamp(v - 0.03, 0, 1), clamp(v + 0.03, 0, 1)), v, w: 1 }; });
     }
-    const t0 = part === 'coat' ? 0.3 : part === 'hair_front' ? 0.3 : part === 'hair_back' ? 0.35 : part === 'skirt' ? 0.08 : part === 'charm' ? 0.03 : 0.18;
+    const t0 = part === 'coat' ? 0.3 : part === 'cloth_back' ? 0.4 : part === 'hair_front' ? 0.3 : part === 'hair_back' ? 0.35 : part === 'skirt' ? 0.08 : part === 'charm' ? 0.03 : 0.18;
     root = { u: part === 'charm' ? bandCentre(layer, 0, 0.06) : 0.5, v: t0 }; // ของห้อย: ห้อยจากจุดบนสุดของภาพ
     tip = { u: part === 'charm' ? bandCentre(layer, 0.94, 1) : 0.5, v: 1 };
   }
@@ -160,7 +160,7 @@ VT.joints = function (model) {
   const groups = {};
   for (const l of model.layers) {
     const bone = (VT.PARTS[l.part] || {}).bone;
-    if (!bone || bone === 'finger' || bone === 'hips') continue;
+    if (!bone || bone === 'finger' || bone === 'hips' || VT.OUTER.includes(l.part)) continue; // ผ้าคลุมและผ้าฝั่งหลังไม่ใช่ตัวบอกข้อต่อ
     const key = SIDED.includes(bone) ? `${bone}_${VT.sideOf(l, head.cx)}` : bone;
     if (!groups[key] || l.w * l.h > groups[key].w * groups[key].h) groups[key] = l;
   }
@@ -384,7 +384,10 @@ VT.Rig = class {
       const mesh = buildMesh(layer, sticky.has(layer.key));
       const item = { layer, def, mesh, side: VT.sideOf(layer, this.head.cx), alpha: 1 };
       if (layer.part === 'wing') item.def = this.full ? { ...def, bone: 'chest' } : { ...def, group: 'body' };
-      if (layer.part === 'coat' && !this.full) item.def = { ...def, group: 'body' };
+      if (VT.OUTER.includes(layer.part)) {
+        if (!this.full && (def.bone !== 'forearm' || !model.layers.some((l) => l.part === 'forearm'))) item.def = { ...def, group: 'body' };
+        else if (layer.part === 'cloth_back' && this.joints.waist && (mesh.y0 + mesh.y1) / 2 > this.joints.waist.y) item.def = { ...def, bone: 'hips' };
+      }
       if (VT.isSoft(layer.part)) this.setBones(item);
       if (def.bone === 'finger') item.pivot = VT.layerPoint(layer, bandCentre(layer, 0, 0.2), 0.12);
       return item;
@@ -1409,6 +1412,11 @@ VT.Rig = class {
           P[i] = x + bodyShiftX * clamp((bottom - y) / Math.max(1, bottom - H.neckY), 0, 1);
           P[i + 1] = y + moveY - breath * H.r * 0.012 * clamp((bottom - y) / Math.max(1, this.body.h), 0, 1);
         }
+      }
+      // ปกหลังคออยู่ลึกกว่าคอ: ขอบบนเลื่อนสวนทางที่หันนิดหน่อย ส่วนฐานติดเสื้อ
+      if (part === 'collar_back') {
+        const h = Math.max(1, mesh.y1 - mesh.y0), B = mesh.base;
+        for (let i = 0; i < P.length; i += 2) { const k = clamp((mesh.y1 - B[i + 1]) / h, 0, 1) * H.r; P[i] -= syaw * 0.05 * k; P[i + 1] += sp * 0.05 * k; }
       }
     } catch (err) {
       item.mesh.pos.set(item.mesh.base);

@@ -34,6 +34,7 @@ VT.defaultSettings = () => ({
     skirt:      { segments: 2, softness: 0.5,  bounce: 0.5,  amount: 0.5 },
     charm:      { segments: 3, softness: 0.6,  bounce: 0.85, amount: 1 },
     cord:       { segments: 4, softness: 0.75, bounce: 0.7,  amount: 1 },
+    cloth_back: { segments: 3, softness: 0.55, bounce: 0.4, amount: 0.45 },
     coat:       { segments: 4, softness: 0.65, bounce: 0.45, amount: 0.6 },
     wing:       { segments: 3, softness: 0.5,  bounce: 0.5,  amount: 0.6 },
   },

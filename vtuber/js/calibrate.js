@@ -91,6 +91,7 @@ function render() {
 }
 
 VT.faceCalib = {
+  beep,
   options: () => state,
   // แถบแสดงค่าที่จับได้ จะได้เห็นว่าปรับพอหรือยัง
   show(p) {

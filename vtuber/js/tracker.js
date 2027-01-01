@@ -134,6 +134,7 @@ VT.Tracker = class {
     if (!res.faceBlendshapes?.length || !res.facialTransformationMatrixes?.length) return;
     const blend = Object.fromEntries(res.faceBlendshapes[0].categories.map((c) => [c.categoryName, c.score]));
     this.raw = VT.rawFromFace(blend, res.facialTransformationMatrixes[0].data, res.faceLandmarks?.[0], this.video.videoWidth / this.video.videoHeight || undefined);
+    if (res.faceLandmarks?.[0] && (VT.tongueCam?.want || VT.app?.camOnly)) try { Object.assign(this.raw, VT.tongueCam.read(this.video, res.faceLandmarks[0]) || { tongueOk: 0 }); } catch (err) { console.error(err); }
     this.lastSeen = now;
   }
 

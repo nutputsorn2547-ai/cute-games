@@ -313,11 +313,14 @@ function renderLists() {
 function assign(layer, part) { assignMany([layer], part); }
 function assignMany(list, part) {
   for (const l of list) l.part = part;
-  const split = VT.splitPairs(model);
+  const split = VT.splitPairs(model), names = new Set(list.map((l) => l.name));
+  // ผ้าฝั่งหลังต้องอยู่หลังคอ/ตัว/มือ ถ้าวางไว้ข้างหน้าให้ย้ายลงไปเอง
+  const tucked = VT.BEHIND[part] && model.layers.filter((l) => l.part === part && (list.includes(l) || names.has(l.name) || split)).filter((l) => VT.tuckBehind(model, l)).length;
   rebuild();
   renderLists();
   changed();
-  if (split) status('เลเยอร์นี้มีสองข้าง ระบบแยกซ้าย-ขวาให้แล้ว');
+  if (tucked) status(part === 'collar_back' ? 'ย้ายปกไปไว้หลังคอให้แล้ว' : part === 'sleeve_back' ? 'ย้ายไปไว้หลังมือให้แล้ว' : 'ย้ายไปไว้หลังตัวให้แล้ว', 4000);
+  else if (split) status('เลเยอร์นี้มีสองข้าง ระบบแยกซ้าย-ขวาให้แล้ว');
 }
 
 function renderPalette() {

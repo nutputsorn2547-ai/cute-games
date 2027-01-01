@@ -270,4 +270,5 @@ $('#tabs').addEventListener('click', showGuide);
 
 (VT.extras ||= []).push(renderTongue);
 renderTongue(); renderMic(); renderBack(); renderCap();
+if (!VT.obsPage) VT.tongueCam.mount();
 })();

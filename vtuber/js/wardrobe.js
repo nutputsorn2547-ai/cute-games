@@ -4,11 +4,11 @@
 const VT = window.VT, app = VT.app, el = app.el, { btn, hint, range } = VT.ui, box = document.querySelector('#wearBox');
 const KINDS = {
   hair: { label: 'ผม', one: true, is: (p) => /^(hair_|ahoge$)/.test(p) },
-  cloth: { label: 'ชุด', one: true, is: (p) => /^(torso_|body$|shoulder|upperarm|forearm|skirt|coat|thigh|shin|foot)/.test(p) },
+  cloth: { label: 'ชุด', one: true, is: (p) => /^(torso_|body$|shoulder|upperarm|forearm|skirt|coat|collar_back|cloth_back|sleeve_back|thigh|shin|foot)/.test(p) },
   item: { label: 'ของ', one: false, is: (p) => /^(accessory|hat|hat_back|charm|cord|deco|wing)$/.test(p) },
 };
 // ลำดับจากหลังไปหน้า ใช้หาที่แทรกเมื่อยังไม่มีชิ้นชนิดนั้น
-const ORDER = ['wing', 'tail', 'hat_back', 'hair_back', 'thigh', 'shin', 'foot', 'torso_lower', 'neck', 'torso_mid', 'torso_upper', 'body', 'skirt', 'upperarm', 'forearm', 'hand', 'finger', 'shoulder', 'coat', 'deco', 'cord', 'hair_ear', 'ear', 'face', 'hair_side', 'hair_front', 'ahoge', 'accessory', 'hat', 'charm'];
+const ORDER = ['wing', 'tail', 'hat_back', 'hair_back', 'cloth_back', 'collar_back', 'thigh', 'shin', 'foot', 'torso_lower', 'neck', 'torso_mid', 'torso_upper', 'body', 'skirt', 'upperarm', 'sleeve_back', 'forearm', 'hand', 'finger', 'shoulder', 'coat', 'deco', 'cord', 'hair_ear', 'ear', 'face', 'hair_side', 'hair_front', 'ahoge', 'accessory', 'hat', 'charm'];
 const state = () => { const s = app.model.settings; if (!s.wear?.items) s.wear = { items: [], on: {} }; return s.wear; };
 const keyOf = (l) => VT.layerKey(l);
 const layersOf = (it) => app.model.layers.filter((l) => l.key && it.layers.includes(l.key));
