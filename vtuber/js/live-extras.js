@@ -207,9 +207,12 @@ async function photo() {
   if (!app.model || app.renderer.lost) return;
   const c = app.canvas, old = [c.width, c.height], r = crop(), k = clamp(2400 / Math.max(...old), 1, 3), v = app.view, big = { scale: v.scale * k, x: v.x * k, y: v.y * k };
   const out = VT.makeCanvas(old[0] * k * r.w, old[1] * k * r.h), g = out.getContext('2d');
+  const clear = cap.clear || app.model.settings.bg === 'transparent' && pic.hidden;
+  app.renderer.noScene = cap.clear; // ขอรูปพื้นใส: ไม่วาดฉากแสงทึบ
   c.width = Math.round(old[0] * k); c.height = Math.round(old[1] * k);
   for (let i = 0; i < 20; i++) app.renderer.draw(app.rig, big, null); // ให้รูปละเอียดขึ้นครบทุกชิ้นก่อน
-  compose(g, out.width, out.height, r, cap.clear || app.model.settings.bg === 'transparent' && pic.hidden);
+  compose(g, out.width, out.height, r, clear);
+  app.renderer.noScene = false;
   [c.width, c.height] = old; app.renderer.draw(app.rig, v, null);
   const blob = await new Promise((ok) => out.toBlob(ok, 'image/png'));
   show(blob, `vtuber-${stamp()}.png`, 'image');

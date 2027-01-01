@@ -520,3 +520,10 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 .wears button.on { border-color:var(--accent); background:var(--tint); }
 .wears img { width:60px; height:60px; object-fit:contain; }
 .propedit { display:grid; gap:8px; margin:8px 0 12px; }
+.lights { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); }
+.lights img { width:100%; height:auto; aspect-ratio:1; object-fit:cover; border-radius:8px; background:var(--soft); }
+.sunpad { position:relative; width:170px; height:170px; margin:4px auto 8px; border-radius:50%; border:1px solid var(--line); background:radial-gradient(circle at 50% 50%, var(--soft) 0 24%, transparent 24.5%), repeating-radial-gradient(circle at 50% 50%, transparent 0 32px, var(--line) 32px 33px); touch-action:none; cursor:grab; }
+.sunpad:active { cursor:grabbing; }
+.sunpad { user-select:none; -webkit-user-select:none; }
+.sunpad span { position:absolute; inset:0; display:grid; place-items:center; font-size:12px; pointer-events:none; }
+.sunpad i { position:absolute; width:28px; height:28px; margin:-14px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1.5px var(--text), 0 2px 8px #0004; pointer-events:none; }

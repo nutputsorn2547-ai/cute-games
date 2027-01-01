@@ -388,7 +388,7 @@ c.rgb=mix(c.rgb, under.rgb*c.a, smoothstep(0.35,0.65,w.y)*under.a); c.rgb=min(c.
     this.maskOn = 0;
     if (!rig) return;
     this.scale = view.scale;
-    this.swaps = 0;
+    this.swaps = this.hold ? 9 : 0; // กำลังวาดภาพตัวอย่างเล็ก ไม่ต้องเปลี่ยนรูปบนการ์ดจอ
     this.tint = [0.45, 0.35, 1];
     for (const u of [this.plain, this.mixer]) { this.use(u); gl.uniform4f(u.view, (2 * view.scale) / W, (-2 * view.scale) / H, (2 * view.x) / W - 1, 1 - (2 * view.y) / H); }
     const byId = new Map(rig.items.map((i) => [i.layer.id, i]));
