@@ -136,6 +136,7 @@ VT.Renderer = class {
 
   // ช่อง mesh ที่ภาพโปร่งใสทั้งช่องไม่ต้องวาด (ผมยาว ชุด มักมีที่ว่างเยอะ)
   solidIdx(mesh, layer) {
+    if (layer.live) return mesh.idx; // ภาพที่วาดใหม่ตลอด ช่องว่างเปลี่ยนไปเรื่อย ๆ
     const w = layer.canvas.width, h = layer.canvas.height, B = 8, W = Math.ceil(w / B), H = Math.ceil(h / B);
     const block = VT.memo(layer, 'blocks', () => {
       const d = layer.canvas.getContext('2d').getImageData(0, 0, w, h).data, out = new Uint8Array(W * H);

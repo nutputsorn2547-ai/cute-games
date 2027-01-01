@@ -483,3 +483,8 @@ body.clean #donateBtn, #stage.painting #donateBtn, body.campage #donateBtn { dis
   .g-card { grid-template-columns:104px minmax(0,1fr); }
   .g-card img { width:104px; height:104px; } .g-face img { height:74px; }
 }
+/* ปากสำเร็จรูป */
+.tones { display:flex; flex-wrap:wrap; gap:8px 14px; margin:8px 0; }
+.tone { display:flex; align-items:center; gap:6px; font-size:12.5px; cursor:pointer; }
+.tone input { width:32px; height:32px; padding:2px; border:1px solid var(--line, #dccabb); border-radius:8px; background:#fff; cursor:pointer; }
+.ready .chips .hint { margin:0 4px 0 0; }

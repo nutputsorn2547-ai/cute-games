@@ -9,9 +9,9 @@ let on = false, round = false, part = 'all', open = 1, raf = 0; // round = ก�
 const id = () => (round ? 'o:' : '') + part;
 
 const LIMIT = { x: [-1, 1], y: [-1, 1], w: [0.2, 3], h: [0.2, 3], r: [-90, 90], d: [0.1, 3] };
-const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && !it.virtual);
+const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && (app.rig.readyItem ? it === app.rig.readyItem : !it.virtual));
 // ชิ้นที่ปรับแยกได้: ปากแยกชิ้นทุกชิ้น หรือภาพปากที่ใช้ตอนอ้า
-const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.mouthSet ? k.startsWith('mp_') : !round && /_(open|wide)$/.test(k))); };
+const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.readyItem ? false : app.rig.mouthSet ? k.startsWith('mp_') : !round && /_(open|wide)$/.test(k))); };
 // ปากโอที่ยังไม่เคยปรับ เริ่มจากค่าของปากปกติ
 const get = (p = part) => { const all = app.model.settings.mouthAt || {}; return { ...VT.MOUTH_AT, ...((round && all['o:' + p]) || all[p]) }; };
 function put(v) {
@@ -49,6 +49,7 @@ function renderCat() {
 
 function render() {
   if (!app.model) return;
+  VT.readyMouth?.render();
   renderCat();
   const list = parts();
   if (!items().length) { on = false; canvas.hidden = true; return box.replaceChildren(); }
@@ -86,7 +87,9 @@ function frame() {
   for (const it of app.rig.items) {
     if (it.def.group !== 'mouth' || it.alpha <= 0.05 || (part === 'all' ? /teeth|molar|tongue/.test(it.layer.part) : it.layer.part !== part)) continue;
     const P = it.mesh.pos;
-    for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+    for (let i = 0; i < P.length; i += 2) {
+      if (it.tight && !it.tight(i)) continue;
+      x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
   }
   if (x0 > x1) return null;
   const v = app.view, pad = 6 * dpr(), a = { x: x0 * v.scale + v.x - pad, y: y0 * v.scale + v.y - pad }, b = { x: x1 * v.scale + v.x + pad, y: y1 * v.scale + v.y + pad };

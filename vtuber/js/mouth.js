@@ -40,6 +40,8 @@ function profile(layer) {
   return { box, cx: box.x + box.w / 2, top: curve(top), bottom: curve(bottom), mid: curve(mid) };
 }
 
+Object.assign(VT, { mouthProfile: profile, mouthLift: lift, mouthOmega: omega });
+
 Object.assign(VT.Rig.prototype, {
   prepareMouth() {
     this.mouthSet = null;
