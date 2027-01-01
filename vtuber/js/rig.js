@@ -430,6 +430,12 @@ VT.Rig = class {
         const first = this.items.findIndex(upperInk);
         if (top >= 0 && at > first) { this.items.splice(at, 1); this.items.splice(first, 0, it); }
       }
+      // ขนตาล่างต้องอยู่หน้าตาขาวเสมอ ไม่งั้นครึ่งบนของเส้นหรือลายจะหายไปหลังตาขาว
+      const inEye = (o) => o.side === side && ['eyewhite', 'iris', 'eye_shine'].includes(o.layer.part);
+      for (const it of under) {
+        const at = this.items.indexOf(it), white = this.items.findLastIndex((o) => o.side === side && o.layer.part === 'eyewhite');
+        if (white > at) { const last = this.items.findLastIndex(inEye); this.items.splice(at, 1); this.items.splice(last, 0, it); }
+      }
     }
     for (const it of this.items) {
       const e = it.layer.part === 'lash_strand' && this.eyes[it.side];

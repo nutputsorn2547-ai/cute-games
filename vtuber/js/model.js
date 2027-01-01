@@ -243,6 +243,30 @@ VT.splitAt = function (model, list, x) {
   model.layers = out;
   return halves.size;
 };
+// ก๊อปตา-คิ้วข้างหนึ่งไปอีกข้างแบบกระจก โดยใช้เส้นตั้งที่ x เป็นกระจก · อีกข้างของเดิมถูกแทนที่
+VT.mirrorEyes = function (model, x, side, keepShine = true) {
+  VT.splitAt(model, model.layers.filter((l) => VT.isFacePair(l.part)), x);
+  const mid = (l) => VT.layerPoint(l, 0.5, 0.5), sideNow = (l) => (mid(l).x < x ? 'L' : 'R'), other = side === 'L' ? 'ขวา' : 'ซ้าย', mine = side === 'L' ? 'ซ้าย' : 'ขวา';
+  const from = model.layers.filter((l) => VT.isFacePair(l.part) && sideNow(l) === side);
+  if (!from.length) return 0;
+  const gone = new Set(model.layers.filter((l) => VT.isFacePair(l.part) && sideNow(l) !== side)), twin = new Map(), plain = (n) => n.replace(/[\s_-]*(ซ้าย|ขวา|left|right|[LR])\s*$/i, '').trim() || n;
+  const white = from.filter((l) => l.part === 'eyewhite' || l.part === 'iris').sort((a, b) => b.w * b.h - a.w * a.h)[0], eye = white && mid(white);
+  for (const l of from) {
+    const { id, name, canvas, dx, dy, version, key, lightMap, bones, shapes, ...rest } = l, keep = keepShine && l.part === 'eye_shine' && eye;
+    const c = VT.layerCanvas(canvas.width, canvas.height), g = c.getContext('2d');
+    if (!keep) { g.translate(canvas.width, 0); g.scale(-1, 1); }
+    g.drawImage(canvas, 0, 0);
+    // ประกายตา: แสงมาทางเดียวกันทั้งสองข้าง จึงเลื่อนไปเฉย ๆ ไม่กลับด้าน
+    const p = mid(l), to = keep ? p.x + 2 * (x - eye.x) : 2 * x - p.x;
+    const copy = { ...structuredClone(rest), id: VT.newId(), name: `${plain(name)} ${other}`, canvas: c, version: 0, dx: to - l.x - l.w / 2, dy };
+    if (!keep && l.rot) copy.rot = -l.rot;
+    twin.set(l.id, copy); l.name = `${plain(name)} ${mine}`;
+  }
+  for (const copy of twin.values()) if (twin.has(copy.clip)) copy.clip = twin.get(copy.clip).id;
+  for (const l of model.layers) if (gone.has(model.layers.find((o) => o.id === l.clip)) && !gone.has(l)) l.clip = null;
+  model.layers = model.layers.filter((l) => !gone.has(l)).flatMap((l) => (twin.has(l.id) ? [l, twin.get(l.id)] : [l]));
+  return from.length;
+};
 VT.isFacePair = (part) => part === 'brow' || (VT.PARTS[part].group === 'eye' && VT.PAIRED.includes(part));
 
 // ถ้าเลเยอร์ตา/คิ้ว/หู มีทั้งสองข้างในเลเยอร์เดียว ให้แยกเป็นซ้าย-ขวา
