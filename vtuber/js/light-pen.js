@@ -16,7 +16,7 @@ const layers = () => app.model.layers.filter(usable);
 const target = () => (pen.all[pen.kind] ? layers() : chosen());
 const chosen = () => layers().filter((l) => l.part === part && (!one || l.id === one));
 function hold(l) {
-  const m = state(l), c = l.canvas, k = Math.min(1, 384 / Math.max(c.width, c.height)), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
+  const m = state(l), c = l.canvas, k = Math.min(1, 640 / Math.max(c.width, c.height)), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
   if (m.hold) return m;
   const n = VT.makeCanvas(w, h), g = ctx(n); g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
   const text = l.lightMap || '';
@@ -61,7 +61,9 @@ function dab(p, force) {
     const { u, v } = VT.layerUV(w.l, p.x, p.y), W = w.m.canvas.width, H = w.m.canvas.height, r = Math.max(0.8, (R * W) / (w.l.w * w.l.scale)), x = u * W, y = v * H;
     if (x < -r || y < -r || x > W + r || y > H + r) continue;
     const g = ctx(w.stroke), f = g.createRadialGradient(x, y, 0, x, y, r);
-    f.addColorStop(0, '#fff'); f.addColorStop(clamp(1 - pen.soft, 0, 0.98), '#fff'); f.addColorStop(1, '#fff0');
+    // ไล่ขอบแบบโค้งนุ่ม และทับกันด้วยค่ามากสุด รอยลากจะไม่เป็นริ้ว
+    const from = clamp(1 - pen.soft, 0, 0.96); f.addColorStop(0, '#fff');
+    for (let i = 0; i <= 8; i++) { const t = i / 8, c = Math.round(255 * (1 - t * t * (3 - 2 * t))); f.addColorStop(from + (1 - from) * t, `rgb(${c},${c},${c})`); }
     g.globalCompositeOperation = 'lighten'; g.fillStyle = f; g.fillRect(x - r, y - r, r * 2, r * 2);
     w.hit = w.dirty = true;
   }
@@ -70,9 +72,15 @@ function dab(p, force) {
 function blend() {
   for (const w of work) if (w.dirty) {
     const c = w.m.canvas, t = w.tint, h = ctx(t), g = ctx(c);
+    const v = Math.round(255 * (pen.kind === 'add' ? pen.power : 1)), W = c.width, H = c.height;
+    // ผล = ของเดิม × (1 − เส้น) + สีปากกา × เส้น · เส้นเก็บเป็นขาวดำทึบ
     h.globalCompositeOperation = 'copy'; h.drawImage(w.stroke, 0, 0);
-    h.globalCompositeOperation = 'source-in'; h.fillStyle = PENS[pen.kind][1]; h.fillRect(0, 0, c.width, c.height);
-    g.globalAlpha = 1; g.drawImage(w.base, 0, 0); g.globalAlpha = pen.kind === 'add' ? pen.power : 1; g.drawImage(t, 0, 0); g.globalAlpha = 1;
+    h.globalCompositeOperation = 'multiply'; h.fillStyle = `rgb(${v},${v},${v})`; h.fillRect(0, 0, W, H);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(t, 0, 0);
+    g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'multiply'; g.drawImage(w.base, 0, 0);
+    h.fillStyle = PENS[pen.kind][1]; h.fillRect(0, 0, W, H);
+    g.globalCompositeOperation = 'lighter'; g.drawImage(t, 0, 0); g.globalCompositeOperation = 'source-over';
     touch(w.m); w.dirty = false;
   }
 }
@@ -85,14 +93,14 @@ canvas.onpointerdown = (e) => {
     if (hit) { const many = layers().filter((l) => l.part === hit.part).length > 1; pen.all[pen.kind] = false; choose(hit.part, many ? hit.id : 0); app.status(`เลือก “${VT.PARTS[hit.part].label}”${many ? ' เฉพาะชิ้นที่แตะ' : ''} แล้ว ระบายได้เลย`, 3000); } else app.status('ตรงนี้ไม่มีส่วนที่รับแสงได้ ลองแตะผม แขน หรือเสื้อ', 3000);
     return;
   }
-  work = target().map((l) => { const m = hold(l), make = () => VT.makeCanvas(m.canvas.width, m.canvas.height), base = make(); ctx(base).drawImage(m.canvas, 0, 0); return { l, m, base, stroke: make(), tint: make(), hit: false, dirty: false }; });
+  work = target().map((l) => { const m = hold(l), make = () => VT.makeCanvas(m.canvas.width, m.canvas.height), base = make(); ctx(base).drawImage(m.canvas, 0, 0); const stroke = make(), q = ctx(stroke); q.fillStyle = '#000'; q.fillRect(0, 0, stroke.width, stroke.height); return { l, m, base, stroke, tint: make(), hit: false, dirty: false }; });
   const force = (ev) => (ev.pointerType === 'pen' ? clamp(ev.pressure, 0.05, 1) : 1);
   last = p; dab(p, force(e)); blend();
   canvas.setPointerCapture(e.pointerId);
   canvas.onpointermove = (ev) => {
     const list = ev.getCoalescedEvents?.() || [];
     for (const q of list.length ? list : [ev]) {
-      const n = at(q), d = Math.hypot(n.x - last.x, n.y - last.y), gap = Math.max(0.5, radius() * 0.15), N = Math.min(200, Math.floor(d / gap));
+      const n = at(q), d = Math.hypot(n.x - last.x, n.y - last.y), gap = Math.max(0.5, radius() * 0.08), N = Math.min(400, Math.floor(d / gap));
       for (let i = 1; i <= N; i++) dab({ x: last.x + ((n.x - last.x) * i) / N, y: last.y + ((n.y - last.y) * i) / N }, force(q));
       if (N) last = n; mouse = n;
     }
