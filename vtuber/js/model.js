@@ -172,7 +172,9 @@ VT.loadPSD = async function (buffer) {
   };
   walk(psd.children, '', false, 1);
   if (!layers.length) throw new Error('ไม่พบเลเยอร์ที่มีภาพในไฟล์นี้ (ต้องเป็น PSD ที่แยกเลเยอร์ และเป็นโหมดสี RGB 8 บิต)');
-  return { width, height, layers, settings: VT.defaultSettings(), skippedEmpty };
+  const made = { width, height, layers, settings: VT.defaultSettings(), skippedEmpty };
+  VT.fixGrayShine(made);
+  return made;
 };
 
 // โบว์ ริบบิ้น ฯลฯ ที่เดาว่าเป็นเครื่องประดับหัว แต่อยู่ต่ำกว่าคาง: เป็นของติดตัว
@@ -246,6 +248,23 @@ VT.splitAt = function (model, list, x) {
   return halves.size;
 };
 // ก๊อปตา-คิ้วข้างหนึ่งไปอีกข้างแบบกระจก โดยใช้เส้นตั้งที่ x เป็นกระจก · อีกข้างของเดิมถูกแทนที่
+VT.flipShapes = (shapes) => Object.fromEntries(Object.entries(shapes).map(([k, s]) => {
+  const pts = s.pts.map((p) => ({ ...p, u: 1 - p.u, dx: -p.dx })); if (s.axis === 'x') pts.reverse();
+  return [{ left: 'right', right: 'left', left_half: 'right_half', right_half: 'left_half', tilt_l: 'tilt_r', tilt_r: 'tilt_l' }[k] || k, { ...s, pts }];
+}));
+// แสงในตาที่พื้นเป็นสีเทากลาง: วาดไว้สำหรับโหมดแสงจ้าใน PSD แต่โหมดหายไปตอนนำเข้า เลยเห็นเป็นกล่องเทา
+VT.fixGrayShine = function (model) {
+  let n = 0;
+  for (const l of model.layers) {
+    if (l.part !== 'eye_shine' || (l.blend && l.blend !== 'normal')) continue;
+    const d = l.canvas.getContext('2d').getImageData(0, 0, l.canvas.width, l.canvas.height).data, lum = []; let color = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) { lum.push((d[i] + d[i + 1] + d[i + 2]) / 3); color += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); }
+    if (lum.length < 9 || color / lum.length > 14) continue;
+    lum.sort((a, b) => a - b); const low = lum[Math.floor(lum.length * 0.2)];
+    if (low > 95 && low < 160 && lum[Math.floor(lum.length * 0.05)] > 85) { l.blend = 'hard-light'; n++; }
+  }
+  return n;
+};
 // ชนิดที่แยกละเอียดขึ้นภายหลัง: ไฟล์เก่ายังเป็นชนิดรวมอยู่ จัดใหม่ตามชื่อ
 VT.refineEyes = function (model) {
   const was = { lid_upper: ['lash', 'other'], lid_lower: ['lash_lower', 'lash', 'other'], eye_shade: ['eyewhite', 'other'], lash_strand: ['lash', 'lash_lower'] };
@@ -269,7 +288,8 @@ VT.mirrorEyes = function (model, x, side, keepShine = true, only = null) {
   const other = side === 'L' ? 'ขวา' : 'ซ้าย', mine = side === 'L' ? 'ซ้าย' : 'ขวา', from = VT.eyeSet(model, x, side).filter((l) => !only || only.has(l.id)).reverse();
   if (!from.length) return 0;
   const gone = new Set(VT.eyeSet(model, x, side === 'L' ? 'R' : 'L')), lost = new Set([...gone].map((l) => l.id)), twin = new Map(), plain = (n) => n.replace(/[\s_-]*\(?(ซ้าย|ขวา|left|right|[LR])\)?\s*$/i, '').trim() || n;
-  const white = from.filter((l) => l.part === 'eyewhite' || l.part === 'iris').sort((a, b) => b.w * b.h - a.w * a.h)[0], eye = white && middle(white);
+  // ประกายอิงกลางตาดำ ไม่มีตาดำค่อยอิงตาขาว
+  const big = (k) => from.filter((l) => l.part === k).sort((a, b) => b.w * b.h - a.w * a.h)[0], pupil = big('iris') || big('eyewhite'), eye = pupil && middle(pupil);
   for (const l of from) {
     const { id, name, canvas, dx, dy, version, key, lightMap, bones, shapes, ...rest } = l, keep = keepShine && l.part === 'eye_shine' && eye;
     const c = VT.layerCanvas(canvas.width, canvas.height), g = c.getContext('2d');
@@ -279,6 +299,7 @@ VT.mirrorEyes = function (model, x, side, keepShine = true, only = null) {
     const p = middle(l), to = keep ? p.x + 2 * (x - eye.x) : 2 * x - p.x;
     const copy = { ...structuredClone(rest), id: VT.newId(), name: `${plain(name)} ${other}`, canvas: c, version: 0, dx: to - l.x - l.w / 2, dy };
     if (!keep && l.rot) copy.rot = -l.rot;
+    if (shapes) copy.shapes = keep ? structuredClone(shapes) : VT.flipShapes(shapes); // ทรงที่ดัดไว้ตามไปด้วยแบบกลับด้าน
     twin.set(l.id, copy); l.name = `${plain(name)} ${mine}`;
   }
   // ชิ้นที่ครอบตัดอยู่ในชิ้นของข้างเดิม ให้ครอบตัดในชิ้นเดียวกันของข้างใหม่
@@ -343,8 +364,9 @@ VT.boundsOf = function (layers) {
 
 // กรอบหัว: ใช้เลเยอร์ใบหน้า ถ้าไม่มีก็ประมาณจากตา/ปาก
 VT.headFrame = function (model) {
-  const pick = (test) => VT.boundsOf(model.layers.filter((l) => test(l.part)));
-  let b = pick((p) => p === 'face');
+  // เลเยอร์ว่างหรือจุดเล็ก ๆ ที่หลงอยู่มุมจอ ต้องไม่ทำให้กรอบหัวเพี้ยน: นับเฉพาะชิ้นที่ใหญ่พอเมื่อเทียบกับชิ้นใหญ่สุด
+  const size = (l) => l.w * l.h * l.scale * l.scale, pick = (test) => { const list = model.layers.filter((l) => test(l.part)), top = Math.max(0, ...list.map(size)); return VT.boundsOf(list.filter((l) => size(l) >= top * 0.002 && (l.w > 2 || l.h > 2 || top <= 4))); };
+  let b = VT.boundsOf(((list) => { const top = Math.max(0, ...list.map(size)); return list.filter((l) => size(l) >= top * 0.08); })(model.layers.filter((l) => l.part === 'face')));
   if (!b) {
     const f = pick((p) => /^(eye|iris|lash|brow|mouth|mp_|nose)/.test(p));
     if (f) b = { x: f.x - f.w * 0.25, y: f.y - f.h * 0.6, w: f.w * 1.5, h: f.h * 2 };
@@ -384,6 +406,13 @@ VT.serialize = function (model) {
   return `${JSON.stringify(head).slice(0, -1)},"layers":[${list.join(',')}]}`;
 };
 
+// ตัดเลเยอร์ที่ไม่มีภาพเลยออก (เหลืออย่างน้อย 1 ชิ้น) คืนจำนวนที่ตัด
+VT.dropEmpty = function (layers) {
+  const blank = (l) => l.w <= 2 && l.h <= 2 && !l.canvas.getContext('2d').getImageData(0, 0, l.canvas.width, l.canvas.height).data.some((v, i) => i % 4 === 3 && v > 8);
+  let n = 0;
+  for (let i = layers.length - 1; i >= 0 && layers.length > 1; i--) if (blank(layers[i])) { const [l] = layers.splice(i, 1); for (const o of layers) if (o.clip === l.id) o.clip = null; n++; }
+  return n;
+};
 VT.deserialize = async function (text) {
   const data = JSON.parse(text);
   if (data.app !== 'vtuber-maker') throw new Error('ไฟล์นี้ไม่ใช่โปรเจกต์ของโปรแกรมนี้');
@@ -398,6 +427,7 @@ VT.deserialize = async function (text) {
     return layer;
   }));
   for (const l of layers) if (typeof l.clip === 'number') l.clip = layers[l.clip]?.id ?? null;
+  VT.dropEmpty(layers); // เลเยอร์ว่างที่โหมดวาดเคยทิ้งไว้
   const d = VT.defaultSettings();
   // ไฟล์เก่ามีแค่ความแรงหันรวม: ย้ายมาเป็นรายทิศ
   const old = data.settings;

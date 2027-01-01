@@ -73,6 +73,7 @@ VT.paint = {
     if (!open) return;
     open = false;
     shrink(layer);
+    VT.dropEmpty(doc().layers); // เลเยอร์ที่เพิ่มไว้แต่ไม่ได้วาดอะไร
     layer = null; stroke = null;
     screen.hidden = true;
     stage().classList.remove('painting');

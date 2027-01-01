@@ -604,6 +604,10 @@ VT.Rig = class {
       g.globalCompositeOperation = 'source-in';
       g.fillStyle = `rgb(${tone.map(Math.round).join(',')})`;
       g.fillRect(0, 0, canvas.width, canvas.height);
+      // ไล่จางที่ขอบเลเยอร์ เงาที่ชนขอบจะได้ไม่ขาดเป็นเส้นตรง
+      const im = g.getImageData(0, 0, canvas.width, canvas.height), D = im.data;
+      for (let y = 0, i = 3; y < canvas.height; y++) for (let x = 0; x < canvas.width; x++, i += 4) { const q = clamp((Math.min(x - pad, pad + w - 1 - x, pad + h - 1 - y) + 0.2) / 3.2, 0, 1); D[i] *= q * q * (3 - 2 * q); }
+      g.putImageData(im, 0, 0);
       return canvas;
       });
       const uv = src.mesh.uv.map((v, i) => (i % 2 ? (v * h + pad) / canvas.height : (v * w + pad) / canvas.width));
@@ -1023,7 +1027,9 @@ VT.Rig = class {
     }
     // แสงในตา: ระบุเอง หรือจุดกลมเล็กกลางตาที่ถูกจัดเป็นขนตา
     const l = layer, cx = (mesh.x0 + mesh.x1) / 2, cyl = (mesh.y0 + mesh.y1) / 2, bw = mesh.x1 - mesh.x0, bh = mesh.y1 - mesh.y0;
-    const shine = l.part === 'eye_shine' || (l.part === 'lash' && bw < e.w * 0.3 && bh < e.h * 0.35 && bw < bh * 2 && bh < bw * 2
+    // ประกายที่วางคาบขอบตาล่าง (คู่กับขนตาล่าง) ขยับตามขนตาล่าง
+    const sill = l.part === 'eye_shine' && !l.clip && cyl > e.y + e.h * 0.88 && bh < e.h * 0.35;
+    const shine = (l.part === 'eye_shine' && !sill) || (l.part === 'lash' && bw < e.w * 0.3 && bh < e.h * 0.35 && bw < bh * 2 && bh < bw * 2
       && cx > e.x + e.w * 0.15 && cx < e.x + e.w * 0.85 && cyl > e.y && cyl < e.y + e.h);
     if (shine) {
       // ไม่กระพริบหาย: อยู่คู่ตาดำตลอด แค่พองยุบช้า ๆ และเล็กลงตามตาที่หรี่
@@ -1059,7 +1065,7 @@ VT.Rig = class {
       return;
     }
     const strand = layer.part === 'lash_strand';
-    const lower = strand ? (mesh.y0 + mesh.y1) / 2 > e.y + e.h * 0.68 : isLowerLash(item, e);
+    const lower = sill || strand ? sill || (mesh.y0 + mesh.y1) / 2 > e.y + e.h * 0.68 : isLowerLash(item, e);
     // ขนตาเส้นสะบัดตอนลืมตา: ปลายขยับมาก โคนติดอยู่กับที่
     const flick = strand ? (this.flick?.[side].x || 0) * this.model.settings.lashFlick * e.h : 0;
     // ขนตาบนเลื่อนลงมาทับขนตาล่าง โดยคงทรงที่วาดไว้

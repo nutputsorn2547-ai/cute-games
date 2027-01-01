@@ -29,7 +29,7 @@ function mirror(s = side) {
 }
 // เตรียมก่อนก๊อป: จัดชนิดตามชื่อ และแยกเลเยอร์ที่วาดสองข้างรวมกัน
 function prepare() {
-  const a = VT.refineEyes(app.model), b = VT.splitAt(app.model, app.model.layers.filter((l) => VT.isFacePair(l.part)), x);
+  const a = VT.refineEyes(app.model) + VT.fixGrayShine(app.model), b = VT.splitAt(app.model, app.model.layers.filter((l) => VT.isFacePair(l.part)), x);
   if (a || b) { app.rebuild(); app.renderLists(); app.changed(); app.status([a && `จัดชนิดตามชื่อให้ ${a} ชิ้น`, b && `แยกซ้าย-ขวาให้ ${b} เลเยอร์`].filter(Boolean).join(' · '), 5000); }
   side = count('R') > count('L') ? 'R' : 'L';
 }
