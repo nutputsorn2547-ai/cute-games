@@ -2,7 +2,7 @@
 // รุ่นเว็บทั่วไป (GitHub Pages): มือถือต่อกับเครื่องที่แสดงโมเดลโดยตรงด้วย WebRTC ไม่ต้องลงชื่อเข้าใช้
 // PeerJS ใช้แค่ช่วยให้สองเครื่องหากันเจอ ส่งเฉพาะตัวเลขท่าทาง ไม่ส่งภาพ
 (() => {
-if (window.claude?.use || !window.isSecureContext || !location.protocol.startsWith('http')) return;
+if (window.VT.obsPage || window.claude?.use || !window.isSecureContext || !location.protocol.startsWith('http')) return;
 const VT = window.VT, app = VT.app, el = app.el, phone = VT.phone, $ = (s) => document.querySelector(s);
 const PREFIX = 'vtuber-maker-v1-', ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
 const KEYS = ['lip', 'yaw', 'pitch', 'roll', 'x', 'y', 'blinkL', 'blinkR', 'jaw', 'smile', 'frown', 'pucker', 'gazeX', 'gazeY', 'browL', 'browR', 'anger', 'sadness', 'smirk'];

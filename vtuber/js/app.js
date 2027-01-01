@@ -5,6 +5,9 @@ const $ = (s) => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+// เปิดจาก OBS: เหลือแต่ตัวละครบนพื้นใส
+VT.obsPage = /^#obs-([a-z0-9]{16})$/.exec(location.hash)?.[1] || null;
+if (VT.obsPage) document.body.classList.add('obs', 'clean');
 const stage = $('#stage'), canvas = $('#view');
 const renderer = new VT.Renderer(canvas);
 const tracker = new VT.Tracker($('#cam'));
@@ -29,7 +32,10 @@ function remember(m) {
   try { localStorage.setItem('vtm-current', keyOf(m)); } catch { /* จำไม่ได้ก็ยังใช้ได้ */ }
 }
 
+const hooks = { change: new Set(), frame: new Set(), target: new Set() }; // โมดูลอื่นมาเกาะ: งานเปลี่ยน / วาดเสร็จหนึ่งเฟรม / ก่อนคิดท่า
 function changed() {
+  if (VT.obsPage) return;
+  for (const f of hooks.change) f();
   VT.history?.mark();
   clearTimeout(saveTimer);
   const target = model;
@@ -130,6 +136,7 @@ window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) stage.classL
 window.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remove('over'); openFile(e.dataTransfer.files[0]); });
 // เปิดมาแล้วเจอตัวละครที่ใช้ล่าสุด
 (async () => {
+  if (VT.obsPage) return; // หน้าสำหรับ OBS: รอรับตัวละครจากหน้าหลัก
   let key = null;
   try { key = localStorage.getItem('vtm-current'); } catch { /* ใช้ตัวอย่าง */ }
   const found = key?.startsWith('example') ? null : await VT.store.load(key || 'last').catch(() => null);
@@ -494,6 +501,7 @@ function renderSettings() {
     slider('ตาดำเด้ง', s.irisBounce, 0, 0.15, 0.005, (v) => (s.irisBounce = v)),
     slider('ขนตาเส้นสะบัด', s.lashFlick, 0, 0.3, 0.01, (v) => (s.lashFlick = v)),
     slider('โค้งตอนก้ม-เงย', s.pitchCurve, 0, 1, 0.05, (v) => (s.pitchCurve = v)));
+  VT.extras?.forEach((f) => f());
   $('#weightBox').replaceChildren(slider('ทิ้งน้ำหนักตามหน้า', s.weight, 0, 2, 0.05, (v) => (s.weight = v)));
   renderGaze();
   renderWing();
@@ -561,9 +569,11 @@ function renderTune() {
 
 /* ---------- ใช้งาน ---------- */
 function setBg(color, save = true) {
-  stage.style.background = color;
-  document.body.style.setProperty('--stage', color);
-  $('#bgColor').value = color;
+  const clear = color === 'transparent';
+  stage.style.background = clear ? '' : color;
+  stage.classList.toggle('clear', clear);
+  document.body.style.setProperty('--stage', clear ? '#ddd' : color);
+  if (!clear) $('#bgColor').value = color;
   for (const b of $('#bgs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.bg === color);
   if (model) model.settings.bg = color;
   if (save && model) changed();
@@ -787,6 +797,7 @@ $('#fitBtn').onclick = () => { if (model) { model.settings.view = { zoom: 1, x: 
 /* ---------- ลูปหลัก ---------- */
 let last = 0, nextBlink = 2, clock = 0;
 function targetParams(now, dt) {
+  if (VT.obsState) { rig.rawMouth = false; rig.shown = VT.obsState.shown; return VT.obsState.params; }
   const t = VT.neutralParams();
   clock += dt;
   watchPhone();
@@ -853,6 +864,7 @@ function targetParams(now, dt) {
   if (manual.pose === 'wave') { t.armRe += Math.sin(clock * 7) * 0.14; t.armRw = Math.sin(clock * 7 - 0.6) * 0.3; }
   t.flap = manual.flap ? 1 : 0;
   t.lean = manual.lean + ($('#idle').checked && !source ? Math.sin(clock * 0.8) * 0.08 : 0);
+  for (const f of hooks.target) f(t, source, dt);
   // กดค้าง Z / C เพื่อขยิบตาซ้าย / ขวา
   // ซ้าย-ขวาตามที่ตั้งชื่อเลเยอร์ไว้ (R L)
   const winkL = VT.nameFlip ? 'R' : 'L', winkR = VT.nameFlip ? 'L' : 'R';
@@ -870,7 +882,11 @@ function targetParams(now, dt) {
   if (e === 'winkl') { t[`eye${winkL}`] = 0; t[`smile${winkL}`] = 1; t.mouthForm = 1; }
   if (e === 'grin') { t.grin = 1; t.mouthForm = 1; t.mouthOpen = 0; }
   if (source) VT.faceCalib?.show(t);
+  // แลบลิ้นด้วยปุ่ม ใช้ท่าลิ้นที่ตั้งไว้ · อีโมทที่กำหนดลิ้นเองมาทีหลังจึงชนะ
+  const tip = VT.tongueOf(model.settings);
+  if (manual.tongue) Object.assign(t, { tongue: 1, tongueX: tip.x, tongueWag: tip.wag, tongueRoll: tip.roll, tongueCurl: tip.curl, tongueTwist: tip.twist });
   if (VT.emotes) rig.shown = VT.emotes.apply(t);
+  if (t.tongue > 0.02) { t.mouthOpen = Math.max(t.mouthOpen, tip.open * Math.min(1, t.tongue * 1.5)); t.grin = 0; t.mouthO *= 0.3; }
   if (look && now > look.until) look = null;
   if (look) {
     const [x, y] = look.from ? [[-1, 0], [0, -1], [1, 0], [0, 1]][Math.min(3, Math.floor(Math.max(0, now - look.from) / 1200))] : [look.x, look.y];
@@ -910,7 +926,7 @@ function step(now) {
   if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
   if (!model) return;
   const target = targetParams(now, dt);
-  const mouthSpeed = 40 - 32 * model.settings.mouthSmooth;
+  const mouthSpeed = Math.max(VT.mic?.on ? 30 : 0, 40 - 32 * model.settings.mouthSmooth); // ปากตามเสียงต้องไวกว่าปกติ
   for (const k of Object.keys(params)) {
     const speed = /^mouth/.test(k) ? mouthSpeed : /^eye/.test(k) ? (target[k] < params[k] ? 70 : 36) : (camOn || phoneOn) && /^(angle|pos)/.test(k) ? 8 : 14; // กล้องมือถือสั่นง่าย จึงเกลี่ยการหันให้นุ่มขึ้น
     params[k] += (target[k] - params[k]) * (1 - Math.exp(-dt * speed));
@@ -922,6 +938,7 @@ function step(now) {
   const scale = Math.min(cw / model.width, ch / model.height) * 0.94 * v.zoom;
   view = { scale, x: (cw - model.width * scale) / 2 + v.x * cw, y: (ch - model.height * scale) / 2 + v.y * ch };
   renderer.draw(rig, view, highlight);
+  for (const f of hooks.frame) f(now, dt);
   if (now - looked > 700) { looked = now; lookForModel(); }
 }
 
@@ -1042,6 +1059,7 @@ VT.app = {
     showTab(tab);
     changed();
   },
+  hooks, params, manual, slider, tracker, renderer, setBg,
   get model() { return model; },
   get rig() { return rig; },
   get view() { return view; },

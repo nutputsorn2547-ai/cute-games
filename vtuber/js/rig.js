@@ -12,7 +12,7 @@ VT.neutralParams = () => ({
   angleX: 0, angleY: 0, angleZ: 0, eyeL: 1, eyeR: 1, smileL: 0, smileR: 0,
   gazeX: 0, gazeY: 0, browL: 0, browR: 0, angry: 0, sad: 0, grin: 0,
   mouthOpen: 0, mouthForm: 1, mouthO: 0, mouthTilt: 0, mouthCat: 0, posX: 0, posY: 0,
-  irisScale: 1, blush: 0, flap: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
+  irisScale: 1, blush: 0, flap: 0, tongue: 0, tongueX: 0, tongueWag: 0, tongueRoll: 0, tongueCurl: 0, tongueTwist: 0, lean: 0, armLs: 0, armLe: 0, armLw: 0, curlL: 0, armRs: 0, armRe: 0, armRw: 0, curlR: 0, legL: 0, legR: 0,
 });
 
 /* ---------- เมทริกซ์ 2 มิติ [a b c d e f] ---------- */
@@ -93,7 +93,10 @@ VT.autoBones = function (layer, segments, cx = layer.x + layer.dx) {
     root = { u: bandCentre(layer, 0.88, 1), v: VT.physType(part) === 'ear' ? 0.82 : 0.94 };
     tip = { u: bandCentre(layer, 0, 0.12), v: 0.02 };
   } else {
-    const t0 = part === 'hair_front' ? 0.3 : part === 'hair_back' ? 0.35 : part === 'skirt' ? 0.08 : part === 'charm' ? 0.03 : 0.18;
+    if (part === 'cord') { // เชือก: จุดไล่ตามเส้นที่วาดจริง โค้งมาก็แกว่งตามโค้ง
+      return Array.from({ length: segments + 1 }, (_, i) => { const v = lerp(0.02, 0.98, i / segments); return { u: bandCentre(layer, clamp(v - 0.03, 0, 1), clamp(v + 0.03, 0, 1)), v, w: 1 }; });
+    }
+    const t0 = part === 'coat' ? 0.3 : part === 'hair_front' ? 0.3 : part === 'hair_back' ? 0.35 : part === 'skirt' ? 0.08 : part === 'charm' ? 0.03 : 0.18;
     root = { u: part === 'charm' ? bandCentre(layer, 0, 0.06) : 0.5, v: t0 }; // ของห้อย: ห้อยจากจุดบนสุดของภาพ
     tip = { u: part === 'charm' ? bandCentre(layer, 0.94, 1) : 0.5, v: 1 };
   }
@@ -381,12 +384,13 @@ VT.Rig = class {
       const mesh = buildMesh(layer, sticky.has(layer.key));
       const item = { layer, def, mesh, side: VT.sideOf(layer, this.head.cx), alpha: 1 };
       if (layer.part === 'wing') item.def = this.full ? { ...def, bone: 'chest' } : { ...def, group: 'body' };
+      if (layer.part === 'coat' && !this.full) item.def = { ...def, group: 'body' };
       if (VT.isSoft(layer.part)) this.setBones(item);
       if (def.bone === 'finger') item.pivot = VT.layerPoint(layer, bandCentre(layer, 0, 0.2), 0.12);
       return item;
     });
     this.joinEars();
-    for (const it of this.items) if (it.layer.part === 'charm') this.hangOn(it); else if (it.layer.part === 'deco') this.stickOn(it);
+    for (const it of this.items) if (VT.isHang(it.layer.part)) this.hangOn(it); else if (it.layer.part === 'deco') this.stickOn(it);
     const hair = this.items.filter((it) => /^(hair_|ahoge)/.test(it.layer.part));
     const mid = (l) => l.x + l.dx + l.w / 2;
     // ชนิดเดียวกันเรียงซ้ายไปขวาแล้วสลับทิศ (เช่น ผมข้างซ้ายกับขวาสวนกัน)
@@ -435,6 +439,7 @@ VT.Rig = class {
     this.have = new Set(model.layers.filter((l) => l.visible).map((l) => l.part));
     this.prepareIris();
     this.prepareMouth();
+    this.prepareTongue();
     this.prepareGlue();
     this.prepareShapes();
     for (const side of ['L', 'R']) {
@@ -713,7 +718,7 @@ VT.Rig = class {
   // ของห้อย: ดูว่าปลายบนแตะชิ้นไหน แล้วขยับตามชิ้นนั้น (หมวก ต่างหู คอเสื้อ เอว มือ …)
   hangOn(item) {
     const at = item.bones[0], order = this.items.indexOf(item), step = Math.max(2, this.head.r * 0.03);
-    const solid = (o) => o !== item && o.layer.visible && o.layer.part !== 'charm' && o.def.group !== 'static' && o.def.group !== 'eye' && o.def.group !== 'mouth';
+    const solid = (o) => o !== item && o.layer.visible && !VT.isHang(o.layer.part) && o.def.group !== 'static' && o.def.group !== 'eye' && o.def.group !== 'mouth';
     const near = (o) => [[0, 0], [0, -1], [-1, 0], [1, 0], [0, 1], [0, -2.5]].some(([x, y]) => VT.hitLayer(o.layer, at.x + x * step, at.y + y * step));
     const host = this.items.slice(0, order).reverse().find((o) => solid(o) && near(o)) || this.items.slice(order + 1).find((o) => solid(o) && near(o));
     let def = host?.def, side = host?.side;
@@ -727,7 +732,7 @@ VT.Rig = class {
   // เครื่องประดับติดตัว: ดูว่าวางทับชิ้นไหนมากที่สุด แล้วขยับ หมุน ตามชิ้นนั้นทั้งชิ้น
   stickOn(item) {
     const order = this.items.indexOf(item), l = item.layer, votes = new Map();
-    const solid = (o) => o !== item && o.layer.visible && o.layer.opacity > 0.1 && !['charm', 'deco'].includes(o.layer.part) && !['static', 'eye', 'mouth'].includes(o.def.group);
+    const solid = (o) => o !== item && o.layer.visible && o.layer.opacity > 0.1 && !['charm', 'cord', 'deco'].includes(o.layer.part) && !['static', 'eye', 'mouth'].includes(o.def.group);
     const under = this.items.slice(0, order).reverse().filter(solid), over = this.items.slice(order + 1).filter(solid);
     const at = VT.layerPoint(l, 0.5, 0.5), dots = [];
     for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) { const q = VT.layerPoint(l, (i + 0.5) / 7, (j + 0.5) / 7); if (VT.hitLayer(l, q.x, q.y)) dots.push(q); }
@@ -874,7 +879,7 @@ VT.Rig = class {
       const stiff = lerp(240, 35, cfg.softness) * (item.sway === -1 ? 1 + s.sway * 0.7 : 1);
       const ratio = lerp(0.85, 0.22, cfg.bounce);
       // ของห้อยหนักที่ปลาย: สิ่งที่ห้อยอยู่เอียงไปทางไหน ตัวมันยังห้อยดิ่งลง
-      const plumb = type === 'charm' ? clamp((item.turn || 0) / (0.55 * Math.max(0.2, cfg.amount)), -7, 7) : null, most = plumb === null ? 1.2 : 7;
+      const plumb = VT.isHang(type) ? clamp((item.turn || 0) / (0.55 * Math.max(0.2, cfg.amount)), -7, 7) : null, most = plumb === null ? 1.2 : 7;
       const rooted = type === 'ahoge' || type === 'ear' || type === 'tail' || type === 'wing';
       for (let n = 0; n < steps; n++) {
         for (let i = 0; i < c.a.length; i++) {
@@ -1263,6 +1268,7 @@ VT.Rig = class {
     // มีปากแยกชิ้นครบพอใช้: ใช้แทนปากแบบเต็มรูป
     const mouth = this.mouthSet ? null : this.mouthChoice(p);
     this.poseMouth(p);
+    this.stepTongue(dt, p);
     const yaw = p.angleX * 0.42 * s.turnX, pitch = p.angleY * 0.3 * s.turnY, theta = p.angleZ * TILT * s.tilt;
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
     const cr = Math.cos(theta), sr = Math.sin(theta);
@@ -1284,7 +1290,8 @@ VT.Rig = class {
       item.alpha = item.virtual ? p.blush : 1;
       const part = layer.part;
 
-      if (part.startsWith('mp_')) this.shapeMouthPart(item);
+      if (part === 'tongue_out') this.shapeTongue(item, mouth);
+      else if (part.startsWith('mp_')) this.shapeMouthPart(item);
       else if (def.group === 'mouth') {
         item.alpha = part === mouth ? 1 : 0;
         const cx = (mesh.x0 + mesh.x1) / 2;
@@ -1298,7 +1305,7 @@ VT.Rig = class {
         }
         this.shapeMouth(item, p, mouth);
       }
-      if (def.group === 'mouth') this.placeMouth(item, mouth);
+      if (def.group === 'mouth' && part !== 'tongue_out') this.placeMouth(item, mouth);
       if (def.group === 'eye') this.deformEye(item, p);
       if (part === 'brow') this.deformBrow(item, p);
       if (item.bones) this.bend(item, P);
@@ -1326,9 +1333,9 @@ VT.Rig = class {
             P[i] += x + u; P[i + 1] += y + v;
           }
         }
-        else if ((part === 'accessory' && item.bulge) || (part === 'charm' && item.host?.layer.part.startsWith('hair_'))) {
+        else if ((part === 'accessory' && item.bulge) || (VT.isHang(part) && item.host?.layer.part.startsWith('hair_'))) {
           // กิ๊บและของห้อยบนผม: เลื่อนทั้งชิ้นตามผมตรงที่ติดอยู่
-          const c = part === 'charm' ? item.bones[0] : { x: (mesh.x0 + mesh.x1) / 2, y: (mesh.y0 + mesh.y1) / 2 }, [x0, y0] = this.hairAt(c.x, c.y), [u, v] = part === 'accessory' || item.host?.layer.part === 'hair_front' ? this.bangAt(c.x, c.y) : [0, 0], x = x0 + u, y = y0 + v;
+          const c = VT.isHang(part) ? item.bones[0] : { x: (mesh.x0 + mesh.x1) / 2, y: (mesh.y0 + mesh.y1) / 2 }, [x0, y0] = this.hairAt(c.x, c.y), [u, v] = part === 'accessory' || item.host?.layer.part === 'hair_front' ? this.bangAt(c.x, c.y) : [0, 0], x = x0 + u, y = y0 + v;
           for (let i = 0; i < P.length; i += 2) { P[i] += x; P[i + 1] += y; }
         }
       }
@@ -1345,7 +1352,7 @@ VT.Rig = class {
         const sphere = part === 'hair_back' || part === 'hair_ear' ? 0 : 1;
         const root = item.root, sink = s.bangRoot * 0.55;
         // ของห้อย: คิดแค่จุดที่ห้อย แล้วพาไปทั้งชิ้น รูปทรงจะได้ไม่ถูกบีบตามความโค้งของหัว
-        const hang = part === 'charm' ? { x: item.bones[0].x, y: item.bones[0].y } : null, all = P;
+        const hang = VT.isHang(part) ? { x: item.bones[0].x, y: item.bones[0].y } : null, all = P;
         if (hang) P = Float32Array.of(hang.x, hang.y);
         for (let i = 0; i < P.length; i += 2) {
           const dx = P[i] - H.cx, dy = P[i + 1] - H.cy;

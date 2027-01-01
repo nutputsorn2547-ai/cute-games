@@ -347,6 +347,37 @@ VT.Renderer = class {
     if (copy) gl.enable(gl.BLEND);
   }
 
+  // ก้อนนูนที่พลิกด้านได้ (ลิ้น): แต่ละจุดมีความสว่างกับบอกว่าเห็นด้านไหน สามเหลี่ยมเรียงหลังไปหน้ามาแล้ว
+  drawSolid(item, view, alpha) {
+    const gl = this.gl, { width: W, height: H } = this.canvas, S = item.solid;
+    if (!this.lit || !gl.isProgram(this.lit.prog)) {
+      const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, make(gl.VERTEX_SHADER, `attribute vec2 p; attribute vec2 t; attribute vec3 l; uniform vec4 view; varying vec2 v; varying vec3 w;
+void main(){ v=t; w=l; gl_Position=vec4(p.x*view.x+view.z, p.y*view.y+view.w, 0.0, 1.0); }`));
+      gl.attachShader(prog, make(gl.FRAGMENT_SHADER, `precision highp float; varying vec2 v; varying vec3 w; uniform sampler2D s; uniform vec4 under; uniform float alpha; uniform float shadow;
+void main(){ vec4 c=texture2D(s,v); if(c.a<0.01) discard; if(shadow>0.0){ gl_FragColor=vec4(0.0,0.0,0.0,c.a*shadow*alpha); return; }
+c.rgb=mix(c.rgb, under.rgb*c.a, smoothstep(0.35,0.65,w.y)*under.a); c.rgb=min(c.rgb*w.x+vec3(w.z)*c.a, vec3(c.a)); gl_FragColor=c*alpha; }`));
+      gl.bindAttribLocation(prog, 0, 'p'); gl.bindAttribLocation(prog, 1, 't'); gl.bindAttribLocation(prog, 2, 'l');
+      gl.linkProgram(prog);
+      this.lit = { prog, ...Object.fromEntries(['view', 'under', 'alpha', 'shadow'].map((n) => [n, gl.getUniformLocation(prog, n)])), pos: gl.createBuffer(), uv: gl.createBuffer(), light: gl.createBuffer(), idx: gl.createBuffer() };
+    }
+    const tex = this.texture(item.layer), L = this.lit, put = (buf, at, size, data) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW); gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0); };
+    this.use(L);
+    gl.enableVertexAttribArray(2);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    put(L.pos, 0, 2, item.mesh.pos); put(L.uv, 1, 2, item.mesh.uv); put(L.light, 2, 3, S.light);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L.idx); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, S.idx, gl.DYNAMIC_DRAW);
+    gl.uniform4f(L.under, ...S.under, S.flat ? 0 : 1);
+    gl.uniform1f(L.alpha, alpha);
+    const at = (dx, dy) => gl.uniform4f(L.view, (2 * view.scale) / W, (-2 * view.scale) / H, (2 * (view.x + dx)) / W - 1, 1 - (2 * (view.y + dy)) / H);
+    // เงาตกบนคาง แล้วค่อยวาดตัวลิ้น
+    for (const k of S.cast) { at(0, S.drop * k * view.scale); gl.uniform1f(L.shadow, 0.07); gl.drawElements(gl.TRIANGLES, S.idx.length, gl.UNSIGNED_SHORT, 0); }
+    at(0, 0); gl.uniform1f(L.shadow, 0);
+    gl.drawElements(gl.TRIANGLES, S.idx.length, gl.UNSIGNED_SHORT, 0);
+    gl.disableVertexAttribArray(2);
+  }
+
   // view = { scale, x, y } : พิกัดเอกสาร → พิกเซลบนแคนวาส
   draw(rig, view, highlight) {
     if (this.lost) return;
@@ -381,6 +412,7 @@ VT.Renderer = class {
       if (base && (!base.layer.visible || base.alpha * base.layer.opacity <= 0.001)) continue;
       const box = this.screenBox(item, view, W, H);
       if (!box) continue;
+      if (item.solid) { this.drawSolid(item, view, alpha); continue; }
       if (base && held !== base) { this.makeMask(base, this.screenBox(base, view, W, H), W, H, base.white && !rig.rawMouth ? byId.get(base.clipTo) : null); held = base; }
       this.maskOn = base ? 1 : 0;
       this.drawItem(item, alpha, 0.004, glow, layer.blend, box, plan?.clips.get(item));

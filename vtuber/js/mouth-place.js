@@ -9,7 +9,7 @@ let on = false, round = false, part = 'all', open = 1, raf = 0; // round = ก�
 const id = () => (round ? 'o:' : '') + part;
 
 const LIMIT = { x: [-1, 1], y: [-1, 1], w: [0.2, 3], h: [0.2, 3], r: [-90, 90], d: [0.1, 3] };
-const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && (app.rig.readyItem ? it === app.rig.readyItem : !it.virtual));
+const items = () => (app.rig?.items || []).filter((it) => it.def.group === 'mouth' && it.layer.visible && (app.rig.readyItem ? it === app.rig.readyItem : !it.virtual) && it.layer.part !== 'tongue_out');
 // ชิ้นที่ปรับแยกได้: ปากแยกชิ้นทุกชิ้น หรือภาพปากที่ใช้ตอนอ้า
 const parts = () => { const has = new Set(items().map((it) => it.layer.part)); return Object.keys(VT.PARTS).filter((k) => has.has(k) && (app.rig.readyItem ? false : app.rig.mouthSet ? k.startsWith('mp_') : !round && /_(open|wide)$/.test(k))); };
 // ปากโอที่ยังไม่เคยปรับ เริ่มจากค่าของปากปกติ
@@ -85,7 +85,7 @@ const dpr = () => canvas.width / canvas.getBoundingClientRect().width || 1;
 function frame() {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const it of app.rig.items) {
-    if (it.def.group !== 'mouth' || it.alpha <= 0.05 || (part === 'all' ? /teeth|molar|tongue/.test(it.layer.part) : it.layer.part !== part)) continue;
+    if (it.def.group !== 'mouth' || it.layer.part === 'tongue_out' || it.alpha <= 0.05 || (part === 'all' ? /teeth|molar|tongue/.test(it.layer.part) : it.layer.part !== part)) continue;
     const P = it.mesh.pos;
     for (let i = 0; i < P.length; i += 2) {
       if (it.tight && !it.tight(i)) continue;

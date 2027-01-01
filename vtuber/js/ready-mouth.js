@@ -133,7 +133,7 @@ Object.assign(proto, {
     this.readyItem = null;
     const c = VT.readyOf(this.model.settings);
     if (!c.on) return was.prepare.call(this);
-    const H = this.head, own = this.items.filter((it) => it.def.group === 'mouth' && it.layer.visible);
+    const H = this.head, own = this.items.filter((it) => it.def.group === 'mouth' && it.layer.visible && it.layer.part !== 'tongue_out');
     const find = (...parts) => { for (const p of parts) { const it = own.find((o) => o.layer.part === p); if (it) return it; } };
     // ใช้ตำแหน่งปากที่วาดมา ถ้าไม่มีก็กะจากใบหน้า
     const ref = find('mp_line_upper', 'mp_lip_upper', 'mouth_smile_closed', 'mouth_frown_closed', 'mouth_grin', 'mp_line_lower', 'mouth_smile_open', 'mouth_o', 'mouth_frown_open', 'mouth_smile_wide', 'mouth_frown_wide') || own[0];
