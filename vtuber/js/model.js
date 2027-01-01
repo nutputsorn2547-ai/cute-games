@@ -145,7 +145,9 @@ VT.loadPSD = async function (buffer) {
   const k = size(psd), width = Math.round(psd.width * k), height = Math.round(psd.height * k);
 
   // ชื่อโหมดของ PSD → ของโปรแกรม (โหมดที่ไม่รองรับจะแสดงแบบปกติ)
-  const blendOf = (node) => ({ multiply: 'multiply', screen: 'screen', 'linear dodge': 'add', overlay: 'overlay', 'soft light': 'soft-light', 'hard light': 'hard-light', darken: 'darken', lighten: 'lighten', 'color dodge': 'color-dodge' })[node.blendMode];
+  const blendOf = (node) => ({ multiply: 'multiply', screen: 'screen', 'linear dodge': 'add', overlay: 'overlay', 'soft light': 'soft-light', 'hard light': 'hard-light', darken: 'darken', lighten: 'lighten', 'color dodge': 'color-dodge',
+    // โหมดที่ไม่มีในโปรแกรม ใช้ตัวที่ใกล้ที่สุด ไม่งั้นแสงในตาจะกลายเป็นกล่องสีเทา
+    'linear light': 'hard-light', 'vivid light': 'hard-light', 'pin light': 'hard-light', 'hard mix': 'hard-light', 'color burn': 'multiply', 'linear burn': 'multiply', 'darker color': 'darken', 'lighter color': 'lighten' })[node.blendMode];
 
   // children ของ ag-psd เรียงจากล่างสุด → บนสุด
   const walk = (children, path, hidden, opacity, group) => {
@@ -192,7 +194,7 @@ VT.noseLine = function (model) {
   };
   const nose = spot(model.layers.filter((l) => l.part === 'nose'));
   if (nose !== null) return { x: nose, from: 'nose' };
-  const eyes = VT.boundsOf(model.layers.filter((l) => l.visible && /^(eyewhite|iris|lash)$/.test(l.part)));
+  const eyes = VT.boundsOf(model.layers.filter((l) => l.visible && /^(eyewhite|iris|lash|lid_upper)$/.test(l.part)));
   return eyes ? { x: eyes.x + eyes.w / 2, from: 'eyes' } : { x: VT.headFrame(model).cx, from: 'face' };
 };
 // แบ่งหนึ่งเลเยอร์ตามเส้นตั้งที่ x (พิกัดเอกสาร) · เส้นที่ติดกันเป็นชิ้นเดียวอยู่ด้วยกัน ตัดตรงเส้นเฉพาะชิ้นที่พาดสองฝั่งจริง
@@ -244,27 +246,46 @@ VT.splitAt = function (model, list, x) {
   return halves.size;
 };
 // ก๊อปตา-คิ้วข้างหนึ่งไปอีกข้างแบบกระจก โดยใช้เส้นตั้งที่ x เป็นกระจก · อีกข้างของเดิมถูกแทนที่
-VT.mirrorEyes = function (model, x, side, keepShine = true) {
-  VT.splitAt(model, model.layers.filter((l) => VT.isFacePair(l.part)), x);
-  const mid = (l) => VT.layerPoint(l, 0.5, 0.5), sideNow = (l) => (mid(l).x < x ? 'L' : 'R'), other = side === 'L' ? 'ขวา' : 'ซ้าย', mine = side === 'L' ? 'ซ้าย' : 'ขวา';
-  const from = model.layers.filter((l) => VT.isFacePair(l.part) && sideNow(l) === side);
+// ชนิดที่แยกละเอียดขึ้นภายหลัง: ไฟล์เก่ายังเป็นชนิดรวมอยู่ จัดใหม่ตามชื่อ
+VT.refineEyes = function (model) {
+  const was = { lid_upper: ['lash', 'other'], lid_lower: ['lash_lower', 'lash', 'other'], eye_shade: ['eyewhite', 'other'], lash_strand: ['lash', 'lash_lower'] };
+  let n = 0;
+  for (const l of model.layers) { const g = VT.guessPart(l.name, l.path); if (was[g]?.includes(l.part)) { l.part = g; n++; } }
+  return n;
+};
+const middle = (l) => VT.layerPoint(l, 0.5, 0.5);
+// ชิ้นของตาข้างหนึ่ง เรียงจากหน้าสุดไปหลังสุด: ชนิดตา-คิ้ว ชิ้นที่ครอบตัดอยู่ในนั้น และชิ้นไม่ระบุชนิดที่วางอยู่บนตา
+VT.eyeSet = function (model, x, side) {
+  const on = (l) => (middle(l).x < x ? 'L' : 'R') === side, set = model.layers.filter((l) => VT.isFacePair(l.part) && on(l)), ids = new Set(set.map((l) => l.id));
+  const box = VT.boundsOf(set.filter((l) => l.part !== 'brow'));
+  for (const l of model.layers) {
+    if (ids.has(l.id) || !on(l)) continue;
+    const p = middle(l), loose = l.part === 'other' && box && p.x > box.x && p.x < box.x + box.w && p.y > box.y && p.y < box.y + box.h && l.w * l.scale < box.w * 1.3 && l.h * l.scale < box.h * 1.3;
+    if (ids.has(l.clip) || loose) { set.push(l); ids.add(l.id); }
+  }
+  return model.layers.filter((l) => ids.has(l.id)).reverse();
+};
+VT.mirrorEyes = function (model, x, side, keepShine = true, only = null) {
+  const other = side === 'L' ? 'ขวา' : 'ซ้าย', mine = side === 'L' ? 'ซ้าย' : 'ขวา', from = VT.eyeSet(model, x, side).filter((l) => !only || only.has(l.id)).reverse();
   if (!from.length) return 0;
-  const gone = new Set(model.layers.filter((l) => VT.isFacePair(l.part) && sideNow(l) !== side)), twin = new Map(), plain = (n) => n.replace(/[\s_-]*(ซ้าย|ขวา|left|right|[LR])\s*$/i, '').trim() || n;
-  const white = from.filter((l) => l.part === 'eyewhite' || l.part === 'iris').sort((a, b) => b.w * b.h - a.w * a.h)[0], eye = white && mid(white);
+  const gone = new Set(VT.eyeSet(model, x, side === 'L' ? 'R' : 'L')), lost = new Set([...gone].map((l) => l.id)), twin = new Map(), plain = (n) => n.replace(/[\s_-]*\(?(ซ้าย|ขวา|left|right|[LR])\)?\s*$/i, '').trim() || n;
+  const white = from.filter((l) => l.part === 'eyewhite' || l.part === 'iris').sort((a, b) => b.w * b.h - a.w * a.h)[0], eye = white && middle(white);
   for (const l of from) {
     const { id, name, canvas, dx, dy, version, key, lightMap, bones, shapes, ...rest } = l, keep = keepShine && l.part === 'eye_shine' && eye;
     const c = VT.layerCanvas(canvas.width, canvas.height), g = c.getContext('2d');
     if (!keep) { g.translate(canvas.width, 0); g.scale(-1, 1); }
     g.drawImage(canvas, 0, 0);
     // ประกายตา: แสงมาทางเดียวกันทั้งสองข้าง จึงเลื่อนไปเฉย ๆ ไม่กลับด้าน
-    const p = mid(l), to = keep ? p.x + 2 * (x - eye.x) : 2 * x - p.x;
+    const p = middle(l), to = keep ? p.x + 2 * (x - eye.x) : 2 * x - p.x;
     const copy = { ...structuredClone(rest), id: VT.newId(), name: `${plain(name)} ${other}`, canvas: c, version: 0, dx: to - l.x - l.w / 2, dy };
     if (!keep && l.rot) copy.rot = -l.rot;
     twin.set(l.id, copy); l.name = `${plain(name)} ${mine}`;
   }
-  for (const copy of twin.values()) if (twin.has(copy.clip)) copy.clip = twin.get(copy.clip).id;
-  for (const l of model.layers) if (gone.has(model.layers.find((o) => o.id === l.clip)) && !gone.has(l)) l.clip = null;
+  // ชิ้นที่ครอบตัดอยู่ในชิ้นของข้างเดิม ให้ครอบตัดในชิ้นเดียวกันของข้างใหม่
+  for (const copy of twin.values()) if (copy.clip != null) copy.clip = twin.get(copy.clip)?.id ?? (from.some((l) => l.id === copy.clip) ? null : copy.clip);
+  // วางทั้งชุดติดกันเหนือชิ้นบนสุดของข้างเดิมไม่ได้ ผมอาจคั่นอยู่: วางคู่กันทีละชิ้น ลำดับหน้า-หลังจึงเหมือนกันทั้งสองข้าง
   model.layers = model.layers.filter((l) => !gone.has(l)).flatMap((l) => (twin.has(l.id) ? [l, twin.get(l.id)] : [l]));
+  for (const l of model.layers) if (lost.has(l.clip)) l.clip = null;
   return from.length;
 };
 VT.isFacePair = (part) => part === 'brow' || (VT.PARTS[part].group === 'eye' && VT.PAIRED.includes(part));

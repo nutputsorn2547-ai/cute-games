@@ -148,7 +148,7 @@ VT.readSides = (model, cx) => {
 // ในโปรแกรม L = ซ้ายของจอเสมอ
 VT.sideOf = (layer, cx) => {
   // ตา คิ้ว หู อยู่ข้างใครข้างมันเสมอ ดูจากตำแหน่งแม่นกว่าชื่อ
-  if (/^(eye|iris|lash|brow|ear|blush)/.test(layer.part) && Math.abs(layer.x + layer.dx + layer.w / 2 - cx) > layer.w * 0.15) return onScreen(layer, cx);
+  if (/^(eye|iris|lash|lid|brow|ear|blush)/.test(layer.part) && Math.abs(layer.x + layer.dx + layer.w / 2 - cx) > layer.w * 0.15) return onScreen(layer, cx);
   const n = byPlace.has(layer) ? null : named(layer);
   if (!n) return onScreen(layer, cx);
   return n.thai || !VT.nameFlip ? n.side : n.side === 'L' ? 'R' : 'L';
@@ -182,7 +182,7 @@ VT.joints = function (model) {
 function buildMesh(layer, dense) {
   const soft = VT.isSoft(layer.part);
   // ขนตาแบ่งช่องถี่ ให้ขอบโค้งตามกันได้แนบ
-  const fine = /^(lash|mp_)/.test(layer.part);
+  const fine = /^(lash|lid|mp_)/.test(layer.part);
   const cols = /^mp_(line|lip|inside)/.test(layer.part) ? 48 : fine ? clamp(Math.round(layer.w / 7), 12, 32) : clamp(Math.round(layer.w / 24), 6, soft ? 20 : 16);
   const rows = clamp(Math.round(layer.h / 24), 6, soft ? 32 : 16);
   if (dense) return grid(layer, clamp(Math.round(layer.w / 13), 8, 40), clamp(Math.round(layer.h / 13), 8, 48)); // ชิ้นที่ติดกาวใช้ช่องถี่ กาวจะแนบสนิท
@@ -347,7 +347,7 @@ function edgeAt(edge, e, x) {
   return lerp(edge[k], edge[k + 1], f - k);
 }
 
-const isLowerLash = (it, e) => it.layer.part === 'lash_lower' || (it.layer.part === 'lash' && (it.mesh.y0 + it.mesh.y1) / 2 > e.y + e.h * 0.68);
+const isLowerLash = (it, e) => it.layer.part === 'lash_lower' || it.layer.part === 'lid_lower' || (it.layer.part === 'lash' && (it.mesh.y0 + it.mesh.y1) / 2 > e.y + e.h * 0.68);
 
 let blushCanvas = null;
 VT.buildMesh = (layer) => buildMesh(layer);
@@ -404,25 +404,27 @@ VT.Rig = class {
     this.eyes = {};
     for (const side of ['L', 'R']) {
       const of = (parts) => VT.boundsOf(this.items.filter((it) => it.side === side && parts.includes(it.layer.part)).map((it) => it.layer));
-      this.eyes[side] = of(['eyewhite']) || of(['iris', 'lash']) || of(['eye_closed', 'eye_smile']);
+      this.eyes[side] = of(['eyewhite']) || of(['iris', 'lash', 'lid_upper']) || of(['eye_closed', 'eye_smile']);
       const e = this.eyes[side];
       if (e) {
         const mine = (part) => model.layers.filter((l) => l.visible && l.part === part && VT.sideOf(l, this.head.cx) === side);
         const low = (l) => l.y + l.dy + l.h / 2 > e.y + e.h * 0.68;
-        const lashes = mine('lash');
+        // เปลือกตาเป็นผิว ไม่ใช่ขอบช่องตา ใช้แทนขนตาเฉพาะไฟล์ที่ไม่มีขนตาแยกมา
+        const lashes = mine('lash').length ? mine('lash') : mine('lid_upper');
+        e.lidOnly = !mine('lash').length;
         e.bottom = edgeOf(mine('eyewhite'), e, 40, e.y + e.h);
         const upper = inkOnly(lashes.filter((l) => !low(l) && (l.w > e.w * 0.3 || l.h > e.h * 0.35)));
-        const below = [...mine('lash_lower'), ...lashes.filter(low)], lower = below.some(isLowerInk) ? below.filter(isLowerInk) : below;
+        const under = [...mine('lash_lower'), ...lashes.filter(low)], below = under.length ? under : mine('lid_lower'), lower = below.some(isLowerInk) ? below.filter(isLowerInk) : below;
         e.open = openingOf(mine('eyewhite'), upper, lower);
         // สีฟุ้งใต้ตา (เงา) อยู่กับที่ ไม่ดัดตามขนตา
-        for (const it of this.items) if (it.side === side && (it.layer.part === 'lash' || it.layer.part === 'lash_lower')) it.soft = !(isLowerLash(it, e) ? isLowerInk : isInk)(it.layer);
+        for (const it of this.items) if (it.side === side && (it.layer.part === 'lash' || it.layer.part === 'lash_lower')) it.soft = !(isLowerLash(it, e) ? isLowerInk : isInk)(it.layer); else if (it.side === side && it.layer.part === 'lid_lower') it.soft = true;
       }
     }
     // ให้ขนตาล่างวาดก่อนขนตาบน ตอนหลับตาขอบบนจะได้ซ่อนอยู่ข้างใต้
     for (const side of ['L', 'R']) {
       const e = this.eyes[side];
       if (!e) continue;
-      const under = this.items.filter((it) => it.side === side && !it.layer.clip && isLowerLash(it, e) && isLowerInk(it.layer));
+      const under = this.items.filter((it) => it.side === side && !it.layer.clip && it.layer.part !== 'lid_lower' && isLowerLash(it, e) && isLowerInk(it.layer));
       const upperInk = (o) => o.side === side && o.layer.part === 'lash' && !isLowerLash(o, e) && isInk(o.layer);
       const top = this.items.findIndex(upperInk);
       for (const it of under) {
@@ -431,7 +433,7 @@ VT.Rig = class {
         if (top >= 0 && at > first) { this.items.splice(at, 1); this.items.splice(first, 0, it); }
       }
       // ขนตาล่างต้องอยู่หน้าตาขาวเสมอ ไม่งั้นครึ่งบนของเส้นหรือลายจะหายไปหลังตาขาว
-      const inEye = (o) => o.side === side && ['eyewhite', 'iris', 'eye_shine'].includes(o.layer.part);
+      const inEye = (o) => o.side === side && ['eyewhite', 'eye_shade', 'iris'].includes(o.layer.part);
       for (const it of under) {
         const at = this.items.indexOf(it), white = this.items.findLastIndex((o) => o.side === side && o.layer.part === 'eyewhite');
         if (white > at) { const last = this.items.findLastIndex(inEye); this.items.splice(at, 1); this.items.splice(last, 0, it); }
@@ -983,7 +985,7 @@ VT.Rig = class {
   prepareIris() {
     for (const it of this.items) {
       const l = it.layer;
-      if ((l.part !== 'iris' && l.part !== 'eye_shine') || l.clip || it.virtual || !l.visible) continue;
+      if (!['iris', 'eye_shine', 'eye_shade'].includes(l.part) || l.clip || it.virtual || !l.visible) continue;
       const white = this.items.filter((o) => o.layer.part === 'eyewhite' && o.side === it.side && o.layer.visible && !o.virtual).sort((a, b) => b.layer.w * b.layer.h - a.layer.w * a.layer.h)[0];
       if (!white) continue;
       it.white = VT.memoLast(l, 'inwhite', `${VT.layerSig(l)}|${VT.layerSig(white.layer)}`, () => {
@@ -995,7 +997,7 @@ VT.Rig = class {
           if (VT.hitLayer(white.layer, q.x, q.y)) inside++;
         }
         return n > 0 && inside / n;
-      }) >= 0.85 ? white.layer.id : null;
+      }) >= (l.part === 'eye_shade' ? 0.3 : 0.85) ? white.layer.id : null;
     }
   }
 
@@ -1003,7 +1005,7 @@ VT.Rig = class {
     const { layer, mesh, side } = item;
     const e = this.eyes[side];
     if (!e) return;
-    if (item.white) item.clipTo = this.model.settings.irisClip ? item.white : null;
+    if (item.white) item.clipTo = this.model.settings.irisClip || layer.part === 'eye_shade' ? item.white : null;
     const open = clamp(side === 'L' ? p.eyeL : p.eyeR, 0, 1.15);
     const smile = clamp(side === 'L' ? p.smileL : p.smileR, 0, 1);
     // ยิ้มแล้วตาหยีลงเล็กน้อย
@@ -1083,7 +1085,7 @@ VT.Rig = class {
         const goal = rise ? top + rise(mesh.base[i]) : cy - e.h * 0.01;
         const push = smile * e.h * 0.48 * (1 - u * u * 0.92) * Math.max(0, (yb - half) / (e.h * 0.5));
         P[i + 1] += clamp(goal + (top - push - goal) * lid(u) - top, -e.h, e.h * 0.25) * this.model.settings.lowerFollow;
-      } else if (layer.part === 'eyewhite') {
+      } else if (layer.part === 'eyewhite' || layer.part === 'eye_shade') {
         let y = P[i + 1];
         if (slide) {
           // ช่องตาขาวหดตามขอบขนตาบน-ล่างที่เลื่อนจริง จะได้ไม่โผล่พ้นขนตา
@@ -1100,13 +1102,15 @@ VT.Rig = class {
         P[i + 1] += clamp(cy - e.y, 0, e.h) * (1 - lid(u));
       } else {
         // ขอบล่างของขนตาบน (ตามขอบตาขาว) ลงมาบรรจบขอบบนของขนตาล่าง
-        P[i + 1] += slide(mesh.base[i]) * (1 - lid(u));
+        // เปลือกตาบน: ขอบล่างลงตามขนตา ขอบบนลงน้อยกว่า เหมือนผิวที่ยืดออก
+        const pull = layer.part === 'lid_upper' && !e.lidOnly ? lerp(0.3, 1, clamp((mesh.base[i + 1] - mesh.y0) / (mesh.y1 - mesh.y0 || 1), 0, 1)) : 1;
+        P[i + 1] += slide(mesh.base[i]) * (1 - lid(u)) * pull;
       }
     }
     // ตายิ้ม/หลับสนิท: ขนตาบนทับแล้ว เส้นขนตาล่างจึงจางหายไป ไม่เห็นเป็นสองเส้น
     if (lower && !item.soft && slide) item.alpha = 1 - clamp((1 - open * squint - 0.7) / 0.28, 0, 1);
     if (flick) for (let i = 0; i < item.tip.length; i++) P[i * 2 + 1] -= flick * item.tip[i];
-    if (layer.part === 'eyewhite') item.alpha = clamp((open - 0.04) / 0.1, 0, 1);
+    if (layer.part === 'eyewhite' || layer.part === 'eye_shade') item.alpha = clamp((open - 0.04) / 0.1, 0, 1);
   }
 
   // เมทริกซ์ของกระดูกแต่ละชิ้น (ลูกตามพ่อ)

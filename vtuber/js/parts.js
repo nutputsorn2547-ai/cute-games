@@ -12,10 +12,13 @@ VT.PARTS = {
   ear_fluff:          { label: 'หูสัตว์: ขนปุยฐานหู',    group: 'head', depth: -0.17, color: '#d9c8b4', icon: 'e_fluff' },
   ear_rim:            { label: 'หูสัตว์: ขอบด้านนอก',    group: 'head', depth: -0.24, color: '#e0906a', icon: 'e_rim' },
   eyewhite:           { label: 'ตาขาว',           group: 'eye',  depth: 0.12,  color: '#dfe8ff', icon: 'eyewhite' },
+  eye_shade:          { label: 'เงาบนตาขาว',       group: 'eye',  depth: 0.13,  color: '#a99bd0', icon: 'eyewhite' },
   iris:               { label: 'ตาดำ / แววตา',     group: 'eye',  depth: 0.14,  color: '#6aa8ff', icon: 'iris' },
-  lash:               { label: 'ขนตา / เปลือกตาบน', group: 'eye', depth: 0.17,  color: '#8d6bb8', icon: 'lash' },
-  lash_lower:         { label: 'ขนตาล่าง / ใต้ตา',     group: 'eye', depth: 0.15,  color: '#8d6bb8', icon: 'lash' },
-  lash_strand:        { label: 'ขนตาเส้น (สะบัดได้)',  group: 'eye', depth: 0.18,  color: '#8d6bb8', icon: 'lash' },
+  lid_lower:          { label: 'เปลือกตาล่าง / ใต้ตา', group: 'eye', depth: 0.145, color: '#c98bb0', icon: 'lash' },
+  lid_upper:          { label: 'เปลือกตาบน / ชั้นตา', group: 'eye', depth: 0.16,  color: '#c98bb0', icon: 'lash' },
+  lash:               { label: 'ขนตาบน', group: 'eye', depth: 0.17,  color: '#8d6bb8', icon: 'lash' },
+  lash_lower:         { label: 'ขนตาล่าง',     group: 'eye', depth: 0.15,  color: '#8d6bb8', icon: 'lash' },
+  lash_strand:        { label: 'ขนตาช่อ / ขนตาเส้น (สะบัดได้)',  group: 'eye', depth: 0.18,  color: '#8d6bb8', icon: 'lash' },
   eye_shine:          { label: 'แสงในตา (ประกาย)',        group: 'eye', depth: 0.17,  color: '#8d6bb8', icon: 'iris' },
   eye_closed:         { label: 'ตาหลับปกติ (ถ้าวาดมา)', group: 'eye', depth: 0.15, color: '#8d6bb8', icon: 'closed' },
   eye_smile:          { label: 'ตาหลับยิ้ม (ถ้าวาดมา)', group: 'eye', depth: 0.15, color: '#8d6bb8', icon: 'smileeye' },
@@ -102,7 +105,7 @@ VT.tuckBehind = (model, layer) => {
 VT.physType = (part) => (part.startsWith('ear_') ? 'ear' : part);
 VT.isSoft = (part) => VT.HAIR_TYPES.includes(VT.physType(part));
 // ชิ้นที่แยกซ้าย-ขวา
-VT.PAIRED = ['mp_corner', 'eyewhite', 'iris', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'sleeve_back', 'hand', 'thigh', 'shin', 'foot', 'charm', 'wing'];
+VT.PAIRED = ['mp_corner', 'eyewhite', 'eye_shade', 'iris', 'lid_upper', 'lid_lower', 'lash', 'lash_lower', 'lash_strand', 'eye_shine', 'eye_closed', 'eye_smile', 'brow', 'ear', 'ear_back', 'ear_inner', 'ear_fluff', 'ear_rim', 'shoulder', 'upperarm', 'forearm', 'sleeve_back', 'hand', 'thigh', 'shin', 'foot', 'charm', 'wing'];
 
 VT.icon = function (key) {
   const s = (d, extra = '') => `<svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
@@ -220,12 +223,15 @@ VT.matchName = function (raw) {
   if (has(/คิ้ว|brow|眉/)) return 'brow';
   if (has(/ตาหลับยิ้ม|หลับตายิ้ม|ตายิ้ม|eyesmile|smileeye|happyeye/)) return 'eye_smile';
   if (has(/หลับตา|ตาหลับ|eyeclose|closedeye/)) return 'eye_closed';
+  if (has(/เงาตาขาว|เงาบนตา|เงาในตา|เงาตา|eyeshade|(eye)?white(s)?shad|sclerashad|shad(ow)?(on|of)?(eye)?white/)) return 'eye_shade';
   if (has(/ตาขาว|eyewhite|whiteofeye|sclera|白目/)) return 'eyewhite';
   if (has(/ตาดำ|ม่านตา|แววตา|ประกายตา|ลูกตา|iris|pupil|eyeball|eyehighlight|瞳/)) return 'iris';
   if (has(/แสงตา|แสงในตา|ประกาย|ไฮไลท์ตา|ไฮไลต์ตา|eyeshine|eyehighlight|catchlight/)) return 'eye_shine';
-  if (has(/ขนตาเส้น|เส้นขนตา|lashstrand|lashtip|strandlash/)) return 'lash_strand';
-  if (has(/ขนตาล่าง|ใต้ตา|เปลือกตาล่าง|lowerlash|lashlower|bottomlash|lowerlid|undereye/)) return 'lash_lower';
-  if (has(/ขนตา|เปลือกตา|เส้นตา|lash|eyelid|eyeline|まつ/)) return 'lash';
+  if (has(/ขนตาเส้น|เส้นขนตา|ช่อขนตา|ขนตา.*ช่อ|lash(clump|cluster|tuft)|lashstrand|lashtip|strandlash/)) return 'lash_strand';
+  if (has(/ขนตาล่าง|lowerlash|lashlower|bottomlash/)) return 'lash_lower';
+  if (has(/ขนตา|เส้นตา|lash|eyeline|まつ/)) return 'lash';
+  if (has(/เปลือกตาล่าง|หนังตาล่าง|ใต้ตา|lower(eye)?lid|(eye)?lidlower|bottom(eye)?lid|undereye|eyebag/)) return 'lid_lower';
+  if (has(/เปลือกตา|หนังตา|ชั้นตา|eyelid|upperlid|lidupper|doublelid|eyefold|eyeshadow|二重/)) return 'lid_upper';
   // เสื้อผ้าฝั่งหลังตัว ต้องมาก่อนคำว่า คอ แขน เสื้อ
   if (!has(/ผม|hair|หมวก|hat|กระเป๋า|髪/)) {
     const rear = has(/ด้านหลัง|หลัง|ด้านใน|ซับใน|ข้างใน|back(?!ground|pack)|behind|inner|inside|lining/);

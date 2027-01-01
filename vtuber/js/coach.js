@@ -21,7 +21,7 @@ const STEPS = [
   } },
   { name: 'เช็กชิ้นส่วน', enter: () => tab('parts'), target: () => $('#partFilter'), view() {
     const L = app.model?.layers || [], none = L.filter((l) => l.part === 'other').length, has = (re) => L.some((l) => re.test(l.part)), ready = app.model?.settings.ready?.on;
-    const lack = [['ใบหน้า', /^face$/], ['ตาขาว', /^eyewhite$/], ['ตาดำ', /^iris$/], ['ขนตา', /^lash$/], ['ผมหน้า', /^hair_front$/]].filter(([, re]) => !has(re)).map(([t]) => t), dumb = !has(MOUTH) && !ready;
+    const lack = [['ใบหน้า', /^face$/], ['ตาขาว', /^eyewhite$/], ['ตาดำ', /^iris$/], ['ขนตา', /^(lash|lid_upper)$/], ['ผมหน้า', /^hair_front$/]].filter(([, re]) => !has(re)).map(([t]) => t), dumb = !has(MOUTH) && !ready;
     const say = [none ? `มี ${none} ชิ้นที่โปรแกรมไม่รู้ว่าเป็นส่วนไหน เลือกชนิดให้ในรายการ` : 'โปรแกรมรู้จักทุกชิ้นแล้ว ลองดูว่าถูกไหม', lack.length && `ยังไม่มี: ${lack.join(' ')}`, dumb && 'ไม่ได้วาดปาก ใช้ปากสำเร็จรูปได้'].filter(Boolean).join(' · ');
     return [none || lack.length || dumb ? 'มีชิ้นที่ต้องดูนิดหน่อย' : 'ชิ้นส่วนครบแล้ว', say, [...(none ? [['ดูชิ้นที่ยังไม่กำหนด', () => { tab('parts'); VT.partFilter.only('none'); }, 1]] : []), ...(dumb ? [['ใช้ปากสำเร็จรูป', () => seg('tune', 'mouthGroup')]] : []), ['ถัดไป', () => go(2), none ? 0 : 1]]];
   } },

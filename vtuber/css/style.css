@@ -590,3 +590,4 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 #cutBox { display:grid; gap:8px; margin:8px 0 12px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--soft); } #cutBox[hidden] { display:none; } #cutBox .hint, #cutBox .row { margin:0; }
 .cuts { display:grid; max-height:230px; overflow:auto; } .cuts label { display:flex; align-items:center; gap:8px; padding:6px 0; font-size:13px; cursor:pointer; } .cuts span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cuts small { color:var(--dim); }
 button.danger:not(:disabled) { color:#b3261e; border-color:#e7b9b3; } button.danger:hover:not(:disabled) { background:#fdecea; }
+.cuts canvas { width:30px; height:30px; flex:none; border-radius:6px; background:repeating-conic-gradient(#e9e4ee 0 25%, #fff 0 50%) 0 0/10px 10px; } #cutBox .lead, #cutBox .chips { margin:0; }

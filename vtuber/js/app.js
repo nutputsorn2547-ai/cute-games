@@ -352,7 +352,7 @@ function renderPalette() {
   // ปากมีสองแบบ: ภาพเต็มรูปหลายแบบ หรือแยกชิ้น ถ้ามีชิ้นแยกแล้วให้เตือนเฉพาะชุดนั้น
   const mouths = Object.keys(VT.PARTS).filter((k) => ([...used].some((u) => u.startsWith('mp_')) ? k.startsWith('mp_') : k.startsWith('mouth_') && k !== 'mouth_grin'));
   const need = ['face', 'eyewhite', 'iris', 'lash', ...mouths, 'hair_front'];
-  const lack = need.filter((k) => !used.has(k)).map((k) => VT.PARTS[k].label);
+  const lack = need.filter((k) => !used.has(k) && !(k === 'lash' && used.has('lid_upper'))).map((k) => VT.PARTS[k].label);
   $('#missing').textContent = lack.length ? 'ยังไม่มี: ' + lack.join(' · ') : '';
 }
 

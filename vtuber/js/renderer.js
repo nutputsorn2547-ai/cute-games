@@ -190,7 +190,7 @@ VT.Renderer = class {
     }
     let img = src;
     // ตาและปากถูกบีบแบนตอนหลับ/หุบ: ใช้ภาพย่อหลายขั้น (ต้องกว้างยาวเป็นกำลังสอง) เส้นจะไม่แตกเป็นฟันเลื่อย
-    const fine = /^(mouth|mp_|lash|eye|iris|brow)/.test(layer.part || ''), size = (v) => Math.ceil(v * level), pot = (v) => Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(1, size(v)))));
+    const fine = /^(mouth|mp_|lash|lid|eye|iris|brow)/.test(layer.part || ''), size = (v) => Math.ceil(v * level), pot = (v) => Math.min(2048, 2 ** Math.ceil(Math.log2(Math.max(1, size(v)))));
     if (level !== 1 || clips || fine) {
       img = fine ? VT.makeCanvas(pot(src.width), pot(src.height)) : VT.makeCanvas(size(src.width), size(src.height));
       const g = img.getContext('2d', { willReadFrequently: true });
