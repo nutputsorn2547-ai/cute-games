@@ -977,11 +977,13 @@ VT.Rig = class {
     const shine = l.part === 'eye_shine' || (l.part === 'lash' && bw < e.w * 0.3 && bh < e.h * 0.35 && bw < bh * 2 && bh < bw * 2
       && cx > e.x + e.w * 0.15 && cx < e.x + e.w * 0.85 && cyl > e.y && cyl < e.y + e.h);
     if (shine) {
-      for (let i = 0; i < P.length; i += 2) {
-        P[i] += p.gazeX * e.w * 0.12;
-        P[i + 1] += p.gazeY * e.h * 0.1 - (this.bounce?.[side].x || 0) * e.h * 0.35;
-      }
-      item.alpha = clamp((open * squint - 0.6) / 0.25, 0, 1);
+      // ไม่กระพริบหาย: อยู่คู่ตาดำตลอด แค่พองยุบช้า ๆ และเล็กลงตามตาที่หรี่
+      if (useDrawing) { item.alpha = 0; return; }
+      const near = clamp(open * squint, 0, 1), calm = 1 + 0.05 * Math.sin(this.time * 1.7) + (this.bounce?.[side].x || 0) * 0.8;
+      const sx = calm * lerp(0.8, 1, near), sy = calm * (layer.clip ? lerp(0.8, 1, near) : lerp(0.15, 1, clamp(near * 1.5, 0, 1)));
+      const ox = cx + p.gazeX * e.w * 0.14, y0 = cyl + p.gazeY * e.h * 0.115, mid = closedY(0), oy = layer.clip || near >= 1 ? y0 : mid + (y0 - mid) * lid(0);
+      for (let i = 0; i < P.length; i += 2) { P[i] = ox + (P[i] - cx) * sx; P[i + 1] = oy + (P[i + 1] - cyl) * sy; }
+      item.alpha = clamp((open - 0.04) / 0.1, 0, 1);
       return;
     }
     if (useDrawing) { item.alpha = 0; return; }
