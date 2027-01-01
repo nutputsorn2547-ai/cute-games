@@ -3,7 +3,7 @@
 (() => {
 const VT = window.VT, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t, smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 // pts = มุมซ้ายบน มุมขวาบน ปลายล่าง (หน่วย = ขนาดเขี้ยว · ค่าของข้างขวาจอ อีกข้างกลับด้าน) · t = อยู่ตรงไหนของปาก 0 กลาง 1 มุม
-VT.FANG = { on: false, side: 'R', pts: [[-0.5, 0], [0.5, 0], [0.08, 1.05]], size: 0.72, t: 0.5, y: 0, round: 0.35, color: '#ffffff', line: '', thick: 0.75, only: false };
+VT.FANG = { on: false, side: 'R', pts: [[-0.5, 0], [0.5, 0], [0.08, 1.05]], size: 0.72, t: 0.5, y: 0, round: 0.35, color: '#ffffff', line: '', edge: false, shade: 0.5, thick: 0.75, only: false };
 VT.fangOf = (s) => ({ ...VT.FANG, ...s.fang });
 const PX = 220, hex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, '0')).join('');
 function frameOf(c) { const pad = 0.2 + 0.09 * c.thick, X = c.pts.map((p) => p[0]), Y = c.pts.map((p) => p[1]); return { x0: Math.min(...X) - pad, y0: Math.min(...Y) - pad, x1: Math.max(...X) + pad, y1: Math.max(...Y) + pad }; }
@@ -18,9 +18,14 @@ function draw(canvas, c, line, flip) {
   const puff = (p0, p1, s) => { const mx = (p0[0] + p1[0]) / 2, my = (p0[1] + p1[1]) / 2, dx = p1[0] - p0[0], dy = p1[1] - p0[1]; return [mx + dy * 0.1 * s * (0.3 + c.round), my - dx * 0.1 * s * (0.3 + c.round)]; };
   const turn = Math.sign((b[0] - a[0]) * (t[1] - a[1]) - (b[1] - a[1]) * (t[0] - a[0])) || 1;
   p.moveTo(...a); p.lineTo(...b); p.quadraticCurveTo(...puff(b, t1, turn), ...t1); p.quadraticCurveTo(...t, ...t2); p.quadraticCurveTo(...puff(t2, a, turn), ...a); p.closePath();
+  if (!c.edge) {
+    g.translate(0, 0.07); // พ้นเส้นปาก เส้นจะได้ไม่ขาด
+    // เงาจางรอบเขี้ยวแทนเส้นขอบ เห็นชัดแม้ผิวขาว
+    if (c.shade > 0.01) { g.save(); g.globalAlpha = c.shade; g.shadowColor = '#8a4a58'; g.shadowBlur = 0.15 * k; g.shadowOffsetY = 0.045 * k; g.fillStyle = '#8a4a58'; g.fill(p); g.restore(); }
+  }
   g.fillStyle = c.color; g.fill(p);
-  g.save(); g.clip(p); const f = g.createLinearGradient(0, Math.min(a[1], b[1]), 0, t[1]); f.addColorStop(0, 'rgba(90,40,60,0.28)'); f.addColorStop(0.35, 'rgba(90,40,60,0)'); g.fillStyle = f; g.fillRect(F.x0, F.y0, F.x1 - F.x0, F.y1 - F.y0); g.restore();
-  if (c.thick > 0.02) { g.strokeStyle = line; g.lineWidth = 0.13 * c.thick; g.lineJoin = g.lineCap = 'round'; g.stroke(p); }
+  g.save(); g.clip(p); const f = g.createLinearGradient(0, Math.min(a[1], b[1]), 0, t[1]); f.addColorStop(0, `rgba(90,40,60,${c.edge ? 0.28 : 0.2 * c.shade})`); f.addColorStop(0.35, 'rgba(90,40,60,0)'); g.fillStyle = f; g.fillRect(F.x0, F.y0, F.x1 - F.x0, F.y1 - F.y0); g.restore();
+  if (c.edge && c.thick > 0.02) { g.strokeStyle = line; g.lineWidth = 0.13 * c.thick; g.lineJoin = g.lineCap = 'round'; g.stroke(p); }
   return k;
 }
 const dark = (layer) => VT.memo(layer, 'dark', () => {
@@ -83,7 +88,7 @@ Object.assign(VT.Rig.prototype, {
       for (let i = 0; i < P.length; i += 2) { const x = P[i] - F.x, y = P[i + 1] - F.y; P[i] = L.x + x * k - y * q; P[i + 1] = L.y + x * q + y * k; }
       return;
     }
-    const line = c.line || this.fangLine, key = JSON.stringify([c.pts, c.round, c.color, line, c.thick]);
+    const line = c.line || this.fangLine, key = JSON.stringify([c.pts, c.round, c.color, line, c.thick, c.edge, c.shade]);
     if (F.drawn !== key) { F.drawn = key; draw(item.layer.canvas, c, line, F.sign < 0); item.layer.version++; }
     const L = this.lipAt(c.t * F.sign, mouth), U = this.fangUnit * c.size, B = frameOf(c), uv = item.mesh.uv, a = L.a * 0.5, k = Math.cos(a), q = Math.sin(a);
     for (let i = 0; i < P.length; i += 2) {

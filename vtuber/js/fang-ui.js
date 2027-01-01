@@ -22,8 +22,8 @@ function render() {
         btn(on ? 'เสร็จแล้ว' : 'ลากมุมเขี้ยวบนภาพ', on ? stop : start, 'wide primary'));
       if (on) rows.push(hint('จับจุดที่มุมทั้งสามเพื่อปรับทรง · จับตรงกลางเพื่อเลื่อนตามปาก · สองนิ้วหรือล้อเมาส์เพื่อซูม'));
       rows.push(range('ขนาด', c.size, 0.3, 3, 0.02, (v) => put({ size: v })), range('กลางปาก–มุมปาก', c.t, 0, 1, 0.01, (v) => put({ t: v })), range('ขึ้น–ลง', c.y, -0.8, 0.8, 0.01, (v) => put({ y: v })),
-        range('ปลายแหลม–มน', c.round, 0, 1, 0.02, (v) => put({ round: v })), range('เส้นขอบบาง–หนา', c.thick, 0, 3, 0.05, (v) => put({ thick: v })),
-        el('div', { className: 'tones' }, ink('สีเขี้ยว', 'color', c.color), ink('สีเส้น', 'line', c.line || app.rig.fangLine || '#5a3238')), tick('โชว์เฉพาะตอนอ้าปาก', c.only, (v) => put({ only: v })),
+        range('ปลายแหลม–มน', c.round, 0, 1, 0.02, (v) => put({ round: v })), tick('มีเส้นขอบ', c.edge, (v) => { put({ edge: v }); render(); }), ...(c.edge ? [range('เส้นขอบบาง–หนา', c.thick, 0.1, 3, 0.05, (v) => put({ thick: v }))] : [range('เงาจาง ๆ รอบเขี้ยว', c.shade, 0, 1, 0.02, (v) => put({ shade: v }))]),
+        el('div', { className: 'tones' }, ink('สีเขี้ยว', 'color', c.color), ...(c.edge ? [ink('สีเส้น', 'line', c.line || app.rig.fangLine || '#5a3238')] : [])), tick('โชว์เฉพาะตอนอ้าปาก', c.only, (v) => put({ only: v })),
         btn('คืนค่าเริ่มต้น', () => { app.model.settings.fang = { ...structuredClone(VT.FANG), on: true }; app.changed(); app.rebuild(); render(); }));
     }
   }
