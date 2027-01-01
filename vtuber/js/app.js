@@ -278,7 +278,8 @@ function renderLists() {
       const li = el('li', { className: 'layer' }, grip, thumb(layer), name,
         el('button', { className: 'extra', textContent: '↑', title: 'มาข้างหน้า', onclick: () => moveLayer(index(), index() + 1) }),
         el('button', { className: 'extra', textContent: '↓', title: 'ไปข้างหลัง', onclick: () => moveLayer(index(), index() - 1) }),
-        el('button', { className: 'extra', textContent: '⧉', title: 'คัดลอกเลเยอร์', onclick: () => duplicateLayer(layer) }), eye);
+        el('button', { className: 'extra', textContent: '⧉', title: 'คัดลอกเลเยอร์', onclick: () => duplicateLayer(layer) }),
+        el('button', { className: 'extra danger', textContent: '🗑', title: 'ลบเลเยอร์นี้', onclick: () => VT.multi.erase([layer]) }), eye);
       li.append(clipSelect(layer), blendSelect(layer));
       hoverRow(li, layer);
       li.onclick = (e) => { if (!e.target.closest('input, button, select, label, .grip') && !VT.multi.click(layer.id, e, VT.transform.current())) VT.transform.select(layer.id); };

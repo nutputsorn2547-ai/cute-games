@@ -64,6 +64,18 @@ function setClip(value) {
   for (const l of list) l.clip = base.id;
   update(`ครอบตัด ${list.length} ชิ้นไว้ใน "${base.name}" แล้ว`);
 }
+// ลบเลเยอร์ ชิ้นที่เคยครอบตัดอยู่ในชิ้นที่ลบจะแสดงเต็มภาพแทน
+function erase(list) {
+  const gone = new Set(list.map((l) => l.id)), m = app.model;
+  if (!gone.size) return;
+  if (gone.size >= m.layers.length) return app.status('ลบทุกเลเยอร์ไม่ได้ ต้องเหลืออย่างน้อย 1 ชิ้น', 5000);
+  m.layers = m.layers.filter((l) => !gone.has(l.id));
+  let free = 0; for (const l of m.layers) if (gone.has(l.clip)) { l.clip = null; free++; }
+  for (const id of gone) ids.delete(id);
+  last = null;
+  update();
+  app.status(`ลบ ${gone.size === 1 ? `"${list[0].name}"` : `${gone.size} ชิ้น`}แล้ว · กดย้อนกลับ ↶ เพื่อเอาคืน${free ? ` · ${free} ชิ้นที่เคยครอบตัดอยู่ข้างในจะแสดงเต็มภาพ` : ''}`, 7000);
+}
 function order(dir) {
   const all = app.model.layers, list = [...all.keys()];
   for (const i of dir > 0 ? list.reverse() : list) {
@@ -91,14 +103,15 @@ function content() {
     menu('ครอบตัดทั้งหมดใน…', [['none', 'ไม่ครอบตัด (แสดงเต็มภาพ)'], ...[...app.model.layers].reverse().filter((l) => !ids.has(l.id)).map((l) => [l.id, l.name])], setClip),
     el('div', { className: 'row' },
       button('↑ มาหน้า', () => order(1)), button('↓ ไปหลัง', () => order(-1)),
-      button(shown ? 'ซ่อน' : 'แสดง', () => { for (const l of list) l.visible = !shown; update(); }))];
+      button(shown ? 'ซ่อน' : 'แสดง', () => { for (const l of list) l.visible = !shown; update(); })),
+    button(`ลบ ${n} ชิ้นที่เลือก`, () => erase(layers()), { className: 'wide danger' })];
 }
 
 VT.multi = {
   get on() { return on; },
   has: (id) => on && ids.has(id),
   layers: () => (on ? layers() : []),
-  toggle, click, paint,
+  toggle, click, paint, erase,
   add(list) { on = true; for (const l of list) ids.add(l.id); paint(); },
   start(seed) { setOn(true, seed); },
   // เติมช่องติ๊กให้แถวในรายการ
@@ -116,5 +129,13 @@ VT.multi = {
     busy = false;
   },
 };
+// ปุ่ม Delete บนคีย์บอร์ด (แท็บเลเยอร์และชิ้นส่วน)
+window.addEventListener('keydown', (e) => {
+  if ((e.key !== 'Delete' && e.key !== 'Backspace') || !app.model || e.repeat || !['layers', 'parts'].includes(app.tab) || e.target.matches?.('input:not([type=checkbox]), textarea, select')) return;
+  if (document.querySelector('#chars:not([hidden]), #guide:not([hidden]), #capShow:not([hidden]), .party-sheet:not([hidden])')) return;
+  const one = app.tab === 'layers' && app.model.layers.find((l) => l.id === VT.transform?.current?.()), list = on ? layers() : one ? [one] : [];
+  if (!list.length) return;
+  e.preventDefault(); erase(list);
+});
 VT.multi.refresh();
 })();
