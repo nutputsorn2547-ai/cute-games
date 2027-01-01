@@ -465,6 +465,7 @@ function renderSettings() {
     slider('หันไปขวา', s.turnR, 0, 1.6, 0.05, (v) => (s.turnR = v)),
     slider('เงยขึ้น', s.turnU, 0, 1.6, 0.05, (v) => (s.turnU = v)),
     slider('ก้มลง', s.turnD, 0, 1.6, 0.05, (v) => (s.turnD = v)),
+    slider('หันตอนเอียงคอ', s.tiltTurn, 0, 1, 0.05, (v) => (s.tiltTurn = v)),
     slider('ปากนุ่มนวล', s.mouthSmooth, 0, 1, 0.05, (v) => (s.mouthSmooth = v)),
     slider('ปากแยกชิ้น: โค้งตอนปกติ', s.mouthRest, -1, 1, 0.05, (v) => (s.mouthRest = v)),
     slider('ปากแยกชิ้น: แรงยิ้ม-คว่ำ', s.mouthBend, 0, 2, 0.05, (v) => (s.mouthBend = v)),

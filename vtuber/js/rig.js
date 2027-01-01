@@ -1241,8 +1241,8 @@ VT.Rig = class {
     const s = this.model.settings, H = this.head, felt = p;
     p = { ...p, angleX: p.angleX * (p.angleX < 0 ? s.turnL : s.turnR), angleY: p.angleY * (p.angleY > 0 ? s.turnU : s.turnD),
       gazeX: p.gazeX * (p.gazeX < 0 ? s.gazeL : s.gazeR), gazeY: p.gazeY * (p.gazeY < 0 ? s.gazeU : s.gazeD) };
-    // ยิ่งเอียงคอยิ่งลดการหัน หน้าจะเป็นทรงปกติแค่หมุนเอียง ไม่เบี้ยว
-    const steady = 1 - 0.75 * smoother(Math.abs(p.angleZ) / 0.8);
+    // เอียงคอแล้วยังหันได้แค่ไหน (tiltTurn 1 = หันเต็มที่ 0 = แทบไม่หัน)
+    const steady = 1 - 0.75 * (1 - s.tiltTurn) * smoother(Math.abs(p.angleZ) / 0.8);
     p.angleX *= steady; p.angleY *= steady;
     const emoteOnly = new Set(s.emotes.map((e) => e.show).filter(Boolean));
     const jawTop = H.cy + H.ry * 0.4, jawDrop = s.jaw * H.ry * 2 * clamp(p.mouthOpen, 0, 1);
