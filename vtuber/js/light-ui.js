@@ -63,7 +63,7 @@ let due = 0;
 function samples() {
   clearTimeout(due);
   due = setTimeout(() => {
-    const R = app.renderer, rig = app.rig, c = app.canvas, want = ['light', 'scene'].filter((k) => groups[k].open && drawnFor[k] !== app.model);
+    const R = app.renderer, rig = app.rig, c = app.canvas, want = ['light', 'scene'].filter((k) => groups[k].open && groups[k].offsetParent && drawnFor[k] !== app.model);
     if (!want.length || app.tab !== 'live' || !rig || R.lost || R.dark || !c.clientWidth) return;
     const old = [c.width, c.height], H = rig.head, W = 200, h = 200, s = app.model.settings, was = [s.light, s.scene], out = VT.makeCanvas(W, h), g = out.getContext('2d'), held = R.hold;
     R.hold = true; c.width = W; c.height = h;
@@ -82,6 +82,7 @@ function samples() {
   }, 250);
 }
 for (const g of Object.values(groups)) g.addEventListener('toggle', () => { if (g.open) samples(); });
+window.addEventListener('vt-seg', () => samples());
 
 const open = {};
 function parts(k) {
@@ -97,7 +98,7 @@ function parts(k) {
 }
 function render() {
   if (!app.model || VT.obsPage) return;
-  const aside = lightBox.closest('aside'), top = aside?.scrollTop;
+  const aside = lightBox.closest('aside'), top = aside?.scrollTop, strips = [lightBox, sceneBox].map((b) => b.querySelector('.lights')?.scrollLeft ?? -1);
   {
     const { o, ink, pick, row, fold, grid } = parts('light');
     const near = o.kind === 'near';
@@ -105,15 +106,16 @@ function render() {
       ...(o.preset ? [tick('เปิดแสงบนตัวละคร', o.on, (v) => put('light', { on: v }, true))] : []),
       grid('name', useLight),
       ...(o.preset && o.on ? [
+        el('div', { className: 'tones' }, ink('สีแสง', 'color'), ...(o.two && !near ? [ink('แสงอีกฝั่ง', 'color2')] : []), ink(near ? 'สีขอบมืด' : 'สีเงา', 'shadeColor')),
+        row('แรงแสง', 'power', 0, 1.6), row(near ? 'ขอบมืดน้อย–มาก' : 'เงาด้านในอ่อน–เข้ม', 'shade'),
+        el('p', { className: 'lead', textContent: near ? 'ตำแหน่งดวงไฟ' : 'ทิศของแสง' }), dial('light', o, near ? 'ตำแหน่งดวงไฟหน้าตัวละคร' : 'ทิศของแสงบนตัวละคร'), hint(near ? 'ลากดวงไฟ ตรงที่วางจะสว่างที่สุด แล้วค่อย ๆ มืดไปถึงขอบ' : 'ลากดวงไฟไปรอบตัวละคร ตรงกลางคือแสงจากหลังพอดี'),
         btn(VT.lightPen?.used() ? 'ปากกาแก้แสง (ระบายไว้แล้ว กดเพื่อแก้)' : 'ปากกาแก้แสง: เลือกส่วน แล้วระบาย', () => VT.lightPen.start(), 'wide primary'),
-        ...(VT.lightPen?.used() ? [row('แรงแสงที่ระบาย', 'paint', 0, 1.2)] : []),
-        el('p', { className: 'lead', textContent: near ? 'ตำแหน่งดวงไฟ' : 'ทิศของแสง' }), dial('light', o, near ? 'ตำแหน่งดวงไฟหน้าตัวละคร' : 'ทิศของแสงบนตัวละคร'), hint(near ? 'ดวงไฟอยู่ข้างหน้า ตรงที่วางจะสว่างที่สุด แล้วค่อย ๆ มืดไปถึงขอบ' : 'ลากดวงไฟไปรอบตัวละคร วางตรงกลางคือแสงจากหลังพอดี'),
-        el('div', { className: 'tones' }, ink('สีแสง', 'color'), ...(o.two ? [ink('แสงอีกฝั่ง', 'color2')] : [])),
-        ...(near ? [row('แรงแสง', 'power', 0, 1.6), row('แสงแคบ–กว้าง', 'deep'), row('ขอบมืดน้อย–มาก', 'shade'), el('div', { className: 'tones' }, ink('สีของขอบมืด', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move')] : [
-        tick('เพิ่มแสงอีกฝั่ง (สองสี)', o.two, (v) => put('light', { two: v }, true)),
-        row('แรงแสง', 'power', 0, 1.6), row('แสงลึกเข้ามา', 'deep'), row('เส้นขอบบาง–หนา', 'size'), row('เงาด้านในอ่อน–เข้ม', 'shade'), el('div', { className: 'tones' }, ink('สีเงาด้านใน', 'shadeColor')), pick('การเคลื่อนไหว', MOVES, 'move'),
-        fold('shade', 'ปรับเพิ่ม', tick('ใช้แสงและเงาที่ระบบสร้าง', o.auto, (v) => put('light', { auto: v })), tick('แสงและเงาโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v })))]),
-        btn('คืนค่าเดิมของแสงนี้', () => put('light', { ...byId(o.preset).v }, true)),
+        fold('shade', 'ปรับละเอียด',
+          ...(near ? [row('แสงแคบ–กว้าง', 'deep')] : [tick('เพิ่มแสงอีกฝั่ง (สองสี)', o.two, (v) => put('light', { two: v }, true)), row('เส้นขอบบาง–หนา', 'size'), row('แสงลึกเข้ามา', 'deep')]),
+          pick('การเคลื่อนไหว', MOVES, 'move'), ...(VT.lightPen?.used() ? [row('แรงแสงที่ระบาย', 'paint', 0, 1.2)] : []),
+          tick('ใช้แสงและเงาที่ระบบสร้าง', o.auto, (v) => put('light', { auto: v })),
+          ...(near ? [] : [tick('แสงและเงาโดนใบหน้าด้วย', o.face, (v) => put('light', { face: v })), tick('มีเส้นแสงที่ขอบแขนและผมด้านใน', o.inner, (v) => put('light', { inner: v }))]),
+          btn('คืนค่าเดิมของแสงนี้', () => put('light', { ...byId(o.preset).v }, true))),
       ] : []),
       hint('แสงอยู่บนตัวละครเท่านั้น พื้นหลังไม่เปลี่ยน ใช้กับพื้นเขียวได้ · ฉากอยู่ในหมวด “พื้นหลัง”'));
   }
@@ -134,6 +136,7 @@ function render() {
       ] : []),
       el('p', { className: 'lead', textContent: 'รูปของคุณ' }));
   }
+  [lightBox, sceneBox].forEach((b, n) => { const d = b.querySelector('.lights'), on = d?.querySelector('.on'); if (!d) return; if (strips[n] >= 0) d.scrollLeft = strips[n]; else if (on) d.scrollLeft = on.offsetLeft - 20; });
   if (top) aside.scrollTop = top;
   samples();
 }

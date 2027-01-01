@@ -5,13 +5,15 @@ const VT = window.VT, app = VT.app, el = app.el, clamp = app.clamp, { range, tic
 const canvas = el('canvas', { id: 'lightGrip', hidden: true });
 app.canvas.after(canvas);
 const PENS = { add: ['เติมแสง', '#ff0000', '#ffb02e'], cut: ['ลบแสง', '#00ff00', '#3b6cff'], plain: ['สีเดิม', '#0000ff', '#2fa866'], auto: ['ลบรอยปากกา', '#000000', '#888888'] };
-const pen = { kind: 'add', size: 0.25, soft: 0.6, power: 0.8, veil: true, show: false };
+const pen = { kind: 'add', size: 0.25, soft: 0.6, power: 0.8, veil: true, show: false, all: { add: false, cut: true, plain: false, auto: true } };
 let on = false, picking = false, raf = 0, part = '', one = 0, work = [], last = null, mouse = null, veil = null, veilAt = '', model = null, held = new Set();
 
 const ctx = (c) => c.getContext('2d', { willReadFrequently: true });
 // ชิ้นที่รับแสงได้ (ตาและปากไม่รับ เพราะเป็นส่วนเล็กที่ขยับตลอด)
 const usable = (l) => l.visible && !l.clip && !['eye', 'mouth'].includes(VT.PARTS[l.part].group) && (!l.blend || l.blend === 'normal') && l.part !== 'tongue_out';
 const layers = () => app.model.layers.filter(usable);
+// ส่วนที่เลือก กับชิ้นที่ปากกาโดนจริง (ปากกาลบข้ามรอยต่อได้)
+const target = () => (pen.all[pen.kind] ? layers() : chosen());
 const chosen = () => layers().filter((l) => l.part === part && (!one || l.id === one));
 function hold(l) {
   const m = state(l), c = l.canvas, k = Math.min(1, 384 / Math.max(c.width, c.height)), w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
@@ -80,10 +82,10 @@ canvas.onpointerdown = (e) => {
   mouse = p;
   if (picking) {
     const hit = VT.partsAt(p).find(usable);
-    if (hit) { choose(hit.part); app.status(`เลือก “${VT.PARTS[hit.part].label}” แล้ว ระบายได้เลย`, 3000); } else app.status('ตรงนี้ไม่มีส่วนที่รับแสงได้ ลองแตะผม แขน หรือเสื้อ', 3000);
+    if (hit) { const many = layers().filter((l) => l.part === hit.part).length > 1; pen.all[pen.kind] = false; choose(hit.part, many ? hit.id : 0); app.status(`เลือก “${VT.PARTS[hit.part].label}”${many ? ' เฉพาะชิ้นที่แตะ' : ''} แล้ว ระบายได้เลย`, 3000); } else app.status('ตรงนี้ไม่มีส่วนที่รับแสงได้ ลองแตะผม แขน หรือเสื้อ', 3000);
     return;
   }
-  work = chosen().map((l) => { const m = hold(l), make = () => VT.makeCanvas(m.canvas.width, m.canvas.height), base = make(); ctx(base).drawImage(m.canvas, 0, 0); return { l, m, base, stroke: make(), tint: make(), hit: false, dirty: false }; });
+  work = target().map((l) => { const m = hold(l), make = () => VT.makeCanvas(m.canvas.width, m.canvas.height), base = make(); ctx(base).drawImage(m.canvas, 0, 0); return { l, m, base, stroke: make(), tint: make(), hit: false, dirty: false }; });
   const force = (ev) => (ev.pointerType === 'pen' ? clamp(ev.pressure, 0.05, 1) : 1);
   last = p; dab(p, force(e)); blend();
   canvas.setPointerCapture(e.pointerId);
@@ -113,7 +115,7 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); app.canvas.dispatc
 
 // ม่านจางบนส่วนที่ไม่ได้เลือก และสีบอกรอยที่ระบาย
 function makeVeil() {
-  const list = chosen(), key = [canvas.width, canvas.height, app.view.x, app.view.y, app.view.scale, pen.veil, pen.show, picking, part, one, pen.show ? list.map((l) => state(l).version).join() : ''].join('|');
+  const list = target(), key = [pen.all[pen.kind], canvas.width, canvas.height, app.view.x, app.view.y, app.view.scale, pen.veil, pen.show, picking, part, one, pen.show ? list.map((l) => state(l).version).join() : ''].join('|');
   if (veilAt === key) return;
   veilAt = key;
   veil ||= VT.makeCanvas(8, 8);
@@ -156,7 +158,8 @@ function controls(box) {
     tick('ปิดแสงและเงาที่ระบบสร้าง เหลือเฉพาะที่ฉันระบาย', !o.auto, (v) => { VT.light.put('light', { auto: !v }); if (v) pen.kind = 'add'; again(); }),
     el('p', { className: 'lead', textContent: '1. เลือกส่วน' }), which, ...(mine.length > 1 ? [single] : []), btn(picking ? 'แตะส่วนที่ต้องการบนตัวละคร …' : 'จิ้มเลือกบนตัวละคร', () => { picking = !picking; again(); }),
     el('p', { className: 'lead', textContent: '2. ระบาย' }), el('div', { className: 'chips' }, ...Object.entries(PENS).map(([k, [t]]) => chip(t, pen.kind === k, () => { pen.kind = k; picking = false; again(); }))),
-    hint({ add: 'ระบายจุดที่ส่วนนี้ควรโดนแสง', cut: 'ระบายจุดที่แสงเข้าผิด ตรงนั้นจะเหลือแต่เงา', plain: 'ลบทั้งแสงและเงาที่ระบบสร้าง กลับเป็นสีที่วาดมา', auto: 'ลบสิ่งที่ระบายไว้ตรงนั้น กลับเป็นแสงของระบบ' }[pen.kind] + ' · สองนิ้วหรือล้อเมาส์เพื่อซูม'),
+    hint({ add: 'ระบายจุดที่ส่วนนี้ควรโดนแสง', cut: 'ระบายจุดที่แสงเข้าผิด ลากผ่านรอยต่อได้เลย ลบทุกชิ้นที่ปากกาโดน', plain: 'ลบทั้งแสงและเงาที่ระบบสร้าง กลับเป็นสีที่วาดมา', auto: 'ลบสิ่งที่ระบายไว้ตรงนั้น กลับเป็นแสงของระบบ' }[pen.kind] + ' · สองนิ้วหรือล้อเมาส์เพื่อซูม'),
+    tick('ระบายข้ามได้ทุกส่วนที่ปากกาโดน', pen.all[pen.kind], (v) => { pen.all[pen.kind] = v; }),
     range('ขนาดปากกา', pen.size, 0.03, 1, 0.01, (v) => { pen.size = v; }), range('ขอบคม–ฟุ้ง', pen.soft, 0, 1, 0.02, (v) => { pen.soft = v; }), ...(pen.kind !== 'add' ? [] : [range('น้ำหนัก เบา–แรง', pen.power, 0.1, 1, 0.02, (v) => { pen.power = v; })]),
     range('แรงแสงที่ระบาย', o.paint, 0, 1.2, 0.02, (v) => VT.light.put('light', { paint: v })),
     tick('จางส่วนอื่นไว้', pen.veil, (v) => { pen.veil = v; }), tick('โชว์รอยที่ระบาย (ส้ม = เติม ฟ้า = ลบ เขียว = สีเดิม)', pen.show, (v) => { pen.show = v; }),
@@ -172,5 +175,6 @@ VT.lightPen = {
 };
 // ย้อนกลับ/ทำซ้ำระหว่างระบาย: ปล่อยของเดิม แล้วอ่านรอยของขั้นนั้น
 (VT.extras ||= []).push(() => { if (on && model === app.model && [...held].some((l) => (l.lightMap || '') !== state(l).text)) drop(); });
+window.addEventListener('vt-seg', stop);
 VT.light.render();
 })();

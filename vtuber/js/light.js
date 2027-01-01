@@ -25,12 +25,23 @@ uniform vec3 c1, c2, b1, b2, shadeC, sky1, sky2;
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float sm(float a,float b,float x){ return smoothstep(a,b,x); }
 vec3 screen(vec3 a, vec3 b){ return 1.-(1.-a)*(1.-clamp(b,0.,1.)); }
+// สีเฉลี่ยรอบจุด ใช้ดูว่าสองฝั่งของรอยต่อเป็นผ้าหรือผมผืนเดียวกันไหม
+vec3 tone(vec2 p, vec2 t){ vec4 s=texture2D(img,p)+texture2D(img,p+t)+texture2D(img,p-t)+texture2D(img,p+t*2.)+texture2D(img,p-t*2.); return s.a>.01 ? s.rgb/s.a : vec3(0.); }
+float differ(vec2 dir){
+  float len=length(dir); if(len<.001) return 1.; vec2 u=dir/len, t=vec2(-u.y,u.x)*.07*R/res; float lo=9.;
+  vec3 here=tone(v-u*.035*R/res,t);
+  for(int i=0;i<3;i++) lo=min(lo,distance(here,tone(v+u*(.08+float(i)*.07)*R/res,t)));
+  return sm(.13,.3,lo);
+}
 // x = เส้นขอบสว่าง  y = แสงฟุ้งข้างขอบ  z = แสงที่ไล่ลึกเข้ามา
 vec3 rim(vec2 dir, vec4 m){
   float w = mix(.05,.16,size), len = length(dir); vec2 o = dir*w*R/res, o2 = dir*(.2+.4*size)*R/res;
   vec4 a = texture2D(near0, v+o), b = texture2D(wide0, v+o2), t = texture2D(near0, v+o*.45);
   float edge = sm(.25,.9,1.-a.a), core = sm(.42,.8,1.-t.a);
-  if(inner>.5){ edge = max(edge, max(m.g*sm(.35,.95,1.-a.g)*.75, m.b*sm(.35,.95,1.-a.b)*.6)); core = max(core, m.g*sm(.5,.85,1.-t.g)*.5); }
+  if(inner>.5){
+    float g=m.g*sm(.35,.95,1.-a.g), r=m.b*sm(.35,.95,1.-a.b), gc=m.g*sm(.5,.85,1.-t.g);
+    if(max(g,max(r,gc))>.01){ float k=differ(dir); edge=max(edge,max(g*.75,r*.6)*k); core=max(core,gc*.5*k); }
+  }
   float z=0.;
   if(deep>.01 || candle>.5){
     float s=0., n=0., side=clamp(len*1.6,0.,1.); vec2 u = len>.001 ? dir/len : vec2(0.,1.);

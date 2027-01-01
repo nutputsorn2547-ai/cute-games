@@ -28,6 +28,7 @@ VT.saveFile = async (filename, blob) => {
 /* ---------- แลบลิ้น ---------- */
 const tongueBox = $('#tongueBox');
 function setTongue(on) { app.manual.tongue = on; renderTongue(); }
+VT.toggleTongue = () => setTongue(!app.manual.tongue);
 const LOOKS = [['ห้อยเฉย ๆ', { wag: 0, roll: 0, curl: 0, twist: 0, x: 0 }], ['ส่าย', { wag: 0.9, roll: 0, curl: 0, twist: 0, x: 0 }], ['ห่อลิ้น', { wag: 0.1, roll: 0.85, curl: 0, twist: 0, x: 0 }], ['ม้วนปลาย', { wag: 0.1, roll: 0, curl: 0.85, twist: 0, x: 0 }], ['กลิ้งลิ้น', { wag: 0.25, roll: 0, curl: 0, twist: 0.9, x: 0 }]];
 function renderTongue() {
   const s = app.model?.settings;
@@ -185,7 +186,7 @@ function crop() {
   return { x: (W - w) / 2 / W, y: (H - h) / 2 / H, w: w / W, h: h / H, a };
 }
 function showGuide() {
-  const on = (rec || (capGroup.open && app.tab === 'live')) && cap.shape !== 'full', r = crop();
+  const on = (rec || (capGroup.open && capGroup.offsetParent && app.tab === 'live')) && cap.shape !== 'full', r = crop();
   guide.hidden = !on;
   if (on) Object.assign(guide.style, { left: r.x * 100 + '%', top: r.y * 100 + '%', width: r.w * 100 + '%', height: r.h * 100 + '%' });
 }
@@ -267,7 +268,7 @@ function renderCap() {
     hint('อัดได้ครั้งละไม่เกิน 3 นาที ระหว่างอัดอย่าสลับไปแท็บอื่น ภาพจะหยุด'));
   showGuide();
 }
-capGroup.addEventListener('toggle', showGuide);
+capGroup.addEventListener('toggle', showGuide); window.addEventListener('vt-seg', showGuide);
 window.addEventListener('resize', showGuide);
 $('#tabs').addEventListener('click', showGuide);
 

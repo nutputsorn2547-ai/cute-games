@@ -195,7 +195,7 @@ function clipSelect(layer) {
     changed();
     status(layer.clip ? `ครอบตัด "${layer.name}" ไว้ใน "${sel.selectedOptions[0].textContent}"` : `"${layer.name}" แสดงเต็มภาพ`);
   };
-  return el('label', { className: 'clip' + (sel.value ? ' on' : '') }, 'ครอบตัดใน', sel);
+  return el('label', { className: 'clip' + (sel.value ? ' on set' : '') }, 'ครอบตัดใน', sel);
 }
 
 function blendSelect(layer) {
@@ -208,7 +208,7 @@ function blendSelect(layer) {
     renderLists();
     changed();
   };
-  return el('label', { className: 'clip' + (layer.blend ? ' on' : '') }, 'โหมดผสม', sel);
+  return el('label', { className: 'clip' + (layer.blend ? ' on set' : '') }, 'โหมดผสม', sel);
 }
 
 function partSelect(layer) {
@@ -267,9 +267,9 @@ function renderLists() {
       };
       const eye = el('button', { innerHTML: layer.visible ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M9.5 6.3A9 9 0 0112 6c6.500 0 10 6 10 6a17 17 0 01-3 3.600M6 8c-2.600 1.800-4 4-4 4s3.500 6 10 6a9 9 0 003-.5"/></svg>', title: 'แสดง/ซ่อน', onclick: () => { layer.visible = !layer.visible; rebuild(); renderLists(); changed(); } });
       const li = el('li', { className: 'layer' }, grip, thumb(layer), name,
-        el('button', { textContent: '↑', title: 'มาข้างหน้า', onclick: () => moveLayer(index(), index() + 1) }),
-        el('button', { textContent: '↓', title: 'ไปข้างหลัง', onclick: () => moveLayer(index(), index() - 1) }),
-        el('button', { textContent: '⧉', title: 'คัดลอกเลเยอร์', onclick: () => duplicateLayer(layer) }), eye);
+        el('button', { className: 'extra', textContent: '↑', title: 'มาข้างหน้า', onclick: () => moveLayer(index(), index() + 1) }),
+        el('button', { className: 'extra', textContent: '↓', title: 'ไปข้างหลัง', onclick: () => moveLayer(index(), index() - 1) }),
+        el('button', { className: 'extra', textContent: '⧉', title: 'คัดลอกเลเยอร์', onclick: () => duplicateLayer(layer) }), eye);
       li.append(clipSelect(layer), blendSelect(layer));
       hoverRow(li, layer);
       li.onclick = (e) => { if (!e.target.closest('input, button, select, label, .grip') && !VT.multi.click(layer.id, e, VT.transform.current())) VT.transform.select(layer.id); };
@@ -323,9 +323,16 @@ function assignMany(list, part) {
   else if (split) status('เลเยอร์นี้มีสองข้าง ระบบแยกซ้าย-ขวาให้แล้ว');
 }
 
+// กรอบชิ้นส่วน: ที่ต้องมีขึ้นก่อน ที่เหลือแยกตามหมวด
+const MAIN = new Set(['face', 'eyewhite', 'iris', 'lash', 'brow', 'mouth_smile_closed', 'mouth_smile_open', 'hair_front', 'hair_side', 'hair_back', 'ear', 'neck', 'body', 'torso_upper', 'upperarm', 'forearm']);
+const group = (k) => VT.PARTS[k].group;
+const PAL = [['main', 'ใช้บ่อย', (k) => MAIN.has(k)], ['eye', 'ตา-หน้า', (k) => group(k) === 'eye' || ['face', 'brow', 'nose', 'blush', 'face_item'].includes(k)], ['mouth', 'ปาก', (k) => group(k) === 'mouth' || k === 'tongue_out'], ['hair', 'ผม-หู', (k) => /^(hair_|ahoge|ear)/.test(k)], ['body', 'ตัว-แขนขา', (k) => ['neck', 'body', 'limb'].includes(group(k)) && !['skirt', 'tail', 'wing', ...VT.OUTER].includes(k)], ['wear', 'เสื้อผ้า-ของ', (k) => ['skirt', 'tail', 'wing', 'hat', 'hat_back', 'accessory', 'charm', 'cord', 'deco', 'stage_item', 'face_item', 'other', ...VT.OUTER].includes(k)], ['all', 'ทั้งหมด', () => true]];
+let palKind = 'main';
 function renderPalette() {
   const used = new Set(model.layers.map((l) => l.part)), count = (key) => model.layers.filter((l) => l.part === key).length;
-  $('#palette').replaceChildren(...Object.entries(VT.PARTS).map(([key, p]) => {
+  const pick = PAL.find((k) => k[0] === palKind) || PAL[0];
+  $('#palKinds').replaceChildren(...PAL.map(([id, label]) => { const b = el('button', { type: 'button', textContent: label, className: id === pick[0] ? 'on' : '', onclick: () => { palKind = id; renderPalette(); } }); b.setAttribute('aria-pressed', id === pick[0]); return b; }));
+  $('#palette').replaceChildren(...Object.entries(VT.PARTS).filter(([key]) => pick[2](key)).map(([key, p]) => {
     const card = el('div', { className: 'card' + (used.has(key) ? ' used' : ''), innerHTML: VT.icon(p.icon) + p.label });
     card.style.setProperty('--c', p.color);
     if (used.has(key)) { card.dataset.n = count(key) > 1 ? count(key) : ''; card.title = 'แตะเพื่อดูชิ้นที่กำหนดไว้'; }

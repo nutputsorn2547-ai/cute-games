@@ -6,7 +6,7 @@
 <title>VTuber Maker</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=7489d14f">
+<link rel="stylesheet" href="css/style.css?v=0ae017f6">
 </head>
 <body>
 <header>
@@ -113,24 +113,25 @@
 
     <div class="panel" data-panel="layers">
       <h2>ตั้งชื่อและเรียงลำดับ</h2>
-      <p class="hint">บนสุดของรายการ = อยู่หน้าสุด · ลาก ⠿ หรือกดลูกศรเพื่อย้าย · แก้ชื่อแล้วระบบเดาชิ้นส่วนให้ใหม่</p>
-      <button id="earHairBtn" class="wide">+ สร้างเลเยอร์ผมหลังหู (ซ้าย-ขวา)</button>
+      <p class="hint">บนสุด = อยู่หน้าสุด · ลาก ⠿ เพื่อย้าย · แตะแถวเพื่อดูตัวเลือกเพิ่ม</p>
       <div class="xform-stick">
         <div id="xformPanel"></div>
         <div class="multi-bar"></div>
       </div>
       <ul id="layerList"></ul>
+      <button id="earHairBtn" class="wide">+ สร้างเลเยอร์ผมหลังหู (ซ้าย-ขวา)</button>
     <button class="next" data-go="paint">ถัดไป: วาดแก้ (ข้ามได้)</button>
     </div>
 
     <div class="panel" data-panel="parts">
       <h2>ระบุชิ้นส่วน</h2>
-      <p class="hint">ลากกรอบชิ้นส่วนไปวางทับภาพบนตัวละคร หรือวางบนแถวในรายการด้านล่าง · แตะกรอบที่มี ✓ เพื่อดูชิ้นที่กำหนดไว้</p>
-      <button id="findPart" class="wide">หาชิ้นที่กำหนดไว้</button>
-      <div class="multi-bar"></div>
-      <div id="palette"></div>
       <div id="missing"></div>
-      <button id="autoBtn" class="wide">เดาจากชื่อใหม่ทั้งหมด</button>
+      <p class="hint">ลากกรอบไปวางบนตัวละคร หรือบนแถวในรายการ · กรอบที่มี ✓ แตะเพื่อดูชิ้นนั้น</p>
+      <div id="palKinds" class="chips"></div>
+      <div id="palette"></div>
+      <h3>เลเยอร์ทั้งหมด</h3>
+      <div class="multi-bar"></div>
+      <div class="row"><button id="findPart">หาชิ้นที่กำหนดไว้</button><button id="autoBtn">เดาจากชื่อใหม่</button></div>
       <div id="partFilter"></div>
       <ul id="assignList"></ul>
     <button class="next" data-go="layers">ถัดไป: จัดเลเยอร์</button>
@@ -152,28 +153,24 @@
     </div>
 
     <div class="panel" data-panel="live">
-      <h2>ใช้งานโมเดล</h2>
-      <details class="group" open><summary>กล้องจับหน้า</summary>
-      <select id="camSelect"><option value="">กล้องเริ่มต้น</option></select>
-      <button id="camBtn" class="primary wide big">เปิดกล้อง</button>
-      <button id="qrBtn" class="wide">เชื่อมกล้องมือถือด้วย QR</button>
-      <div id="qrBox" hidden></div>
+<div id="segs" role="tablist" aria-label="หมวดในแท็บใช้งาน">
+        <button type="button" role="tab" data-seg="play" class="on" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.500c1.800 2 5.200 2 7 0M9 9.500v.01M15 9.500v.01"/></svg><span>เล่น</span></button>
+        <button type="button" role="tab" data-seg="dress" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4l-5 3 2 4 2-1v10h8V10l2 1 2-4-5-3c-.5 1.800-5.500 1.800-6 0z"/></svg><span>แต่งตัว</span></button>
+        <button type="button" role="tab" data-seg="scene" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/></svg><span>แสง ฉาก</span></button>
+        <button type="button" role="tab" data-seg="record" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7l1.500-3h5L16 7"/><circle cx="12" cy="13.500" r="3.500"/></svg><span>บันทึก</span></button>
+        <button type="button" role="tab" data-seg="tune" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>ปรับ</span></button>
+      </div>
+      <div class="seg on" data-seg="play">
+      <div class="quick">
+        <button id="camBtn" class="primary">เปิดกล้อง</button>
+        <button id="micQuick" type="button" aria-pressed="false">เปิดไมค์</button>
+      </div>
       <p class="hint" id="phoneState" hidden>● รับท่าทางจากมือถืออยู่</p>
       <p class="hint" id="mood"></p>
       <button class="wide" id="calBtn" disabled>ตั้งหน้าตรง</button>
-      <div id="calibBox"></div>
-      <details class="fold" id="camMore"><summary>ตั้งค่ากล้องเพิ่มเติม</summary>
-      <label class="check"><input type="checkbox" id="mirror" checked> แบบกระจก</label>
-      <label class="check"><input type="checkbox" id="linkEyes"> กระพริบสองตาพร้อมกัน</label>
-      <label class="check"><input type="checkbox" id="showCam" checked> แสดงหน้ากากเทียบสีหน้า (ไม่โชว์หน้าจริง)</label>
-      <label class="slider">ความไวการหัน<input type="range" id="sens" min="0.5" max="2" step="0.05" value="1.1"></label>
-      <label class="slider">ความไวสีหน้า<input type="range" id="faceSens" min="0.5" max="2.5" step="0.05" value="1.2"></label>
-      </details>
-      </details>
-      <details class="group" id="micGroup"><summary>ไมค์: ขยับปากตามเสียง</summary>
-      <div id="micBox"></div>
-      </details>
-      <details class="group" open><summary>สีหน้าและท่าทาง</summary>
+      <button id="qrBtn" class="wide">เชื่อมกล้องมือถือด้วย QR</button>
+      <div id="qrBox" hidden></div>
+      <h3>สีหน้า</h3>
       <div class="chips" id="expr">
         <button data-e="normal" data-key="1" class="on">ปกติ <kbd>1</kbd></button>
         <button data-e="happy" data-key="2">ตายิ้ม <kbd>2</kbd></button>
@@ -186,50 +183,11 @@
         <button data-e="wink" data-key="9">ขยิบขวา <kbd>9</kbd></button>
         <button data-e="angry" data-key="8">โมโห <kbd>8</kbd></button>
       </div>
-      <div id="pad" title="ลากเพื่อหันหน้า"><i></i></div>
-      <label class="slider">เอียงคอ<input type="range" id="mZ" min="-1" max="1" step="0.02" value="0"></label>
-      <label class="slider">อ้าปาก<input type="range" id="mOpen" min="0" max="1" step="0.02" value="0"></label>
-      <label class="slider">ยิ้มมุมปาก<input type="range" id="mSmirk" min="-1" max="1" step="0.02" value="0"></label>
-      <div id="readyBox"></div>
-      <div id="catBox"></div>
-      <div id="mouthPlace"></div>
-      <label class="slider">ตาซ้าย<input type="range" id="mEye" min="0" max="1" step="0.02" value="1"></label>
-      <label class="slider">ตาขวา<input type="range" id="mEyeR" min="0" max="1" step="0.02" value="1"></label>
-      <p class="hint">กดค้าง <kbd>Z</kbd> ขยิบซ้าย · <kbd>C</kbd> ขยิบขวา</p>
-      <label class="slider">คิ้ว<input type="range" id="mBrow" min="-1" max="1" step="0.02" value="0"></label>
+      <button id="tongueQuick" type="button" class="wide" aria-pressed="false">แลบลิ้น <kbd>T</kbd></button>
+      <details class="group"><summary>อีโมทคีย์ลัด</summary>
+      <div id="emotes"></div>
       </details>
-      <details class="group" id="swayGroup"><summary>คอและตัวโยกแค่ไหน</summary>
-      <div id="weightBox"></div>
-      </details>
-      <details class="group"><summary>แลบลิ้น</summary>
-      <div id="tongueBox"></div>
-      <div id="tongueCamBox"></div>
-      </details>
-      <details class="group" id="propGroup"><summary>ของตกแต่ง: หมวก แว่น ไมค์</summary>
-      <div id="propBox"></div>
-      </details>
-      <details class="group" id="wearGroup"><summary>ตู้เสื้อผ้า: ผม ชุด ของ</summary>
-      <div id="wearBox"></div>
-      </details>
-      <details class="group" id="lightGroup"><summary>แสงบนตัวละคร</summary>
-      <div id="lightBox"></div>
-      </details>
-      <details class="group" id="sceneGroup"><summary>พื้นหลัง: ฉากแสง และรูป</summary>
-      <div id="sceneBox"></div>
-      <div id="bgBox"></div>
-      </details>
-      <details class="group" id="capGroup"><summary>ถ่ายรูป / อัดคลิป</summary>
-      <div id="capBox"></div>
-      </details>
-      <details class="group" id="obsGroup"><summary>ส่งไป OBS แบบพื้นใส</summary>
-      <div id="obsBox"></div>
-      </details>
-      <details class="group"><summary>ตาดำมองได้ไกลแค่ไหน</summary>
-      <div id="gazeBox"></div>
-      </details>
-      <details class="group" id="wingGroup" open hidden><summary>ปีก</summary>
-      <div id="wingBox"></div>
-      </details>
+
       <details class="group"><summary>ท่าแขนและลำตัว</summary>
       <div class="chips" id="poses"><button data-p="stand" class="on">ยืนปกติ</button><button data-p="wave">โบกมือ</button><button data-p="up">ยกสองมือ</button><button data-p="hips">เท้าเอว</button></div>
       <label class="slider"><span>โน้มตัว</span><input type="range" id="mLean" min="-1" max="1" step="0.02" value="0"></label>
@@ -245,23 +203,94 @@
         <label class="slider"><span>ข้อมือ</span><input type="range" id="armRw" min="-1" max="1" step="0.02" value="0"></label>
         <label class="slider"><span>กำนิ้ว</span><input type="range" id="armRc" min="0" max="1" step="0.02" value="0"></label>
       </details>
-      <label class="check"><input type="checkbox" id="idle" checked> กระพริบตา/ขยับเองเมื่อไม่ใช้กล้อง</label>
-      <p class="hint">คลิกบนภาพ: เปิด/ปิดหันหัวตามเมาส์ · ลาก: ย้ายตัวละคร · ล้อเมาส์หรือสองนิ้ว: ย่อ/ขยาย</p>
+                  </details>
+
+      <details class="group" id="tongueGroup"><summary>ทรงและท่าของลิ้น</summary>
+      <div id="tongueBox"></div>
+      <div id="tongueCamBox"></div>
       </details>
-      <details class="group"><summary>อีโมทคีย์ลัด</summary>
-      <div id="emotes"></div>
+
+      <details class="group"><summary>ลากหันหน้า ตา ปาก ด้วยมือ</summary>
+      <div id="pad" title="ลากเพื่อหันหน้า"><i></i></div>
+      <label class="slider">เอียงคอ<input type="range" id="mZ" min="-1" max="1" step="0.02" value="0"></label>
+      <label class="slider">อ้าปาก<input type="range" id="mOpen" min="0" max="1" step="0.02" value="0"></label>
+      <label class="slider">ยิ้มมุมปาก<input type="range" id="mSmirk" min="-1" max="1" step="0.02" value="0"></label>
+            <label class="slider">ตาซ้าย<input type="range" id="mEye" min="0" max="1" step="0.02" value="1"></label>
+      <label class="slider">ตาขวา<input type="range" id="mEyeR" min="0" max="1" step="0.02" value="1"></label>
+      <p class="hint">กดค้าง <kbd>Z</kbd> ขยิบซ้าย · <kbd>C</kbd> ขยิบขวา</p>
+      <label class="slider">คิ้ว<input type="range" id="mBrow" min="-1" max="1" step="0.02" value="0"></label>
       </details>
-      <details class="group"><summary>เมาส์</summary>
+      <details class="group" id="camGroup"><summary>ตั้งค่ากล้อง และปรับให้ตรงกับหน้าฉัน</summary>
+      <select id="camSelect" aria-label="เลือกกล้อง"><option value="">กล้องเริ่มต้น</option></select>
+      <div id="calibBox"></div>
+      <div id="camMore">
+      <label class="check"><input type="checkbox" id="mirror" checked> แบบกระจก</label>
+      <label class="check"><input type="checkbox" id="linkEyes"> กระพริบสองตาพร้อมกัน</label>
+      <label class="check"><input type="checkbox" id="showCam" checked> แสดงหน้ากากเทียบสีหน้า (ไม่โชว์หน้าจริง)</label>
+      <label class="slider">ความไวการหัน<input type="range" id="sens" min="0.5" max="2" step="0.05" value="1.1"></label>
+      <label class="slider">ความไวสีหน้า<input type="range" id="faceSens" min="0.5" max="2.5" step="0.05" value="1.2"></label>
+      </div>
+      </details>
+      <details class="group" id="micGroup"><summary>ตั้งค่าไมค์</summary>
+      <div id="micBox"></div>
+      </details>
+      </div>
+      <div class="seg" data-seg="dress">
+<details class="group" open id="propGroup"><summary>ของตกแต่ง: หมวก แว่น ไมค์</summary>
+      <div id="propBox"></div>
+      </details>
+<details class="group" id="wearGroup"><summary>ตู้เสื้อผ้า: ผม ชุด ของ</summary>
+      <div id="wearBox"></div>
+      </details>
+      </div>
+      <div class="seg" data-seg="scene">
+<details class="group" open id="lightGroup"><summary>แสงบนตัวละคร</summary>
+      <div id="lightBox"></div>
+      </details>
+<details class="group" id="sceneGroup"><summary>พื้นหลัง: ฉากแสง และรูป</summary>
+      <div id="sceneBox"></div>
+      <div id="bgBox"></div>
+      </details>
+      </div>
+      <div class="seg" data-seg="record">
+<details class="group" open id="capGroup"><summary>ถ่ายรูป / อัดคลิป</summary>
+      <div id="capBox"></div>
+      </details>
+<details class="group" id="obsGroup"><summary>ส่งไป OBS แบบพื้นใส</summary>
+      <div id="obsBox"></div>
+      </details>
+      </div>
+      <div class="seg" data-seg="tune">
+<details class="group" open id="swayGroup"><summary>คอและตัวโยกแค่ไหน</summary>
+      <div id="weightBox"></div>
+      </details>
+<details class="group"><summary>การหันและสีหน้า แรงแค่ไหน</summary>
+      <div id="turnBox"></div>
+      </details>
+      <details class="group" id="mouthGroup"><summary>ปาก: ปากสำเร็จรูป และตำแหน่งปาก</summary>
+      <div id="readyBox"></div>
+      <div id="catBox"></div>
+      <div id="mouthPlace"></div>
+      </details>
+<details class="group"><summary>ตาดำมองได้ไกลแค่ไหน</summary>
+      <div id="gazeBox"></div>
+      </details>
+<details class="group" id="wingGroup" open hidden><summary>ปีก</summary>
+      <div id="wingBox"></div>
+      </details>
+<details class="group"><summary>เมาส์ และการขยับเอง</summary>
       <label class="check"><input type="checkbox" id="gaze" checked> ตามองตามเมาส์</label>
       <label class="check"><input type="checkbox" id="follow"> หันหัวตามเมาส์</label>
       <label class="check"><input type="checkbox" id="tiltFollow" checked> เอียงคอตามเมาส์ด้วย</label>
       <p class="hint">กดค้าง <kbd>Q</kbd> เอียงซ้าย · <kbd>E</kbd> เอียงขวา</p>
+      <label class="check"><input type="checkbox" id="idle" checked> กระพริบตา/ขยับเองเมื่อไม่ใช้กล้อง</label>
+      <p class="hint">คลิกบนภาพ: เปิด/ปิดหันหัวตามเมาส์ · ลาก: ย้ายตัวละคร · ล้อเมาส์หรือสองนิ้ว: ย่อ/ขยาย</p>
       </details>
+      <details class="group"><summary>ภาพกระตุก / ความคม</summary>
       <label class="slider"><span>ความคมของภาพ</span><select id="sharp"><option value="auto">อัตโนมัติ (ลดเองถ้าเครื่องช้า)</option><option value="high">คมที่สุด</option><option value="low">ลื่นที่สุด</option></select></label>
       <p class="hint" id="pace"></p>
-      <details class="group"><summary>ปรับความแรง</summary>
-      <div id="turnBox"></div>
       </details>
+      </div>
     </div>
   </aside>
 </main>
@@ -275,13 +304,13 @@
 <script src="js/shape.js?v=680d1852"></script>
 <script src="js/glue.js?v=52f74a7c"></script>
 <script src="js/renderer.js?v=70f875c1"></script>
-<script src="js/light.js?v=f09fee9f"></script>
+<script src="js/light.js?v=9dcb26fa"></script>
 <script src="model/default.js?v=234b6c14"></script>
 <script src="js/tongue-cam.js?v=47d967c9"></script>
 <script src="js/tracker.js?v=571faf01"></script>
 <script src="js/phone-link.js?v=bfffdf04"></script>
 <script src="js/facemask.js?v=91da100c"></script>
-<script src="js/app.js?v=2c979972"></script>
+<script src="js/app.js?v=521100bb"></script>
 <script src="js/picker.js?v=84eace55"></script>
 <script src="js/glue-ui.js?v=51f99e6f"></script>
 <script src="js/points.js?v=0f928d3e"></script>
@@ -298,13 +327,14 @@
 <script src="js/calibrate.js?v=bc325a9e"></script>
 <script src="js/library.js?v=663b10dd"></script>
 <script src="js/touch.js?v=aafc22be"></script>
-<script src="js/live-extras.js?v=7206b94e"></script>
+<script src="js/segments.js?v=da19270d"></script>
+<script src="js/live-extras.js?v=0c9cd878"></script>
 <script src="js/wardrobe.js?v=cd0a6f4b"></script>
 <script src="js/props.js?v=97e549ac"></script>
-<script src="js/light-ui.js?v=b165a303"></script>
-<script src="js/light-pen.js?v=a9db8eda"></script>
+<script src="js/light-ui.js?v=61bb0287"></script>
+<script src="js/light-pen.js?v=bc08370d"></script>
 <script src="js/obs-link.js?v=1d3c7e8c"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
-<script src="js/guide.js?v=ab9dbac4"></script>
+<script src="js/guide.js?v=8547812f"></script>
 </body>
 </html>
