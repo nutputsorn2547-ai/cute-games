@@ -555,6 +555,8 @@ $('#bgs').onclick = (e) => e.target.dataset.bg && setBg(e.target.dataset.bg);
 $('#bgColor').oninput = (e) => setBg(e.target.value);
 
 function setExpr(name) {
+  // ตาสองข้างอยู่เลเยอร์เดียวกันจะขยิบทีละข้างไม่ได้ แยกให้ก่อน
+  if (/^wink/.test(name) && model && VT.splitPairs(model, (part) => VT.PARTS[part].group === 'eye')) { rebuild(); renderLists(); changed(); status('ตาสองข้างอยู่ในเลเยอร์เดียวกัน แยกซ้าย-ขวาให้แล้ว จะได้ขยิบทีละข้างได้', 6000); }
   manual.expr = name;
   for (const b of $('#expr').children) b.classList.toggle('on', b.dataset.e === name);
 }
@@ -835,8 +837,10 @@ function targetParams(now, dt) {
   t.flap = manual.flap ? 1 : 0;
   t.lean = manual.lean + ($('#idle').checked && !source ? Math.sin(clock * 0.8) * 0.08 : 0);
   // กดค้าง Z / C เพื่อขยิบตาซ้าย / ขวา
-  if (held.has('KeyZ')) t.eyeL = 0;
-  if (held.has('KeyC')) t.eyeR = 0;
+  // ซ้าย-ขวาตามที่ตั้งชื่อเลเยอร์ไว้ (R L)
+  const winkL = VT.nameFlip ? 'R' : 'L', winkR = VT.nameFlip ? 'L' : 'R';
+  if (held.has('KeyZ')) t[`eye${winkL}`] = 0;
+  if (held.has('KeyC')) t[`eye${winkR}`] = 0;
   // ปุ่มสีหน้าใช้ได้ทั้งตอนเปิดและปิดกล้อง
   const e = manual.expr;
   if (e === 'happy') { t.smileL = t.smileR = 1; t.mouthForm = 1; }
@@ -845,8 +849,8 @@ function targetParams(now, dt) {
   if (e === 'sad') { t.mouthForm = -1; t.sad = 1; }
   if (e === 'angry') { t.mouthForm = -1; t.angry = 1; t.browL = t.browR = -0.3; }
   if (e === 'o') { t.mouthO = 1; t.mouthOpen = Math.max(t.mouthOpen, 0.4); }
-  if (e === 'wink') { t.eyeR = 0; t.smileR = 1; t.mouthForm = 1; }
-  if (e === 'winkl') { t.eyeL = 0; t.smileL = 1; t.mouthForm = 1; }
+  if (e === 'wink') { t[`eye${winkR}`] = 0; t[`smile${winkR}`] = 1; t.mouthForm = 1; }
+  if (e === 'winkl') { t[`eye${winkL}`] = 0; t[`smile${winkL}`] = 1; t.mouthForm = 1; }
   if (e === 'grin') { t.grin = 1; t.mouthForm = 1; t.mouthOpen = 0; }
   if (source) VT.faceCalib?.show(t);
   if (VT.emotes) rig.shown = VT.emotes.apply(t);

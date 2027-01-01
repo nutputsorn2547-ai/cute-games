@@ -114,10 +114,34 @@ VT.earLead = (model, side, cx = VT.headFrame(model).cx) => {
   return (mine.find((l) => l.part.startsWith('ear_') && l.bones) || find('ear_back') || find('ear_rim') || find('ear_inner') || find('ear') || find('ear_fluff'))?.id;
 };
 
+// ฝั่งจากชื่อ: L R left right คั่นด้วยช่องว่าง _ - . ( ) หรือติดท้ายคำเป็นตัวใหญ่ (EyeL, ขนตาR) · ไม่นับตัวอักษรในคำ เช่น bright, hair
+function sideWord(text) {
+  const thai = [/ซ้าย/.test(text), /ขวา/.test(text)];
+  if (thai[0] !== thai[1]) return { side: thai[0] ? 'L' : 'R', thai: true };
+  const has = (one, word) => new RegExp(`(^|[^a-z])(${one}|${word})(?![a-z])`, 'i').test(text)
+    || new RegExp(`[a-z\\u0e00-\\u0e7f](${one.toUpperCase()}|${word[0].toUpperCase()}${word.slice(1)})(?![a-z])`).test(text) || new RegExp(`(^|[^a-z])${word}(?=[A-Z])`).test(text);
+  const l = has('l', 'left'), r = has('r', 'right');
+  return l !== r ? { side: l ? 'L' : 'R', thai: false } : null;
+}
+const named = (layer) => sideWord(layer.name) || (layer.path ? sideWord(layer.path) : null);
+const onScreen = (layer, cx) => (layer.x + layer.dx + layer.w / 2 < cx ? 'L' : 'R');
+// บางคนตั้ง L = ซ้ายของจอ บางคนตั้ง L = ซ้ายของตัวละคร (อยู่ขวาของจอ) ดูจากตำแหน่งจริงของชิ้นส่วนใหญ่
+VT.nameFlip = false;
+VT.readSides = (model, cx) => {
+  let same = 0, other = 0;
+  for (const l of model.layers) {
+    const n = VT.PAIRED.includes(l.part) && Math.abs(l.x + l.dx + l.w / 2 - cx) > l.w * 0.15 ? named(l) : null;
+    if (n && !n.thai) n.side === onScreen(l, cx) ? same++ : other++;
+  }
+  VT.nameFlip = other > same;
+};
+// ในโปรแกรม L = ซ้ายของจอเสมอ
 VT.sideOf = (layer, cx) => {
-  if (/ซ้าย|left|_l$/i.test(layer.name)) return 'L';
-  if (/ขวา|right|_r$/i.test(layer.name)) return 'R';
-  return layer.x + layer.dx + layer.w / 2 < cx ? 'L' : 'R';
+  // ตา คิ้ว หู อยู่ข้างใครข้างมันเสมอ ดูจากตำแหน่งแม่นกว่าชื่อ
+  if (/^(eye|iris|lash|brow|ear|blush)/.test(layer.part) && Math.abs(layer.x + layer.dx + layer.w / 2 - cx) > layer.w * 0.15) return onScreen(layer, cx);
+  const n = named(layer);
+  if (!n) return onScreen(layer, cx);
+  return n.thai || !VT.nameFlip ? n.side : n.side === 'L' ? 'R' : 'L';
 };
 
 // ตำแหน่งข้อต่อ: เดาจากรูป ถ้าผู้ใช้ลากเองจะใช้ค่าที่ลาก
@@ -332,6 +356,7 @@ VT.Rig = class {
   rebuild() {
     const model = this.model;
     this.head = VT.headFrame(model);
+    VT.readSides(model, this.head.cx);
     this.body = VT.boundsOf(model.layers.filter((l) => l.part === 'body')) || { x: 0, y: this.head.neckY, w: model.width, h: model.height - this.head.neckY };
     this.full = model.layers.some((l) => /^(torso_|thigh|shin|foot)/.test(l.part));
     this.joints = VT.joints(model);

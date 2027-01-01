@@ -177,19 +177,19 @@ VT.sortDeco = function (model) {
 };
 
 // ถ้าเลเยอร์ตา/คิ้ว/หู มีทั้งสองข้างในเลเยอร์เดียว ให้แยกเป็นซ้าย-ขวา
-VT.splitPairs = function (model) {
+VT.splitPairs = function (model, only = null) {
   const head = VT.headFrame(model);
   const out = [];
   let count = 0;
   const halves = new Map();
   for (const l of model.layers) {
-    const pair = VT.PAIRED.includes(l.part);
+    const pair = VT.PAIRED.includes(l.part) && (!only || only(l.part));
     const mid = Math.round(head.cx - l.x - l.dx);
     if (pair && mid > l.w * 0.2 && mid < l.w * 0.8 && l.w > head.rx * (l.part === 'mp_corner' ? 0.12 : 0.9)) {
       const d = l.canvas.getContext('2d').getImageData(mid, 0, 1, l.h).data;
       let empty = true;
       for (let i = 3; i < d.length; i += 4) if (d[i] > 8) { empty = false; break; }
-      if (empty || l.part === 'wing') { // ปีกสองข้างที่โคนติดกัน ตัดตรงกลางได้ เพราะโคนแทบไม่ขยับ
+      if (empty || l.part === 'wing' || only) { // ปีกสองข้างที่โคนติดกัน ตัดตรงกลางได้ เพราะโคนแทบไม่ขยับ
         const made = [];
         halves.set(l.id, made);
         for (const [suffix, sx, sw] of [['ซ้าย', 0, mid], ['ขวา', mid, l.w - mid]]) {
