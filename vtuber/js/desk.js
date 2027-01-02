@@ -7,7 +7,7 @@ if (!here || VT.obsPage || !matchMedia('(any-pointer: fine)').matches) return;
 const mac = /Mac/i.test(navigator.platform) && !(navigator.maxTouchPoints > 1), win = /Win/i.test(navigator.platform);
 if (!mac && !win && !/[?&]pwa\b/.test(location.search)) return;
 const keep = (on) => { try { localStorage.setItem(KEY, on ? '1' : ''); } catch { /* จำได้แค่รอบนี้ */ } };
-let want = false, state = 'off', stop = null, again = 0, tries = 0, seen = 0, base = null, script = '';
+let blocked = false, warned = 0, want = false, state = 'off', stop = null, again = 0, tries = 0, seen = 0, base = null, script = '';
 try { want = localStorage.getItem(KEY) === '1'; } catch { /* เริ่มแบบปิด */ }
 
 // มุมซ้ายบนของหน้าเว็บบนจอ: ได้ค่าตรงเป๊ะทุกครั้งที่เมาส์ผ่านหน้าเว็บ แล้วเลื่อนตามเมื่อย้ายหน้าต่าง
@@ -29,7 +29,7 @@ async function connect() {
   const ctl = (stop = new AbortController());
   if (state !== 'on') set(tries ? 'wait' : 'ask');
   try {
-    const r = await fetch(URL_, { signal: ctl.signal, cache: 'no-store', credentials: 'omit', targetAddressSpace: 'loopback' });
+    const r = await fetch(URL_, { signal: ctl.signal, cache: 'no-store', credentials: 'omit' });
     if (!r.ok || !r.body) throw new Error('ตัวช่วยตอบผิด');
     set('on'); tries = 0;
     if (!document.querySelector('#gaze').checked) document.querySelector('#gaze').click();
@@ -44,9 +44,21 @@ async function connect() {
   if (stop === ctl) stop = null;
   if (manual.mouse?.desk) manual.mouse = null;
   if (!want) return;
-  tries++; set('wait');
-  again = setTimeout(connect, Math.min(6000, 1500 + tries * 500));
+  tries++; await ask(); set('wait');
+  again = setTimeout(connect, Math.min(4000, 1000 + tries * 500));
 }
+// เบราว์เซอร์เคยโดนกด "บล็อก" ไว้หรือไม่ (ชื่อสิทธิ์ต่างกันตามรุ่น)
+async function ask() {
+  const was = blocked; blocked = false;
+  for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'denied') blocked = true; } catch { /* รุ่นนี้ไม่มีสิทธิ์ชื่อนี้ */ }
+  if (was !== blocked) render();
+}
+// เมาส์ออกนอกหน้าเว็บแต่ตัวช่วยยังไม่ทำงาน: บอกว่าติดตรงไหน
+document.documentElement.addEventListener('pointerleave', (e) => {
+  if (!want || state === 'on' || e.pointerType !== 'mouse' || performance.now() - warned < 60000) return;
+  warned = performance.now();
+  app.status(blocked ? 'เบราว์เซอร์บล็อกการต่อกับตัวช่วยเมาส์อยู่ ดูวิธีแก้ที่ ปรับ > เมาส์' : 'ยังตามเมาส์นอกหน้าเว็บไม่ได้ เพราะตัวช่วยยังไม่เปิด · ดูขั้นตอนที่ ปรับ > เมาส์', 7000);
+});
 function turn(on) {
   want = on; keep(on); tries = 0; clearTimeout(again);
   if (on) connect(); else { const c = stop; stop = null; c?.abort(); if (manual.mouse?.desk) manual.mouse = null; set('off'); }
@@ -60,7 +72,8 @@ function render() {
   const t = el('input', { type: 'checkbox', checked: want, onchange: () => turn(t.checked) });
   const rows = [el('label', { className: 'check' }, t, ' มองตามเมาส์ทั้งเครื่อง (นอกหน้าเว็บด้วย)')];
   if (state === 'on') rows.push(hint('● เชื่อมแล้ว · อย่าย่อหน้าต่างนี้ลงหรือเปิดโปรแกรมอื่นทับจนมิด เบราว์เซอร์จะหยุดวาด'));
-  else if (want) rows.push(el('ol', { className: 'steps' },
+  else if (want && blocked) rows.push(el('p', { className: 'warn', textContent: '✕ เบราว์เซอร์บล็อกอยู่: กดไอคอนหน้าที่อยู่เว็บ › การตั้งค่าเว็บไซต์ › อนุญาต “แอปในอุปกรณ์” หรือ “เครือข่ายในพื้นที่” แล้วโหลดหน้าใหม่' }));
+  else if (want) rows.push(el('p', { className: 'warn', textContent: '○ ตัวช่วยยังไม่เปิด ตอนนี้ตามได้แค่ในหน้าเว็บ' }), el('ol', { className: 'steps' },
     ...(mac ? [step(el('button', { type: 'button', textContent: 'คัดลอกคำสั่ง', onclick: copy })), step('เปิดแอป Terminal วางคำสั่ง แล้วกด Enter')]
       : [step(el('a', { href: 'tools/vtuber-mouse.bat', download: 'vtuber-mouse.bat', textContent: 'ดาวน์โหลดตัวช่วย (ไฟล์เดียว เล็กมาก)' })), step('ดับเบิลคลิกไฟล์นั้น · ถ้า Windows เตือน กด “ข้อมูลเพิ่มเติม” แล้ว “เรียกใช้ต่อไป”')]),
     step('ถ้าเบราว์เซอร์ถามเรื่องเข้าถึงอุปกรณ์หรือแอปในเครื่อง กด “อนุญาต”')),

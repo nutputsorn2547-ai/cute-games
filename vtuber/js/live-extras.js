@@ -126,6 +126,8 @@ function listen(dt) {
 app.hooks.target.add((t, source, dt) => {
   if (!mic.on) return;
   listen(dt);
+  const mine = VT.voiceGate ? VT.voiceGate(dt) : 1; // จำเสียง: คนอื่นพูดอยู่ ปากไม่ขยับ
+  if (mine < 0.999) { mic.open = Math.min(mic.open, mic.open * mine + 0.0001); }
   t.mouthOpen = source && !pref.only ? Math.max(t.mouthOpen * 0.75, mic.open) : Math.max(source ? 0 : t.mouthOpen, mic.open);
   if (pref.vowel && mic.open > 0.1) { t.mouthO = Math.max(source && !pref.only ? t.mouthO : 0, mic.o * 0.8); t.mouthForm = clamp(t.mouthForm + mic.wide * 0.35, -1, 1); }
 });
@@ -143,8 +145,10 @@ async function renderMic() {
       tick('ทำรูปปากตามสระ (อี กว้าง · โอ กลม)', pref.vowel, (v) => save({ vowel: v })), tick('ตอนเปิดกล้อง ให้ปากฟังเสียงอย่างเดียว', pref.only, (v) => save({ only: v })),
       hint('ขีดในแถบคือระดับที่ปากเริ่มขยับ ถ้าปากขยับเองตอนเงียบ ให้เพิ่ม “ตัดเสียงรบกวน” · เสียงใช้ในเครื่องนี้เท่านั้น ยกเว้นตอนกดเปิดเสียงคุยในห้อง'));
   } else rows.push(hint('ใช้ได้ทั้งตอนเปิดและไม่เปิดกล้อง'));
+  if (VT.voice) { VT.voice.render(); rows.push(VT.voice.host); }
   micBox.replaceChildren(...rows);
 }
+VT.renderMic = renderMic;
 
 /* ---------- พื้นหลัง ---------- */
 const pic = $('#bgPic'), bgBox = $('#bgBox');
