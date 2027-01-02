@@ -5,7 +5,7 @@ const VT = window.VT;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-VT.READY = { on: false, teeth: 'flat', tongue: '#ee7f90', inside: '#6a1f2c', line: '#4a2327', white: '#fffdfb', size: 1, x: 0, y: 0, thick: 1 };
+VT.READY = { on: false, teeth: 'flat', tongue: '#ee7f90', inside: '#6a1f2c', line: '#4a2327', white: '#fffdfb', size: 1, x: 0, y: 0, thick: 1, low: 1 };
 VT.readyOf = (s) => ({ ...VT.READY, ...s.ready });
 
 // ท่าหลัก หน่วยเป็นครึ่งความกว้างปาก (ลงล่าง = บวก)
@@ -106,12 +106,14 @@ function paint(L, c) {
     g.strokeStyle = shade(c.tongue, 0.8); g.lineWidth = 0.028; g.lineCap = 'round';
     g.beginPath(); g.moveTo(sx, top + 0.06); g.quadraticCurveTo(sx + 0.01, top + 0.14, sx, top + 0.22); g.stroke();
     // ฟันเกาะตามขอบปาก แต่โค้งน้อยกว่าขอบเล็กน้อย
-    const follow = (edge, n) => (x) => { const t = clamp(x / L.w, -1, 1), a = lerp(edge(0), edge(L.gap), L.cat * 0.55), y = edge(t * 0.96); return lerp(a, y, n * (1 - 0.8 * L.cat)) + L.look[1] * 0.4; };
+    const follow = (edge, n, cat = L.cat) => (x) => { const t = clamp(x / L.w, -1, 1), a = lerp(edge(0), edge(L.gap), cat * 0.55), y = edge(t * 0.96); return lerp(a, y, n * (1 - 0.8 * cat)) + L.look[1] * 0.4; };
     g.translate(L.look[0], 0);
     const wide = smooth((room - 0.3) / 0.3);
     // อ้าแคบ = กัดฟัน: เห็นฟันเต็มช่อง มีแค่รอยต่อระหว่างแถวบนกับล่าง
     const bite = 1 - smooth((room - 0.27) / 0.13);
-    teeth(g, c, c.teeth, -1, follow(L.lower, lerp(0.85, 0.5, wide)), L.w, room, bite);
+    // ฟันล่าง: ยิ่งอ้ากว้างยิ่งลงไปแนบขอบล่าง (ปากแมวเดิมยกแถวล่างขึ้นตามขอบบนด้วย เลยดูสูง) · c.low = สูงแค่ไหน
+    const sink = lerp(0.14, 0, c.low) * lerp(1, 0, bite), jaw = follow(L.lower, lerp(0.85, 0.5, wide), L.cat * (1 - wide));
+    teeth(g, c, c.teeth, -1, (x) => jaw(x) + sink, L.w, room, bite);
     if (bite > 0) { g.globalAlpha = bite; g.fillStyle = c.white; g.fillRect(-L.w - 1, L.mid[1] - 2, 2 * L.w + 2, 4); g.globalAlpha = 1; }
     teeth(g, c, c.teeth, 1, follow(L.upper, lerp(0.9, 0.6, wide)), L.w, room, bite);
     g.translate(-L.look[0], 0);
@@ -181,7 +183,7 @@ Object.assign(proto, {
     for (let i = -12; i <= 12; i++) { const t = i / 12; y0 = Math.min(y0, upper(t)); y1 = Math.max(y1, lower(t)); }
     const pad = 0.06 * c.thick + 0.02, hw = w + pad, hh = (y1 - y0) / 2 + pad, mid = [0, (y0 + y1) / 2], frame = LADDER.find((f) => f >= Math.max(hw, hh)) || Math.max(hw, hh);
     const L = (this.ready = { w, upper, lower, cat, gap, look, mid, frame, hw, hh, ox, oy, r: all.r });
-    const key = [w, corner, top, bot, ...k.slice(4), T, deep, gap, loose, flat, ...look].map((v) => v.toFixed(3)).join() + [c.teeth, c.tongue, c.inside, c.line, c.white, c.thick];
+    const key = [w, corner, top, bot, ...k.slice(4), T, deep, gap, loose, flat, ...look].map((v) => v.toFixed(3)).join() + [c.teeth, c.tongue, c.inside, c.line, c.white, c.thick, c.low];
     if (key !== drawn) { drawn = key; paint(L, c); item.layer.version = canvas.turn = (canvas.turn || 0) + 1; }
   },
 
@@ -216,7 +218,7 @@ VT.readyMouth = {
       const slider = (label, key, min, max, move) => { const i = el('input', { type: 'range', min, max, step: 0.01 }); i.value = c[key]; i.oninput = () => { put({ [key]: +i.value }); if (move) app.rebuildSoon(); }; return el('label', { className: 'slider' }, el('span', { textContent: label }), i); };
       rows.push(el('div', { className: 'ready' }, chips,
         el('div', { className: 'tones' }, color('ลิ้น', 'tongue'), color('ในปาก', 'inside'), color('เส้น', 'line'), color('ฟัน', 'white')),
-        slider('ขนาดปาก', 'size', 0.5, 2, true), slider('เลื่อน ↔', 'x', -0.4, 0.4, true), slider('เลื่อน ↕', 'y', -0.4, 0.4, true), slider('เส้น บาง–หนา', 'thick', 0.3, 3),
+        slider('ขนาดปาก', 'size', 0.5, 2, true), slider('เลื่อน ↔', 'x', -0.4, 0.4, true), slider('เลื่อน ↕', 'y', -0.4, 0.4, true), slider('เส้น บาง–หนา', 'thick', 0.3, 3), slider('ฟันล่างสูงแค่ไหน', 'low', 0, 2),
         el('button', { className: 'wide', textContent: 'คืนค่าเริ่มต้น', onclick: () => { s.ready = { ...VT.READY, on: true }; app.changed(); app.rebuild(); this.render(); } }),
         el('p', { className: 'hint', textContent: 'ปากที่วาดมาถูกซ่อนไว้ ไม่ได้ลบ เอาติ๊กออกก็กลับมา' })));
     }
