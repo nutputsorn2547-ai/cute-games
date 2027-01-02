@@ -66,7 +66,7 @@ const link = () => `${location.origin}${location.pathname}#obs-${code}`;
 const waiting = (c) => (c.sent || 0) - (c.took || 0);
 const post = (c, d) => { c.sent = (c.sent || 0) + 1; c.send(d); };
 const shape = () => app.model.layers.map((l) => { const { canvas, ...rest } = l; return JSON.stringify(rest); }).join('|') + app.model.width;
-const look = () => { const { view, wear, emotes, example, ...rest } = app.model.settings; return JSON.stringify(rest); };
+const look = () => { const { view, wear, emotes, example, shows, ...rest } = app.model.settings; return JSON.stringify(rest); };
 let sentShape = '', sentLook = '', sentView = '', due = 0;
 async function sendModel(c) {
   c.ready = false; const job = (c.job = (c.job || 0) + 1);

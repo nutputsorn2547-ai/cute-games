@@ -4,9 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VTuber Maker</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/app-192.png?v=12bda702">
+<link rel="apple-touch-icon" href="img/app-180.png?v=689644b2">
+<meta name="theme-color" content="#fffaf6">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=9dc5bdc0">
+<link rel="stylesheet" href="css/style.css?v=5288285f">
 </head>
 <body>
 <header>
@@ -23,6 +27,7 @@
     <button id="undoBtn" title="ย้อนกลับ (Ctrl/⌘+Z)">↶</button>
     <button id="redoBtn" title="ทำซ้ำ (Ctrl/⌘+Shift+Z หรือ Ctrl+Y)">↷</button>
     <i class="sep"></i>
+    <button id="findBtn" title="ค้นหาเมนู (Ctrl/⌘+K)" aria-label="ค้นหาเมนู"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.500 4.500"/></svg></button>
     <button id="guideBtn" title="คู่มือการวาดและวิธีใช้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zM12 6.500V20"/></svg><span>คู่มือ</span></button>
     <button id="charBtn" title="เลือกตัวละครที่เซฟไว้"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3.5 3.5 0 0 1 0 6M18 14c2 .8 3 3 3 6"/></svg><span>เลือกตัวละคร</span></button>
     <button id="saveBtn" title="เซฟตัวละครไว้ในโปรแกรม"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></svg><span>เซฟตัวละคร</span></button>
@@ -31,6 +36,7 @@
   </div>
 </header>
 <div id="chars" hidden></div>
+<div id="find" hidden role="dialog" aria-modal="true" aria-label="ค้นหาเมนู"></div>
 <div id="capShow" hidden role="dialog" aria-modal="true" aria-label="ผลงาน"></div>
 <div id="guide" hidden role="dialog" aria-modal="true" aria-label="คู่มือ"></div>
 <div id="donate" hidden role="dialog" aria-modal="true" aria-labelledby="donateTitle">
@@ -85,6 +91,7 @@
     <div id="streamTip" hidden>แตะจอ 2 ครั้ง เพื่อแสดงปุ่มออก</div>
     <button id="findModel" type="button" class="primary" hidden>ไม่เห็นตัวละคร? กดเพื่อพากลับมา</button>
     <button id="exitClean" type="button" hidden>✕ ออกจากโหมดสตรีม</button>
+    <div id="showBar" role="group" aria-label="สลับฉาก"></div>
     <button id="linkOffer" type="button" hidden></button>
     <div id="camPage" hidden>
       <h2>กล้องของ VTuber Maker</h2>
@@ -110,6 +117,7 @@
       <label class="wide btnlike"><input type="file" id="projFile" accept=".vtm,.json">เปิดไฟล์ตัวละคร (.vtm) หรือไฟล์สำรอง</label>
       <button id="sampleBtn" class="wide">ตัวละครเริ่มต้น (มี 2 ตัว)</button>
       <button id="coachBtn" class="wide">เริ่มไม่ถูก? ให้พาทำทีละขั้น</button>
+      <div id="installBox" hidden></div>
       <button id="guideOpen" class="wide">คู่มือ: ต้องวาดส่วนไหนบ้าง พร้อมตัวอย่าง</button>
     <button class="next" data-go="parts">ถัดไป: ระบุชิ้นส่วน</button>
     </div>
@@ -190,6 +198,9 @@
         <button data-e="angry" data-key="8">โมโห <kbd>8</kbd></button>
       </div>
       <button id="tongueQuick" type="button" class="wide" aria-pressed="false">แลบลิ้น <kbd>T</kbd></button>
+      <details class="group" id="showGroup" open><summary>ฉากไลฟ์: สลับหน้าจอด้วยปุ่มเดียว</summary>
+      <div id="showBox"></div>
+      </details>
       <details class="group" id="partyGroup"><summary>ห้องคุยกับเพื่อน</summary>
       <div id="partyBox"></div>
       </details>
@@ -307,7 +318,7 @@
 </main>
 
 <script src="js/parts.js?v=46d45d1d"></script>
-<script src="js/model.js?v=d60a0c5e"></script>
+<script src="js/model.js?v=d18c4175"></script>
 <script src="js/rig.js?v=252a21d9"></script>
 <script src="js/mouth.js?v=134f7819"></script>
 <script src="js/ready-mouth.js?v=de7ca03f"></script>
@@ -343,17 +354,20 @@
 <script src="js/library.js?v=71dde71d"></script>
 <script src="js/touch.js?v=aafc22be"></script>
 <script src="js/segments.js?v=da19270d"></script>
-<script src="js/live-extras.js?v=ab4f65e2"></script>
+<script src="js/live-extras.js?v=80fe9ce8"></script>
 <script src="js/wardrobe.js?v=20e11adc"></script>
 <script src="js/props.js?v=97e549ac"></script>
 <script src="js/fang-ui.js?v=874480c8"></script>
+<script src="js/shows.js?v=12a552a0"></script>
 <script src="js/light-ui.js?v=61bb0287"></script>
 <script src="js/light-pen.js?v=4e6aab37"></script>
-<script src="js/obs-link.js?v=1d3c7e8c"></script>
+<script src="js/obs-link.js?v=a31609c6"></script>
 <script src="js/party.js?v=071cbdc4"></script>
-<script src="js/backup.js?v=c429cbd7"></script>
+<script src="js/backup.js?v=aeb04caf"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
 <script src="js/guide.js?v=1e61a74b"></script>
 <script src="js/coach.js?v=9d187c70"></script>
+<script src="js/search.js?v=c8d0ce5b"></script>
+<script src="js/install.js?v=e000dee2"></script>
 </body>
 </html>

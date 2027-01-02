@@ -628,3 +628,27 @@ button.danger:not(:disabled) { color:#b3261e; border-color:#e7b9b3; } button.dan
   #stage:has(#tpad:not([hidden])) #camFab { right:auto; left:10px; }
   body:not(.campage) #status { left:auto; max-width:min(420px,52vw); }
 }
+
+/* ค้นหาเมนู */
+#find { position:fixed; inset:0; z-index:60; background:rgba(47,37,31,.45); display:flex; justify-content:center; align-items:flex-start; padding:min(12vh,90px) 16px 16px; }
+#find[hidden] { display:none; }
+#find .box { width:min(520px,100%); max-height:min(70vh,560px); display:flex; flex-direction:column; gap:10px; padding:12px; background:var(--panel); border-radius:16px; box-shadow:0 12px 40px #0004; }
+#find .row { display:flex; gap:8px; margin:0; } #find .row button { flex:none; }
+#find input { flex:1; min-width:0; min-height:44px; padding:8px 14px; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink); }
+#find .hits { overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
+#find .hits > button { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-height:48px; padding:7px 12px; text-align:left; border:0; background:none; border-radius:10px; }
+#find .hits > button.on, #find .hits > button:hover { background:var(--tint); }
+#find .hits strong { font-weight:600; font-size:14.5px; } #find .hits small { color:var(--dim); font-size:12px; }
+@media (max-width:760px) { #find { padding-top:10px; } }
+#findBtn { padding-left:10px; padding-right:10px; }
+@keyframes found { 0%,60% { box-shadow:0 0 0 3px var(--accent); } 30%,100% { box-shadow:0 0 0 3px transparent; } }
+.found { border-radius:8px; animation:found 1.2s 2; }
+@media (prefers-reduced-motion:reduce) { .found { animation:none; box-shadow:0 0 0 3px var(--accent); } }
+/* ฉากไลฟ์ */
+.shows { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin-bottom:8px; }
+.show { display:flex; gap:4px; } .show button:first-child { flex:1; min-width:0; min-height:44px; font-weight:600; overflow:hidden; text-overflow:ellipsis; } .show button:last-child { flex:none; padding:0 9px; font-size:12.5px; }
+.show button.on, #showBar button.on { background:var(--accent); color:#fff; border-color:var(--accent); } .show button.on kbd { color:inherit; }
+#showBar { display:none; position:absolute; left:50%; bottom:max(18px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:5; gap:8px; max-width:calc(100% - 24px); padding:8px; overflow-x:auto; background:var(--panel); border-radius:14px; box-shadow:0 4px 20px #0004; }
+body.clean #exitClean:not([hidden]) ~ #showBar:not(:empty) { display:flex; }
+#showBar button { min-height:44px; padding:0 16px; white-space:nowrap; flex:none; }
+@media (min-width:1001px) and (max-width:1400px) { header .brand h1 { display:none; } }

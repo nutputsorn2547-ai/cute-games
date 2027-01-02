@@ -175,6 +175,7 @@ function renderBack() {
       btn('ลบรูปพื้นหลัง', () => { putBack({ data: null, on: false }); shown = ''; renderBack(); })] : []),
     hint('สีล้วนและพื้นใส (ลายตาราง) เลือกที่แถบใต้ตัวละคร'));
 }
+VT.backdrop = { get now() { return { ...back }; }, set(v) { putBack(v); if (!back.data) shown = ''; renderBack(); } };
 if (!VT.obsPage) VT.store.get('backdrop').then((b) => { if (b) { back = { ...back, ...b }; placeBack(); renderBack(); } }).catch(() => {});
 
 /* ---------- ถ่ายรูป / อัดคลิป ---------- */

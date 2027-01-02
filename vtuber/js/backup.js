@@ -22,6 +22,8 @@ async function make() {
   for (const k of Object.keys(NAMES)) line(k, await store.get(k));
   for (const w of wears) line(`wear:${w.id}`, await store.get(`wear:${w.id}`));
   line('backdrop', await store.get('backdrop'));
+  // รูปพื้นหลังของฉากไลฟ์ เก็บเฉพาะที่ยังมีฉากใช้อยู่
+  for (const id of new Set(parts.flatMap((t) => (t.startsWith('{"key":"wear:') ? [] : [...t.matchAll(/\\"pic\\":\\"([a-z0-9]{6,20})\\"/g)].map((m) => m[1]))))) line(`showpic:${id}`, await store.get(`showpic:${id}`));
   parts.unshift(JSON.stringify({ app: MARK, version: 1, at: Date.now(), chars: list, wears }) + '\n');
   parts.push(JSON.stringify({ end: true, n }) + '\n');
   return { blob: new Blob(parts, { type: 'application/json' }), count: list.length };
@@ -104,6 +106,7 @@ async function restore(file) {
         } else if (key.startsWith('wear:')) {
           const w = (head.wears || []).find((x) => `wear:${x.id}` === key), mine = (await store.get('wears')) || [];
           if (w && goodId(w.id) && typeof d.value === 'string' && !mine.some((x) => x.id === w.id)) { await store.put(key, d.value); await store.put('wears', [...mine, w]); count.wear++; }
+        } else if (/^showpic:[a-z0-9]{6,20}$/.test(key)) { if (typeof d.value === 'string' && d.value.startsWith('data:image/') && !await store.get(key)) await store.put(key, d.value);
         } else if (key === 'backdrop' && !await store.get('backdrop') && typeof d.value?.data === 'string' && d.value.data.startsWith('data:image/')) await store.put('backdrop', d.value);
       } catch (err) {
         console.error(err); count.bad++;

@@ -1,0 +1,11 @@
+{
+  "id": "./", "name": "VTuber Maker", "short_name": "VTuber Maker",
+  "description": "ทำโมเดล VTuber 2D ริกอัตโนมัติ แล้วขยับด้วยกล้อง",
+  "lang": "th", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#faf6f2", "theme_color": "#fffaf6",
+  "icons": [
+    { "src": "img/app-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/app-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/app-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

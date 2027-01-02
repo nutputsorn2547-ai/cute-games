@@ -38,7 +38,7 @@ VT.defaultSettings = () => ({
     coat:       { segments: 4, softness: 0.65, bounce: 0.45, amount: 0.6 },
     wing:       { segments: 3, softness: 0.5,  bounce: 0.5,  amount: 0.6 },
   },
-  light: {}, scene: {}, tongue: {}, wear: { items: [], on: {} },
+  light: {}, scene: {}, shows: [], tongue: {}, wear: { items: [], on: {} },
   weight: 1, bodyTilt: 1, neckSway: 0, swaySpeed: 0.5, tiltTurn: 1, wingFlap: 0.35, wingSpeed: 0.5,
   wind: 0.15, browThrough: true,
   turnX: 1, turnY: 1, tilt: 1, breath: 1,
