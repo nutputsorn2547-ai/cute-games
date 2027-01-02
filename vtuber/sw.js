@@ -40,7 +40,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || e.request.headers.has('range')) return;
   const u = new URL(e.request.url);
   if (isLib(u)) return e.respondWith(lib(e));
-  if (!u.href.startsWith(ROOT)) return;
+  if (!u.href.startsWith(ROOT) || u.search.startsWith('?look')) return;
   if (e.request.mode === 'navigate') { if (u.pathname === new URL(ROOT).pathname || u.pathname.endsWith('/index.html')) e.respondWith(page(e)); return; }
   e.respondWith(file(e, u.search.startsWith('?v=')));
 });
