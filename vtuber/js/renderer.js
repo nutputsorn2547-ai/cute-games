@@ -10,7 +10,7 @@ precision highp float; varying vec2 v; uniform sampler2D s; uniform float alpha;
 uniform int mode; uniform sampler2D back; uniform vec2 size;
 // ขอบภาพที่ถูกตัดชิดลายเส้น: ไล่จางหนึ่งพิกเซลจอ ไม่เป็นขั้นบันได · masked = ครอบตัดด้วยความทึบของฐาน ขอบจึงนุ่มตาม
 uniform float masked; uniform sampler2D mask; uniform vec2 screen;
-float soft1(){ vec2 e = min(v, 1.0-v)/max(fwidth(v)*1.25, vec2(1e-6)); vec2 k = clamp(e, 0.0, 1.0); float a = k.x*k.y; if(masked>0.5) a *= texture2D(mask, gl_FragCoord.xy/screen).a; return a; }
+float soft1(){ vec2 e = min(v, 1.0-v)/max(fwidth(v)*1.25, vec2(1e-6)); vec2 k = clamp(e, 0.0, 1.0); float a = k.x*k.y; if(masked>0.5) a *= texture2D(mask, gl_FragCoord.xy/screen).r; return a; }
 float soft(float b, float c){
   if(c<=0.5) return b-(1.0-2.0*c)*b*(1.0-b);
   float d = b<=0.25 ? ((16.0*b-12.0)*b+4.0)*b : sqrt(b);
@@ -43,7 +43,7 @@ const PLAIN = `#extension GL_OES_standard_derivatives : enable
 precision highp float; varying vec2 v; uniform sampler2D s; uniform float alpha; uniform float cut; uniform float glow; uniform vec3 tint;
 // ขอบภาพที่ถูกตัดชิดลายเส้น: ไล่จางหนึ่งพิกเซลจอ ไม่เป็นขั้นบันได · masked = ครอบตัดด้วยความทึบของฐาน ขอบจึงนุ่มตาม
 uniform float masked; uniform sampler2D mask; uniform vec2 screen;
-float soft1(){ vec2 e = min(v, 1.0-v)/max(fwidth(v)*1.25, vec2(1e-6)); vec2 k = clamp(e, 0.0, 1.0); float a = k.x*k.y; if(masked>0.5) a *= texture2D(mask, gl_FragCoord.xy/screen).a; return a; }
+float soft1(){ vec2 e = min(v, 1.0-v)/max(fwidth(v)*1.25, vec2(1e-6)); vec2 k = clamp(e, 0.0, 1.0); float a = k.x*k.y; if(masked>0.5) a *= texture2D(mask, gl_FragCoord.xy/screen).r; return a; }
 void main(){ vec4 c=texture2D(s,v); if(c.a<cut) discard; c*=alpha*soft1(); c.rgb=mix(c.rgb, tint*c.a, glow); gl_FragColor=c; }`;
 // ลำดับตรงกับ mode ในเชดเดอร์ · op คือชื่อโหมดของแคนวาส 2D
 VT.BLENDS = [
@@ -290,15 +290,18 @@ VT.Renderer = class {
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
     if (this.maskBox) { const m = this.maskBox; gl.enable(gl.SCISSOR_TEST); gl.scissor(m.x, m.y, m.w, m.h); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.SCISSOR_TEST); }
     this.maskOn = 0;
+    const tint = this.tint; // หน้ากากอ่านจากช่องแดง วาดฐานเป็นสีขาว
     if (box && outer) {
       // ฐานเองก็ถูกครอบอยู่ (ลายบนตาดำ → ตาดำ → ตาขาว): เหลือเฉพาะส่วนที่ซ้อนกันทั้งคู่
+      // ความทึบของชั้นนอกเก็บในช่องอัลฟา ผลคูณเก็บในช่องแดง พื้นที่นอกรูปฐานจึงเป็นศูนย์เสมอ ไม่เหลือเป็นขอบสี่เหลี่ยม
       gl.enable(gl.SCISSOR_TEST); gl.scissor(box.x, box.y, box.w, box.h);
-      this.drawItem(outer, 1, 0, 0);
+      this.tint = [0, 0, 0]; this.drawItem(outer, 1, 0, 1);
       gl.blendFunc(gl.DST_ALPHA, gl.ZERO);
-      this.drawItem(base, 1, 0, 0);
+      this.tint = [1, 1, 1]; this.drawItem(base, 1, 0, 1);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.disable(gl.SCISSOR_TEST);
-    } else if (box) this.drawItem(base, 1, 0, 0);
+    } else if (box) { this.tint = [1, 1, 1]; this.drawItem(base, 1, 0, 1); }
+    this.tint = tint;
     this.maskBox = box;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.maskTex); gl.activeTexture(gl.TEXTURE0);
