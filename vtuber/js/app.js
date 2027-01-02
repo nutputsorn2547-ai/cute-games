@@ -202,6 +202,7 @@ function showTab(name) {
   if (name === 'paint') VT.paint?.open();
   if (name === 'layers' && model) VT.transform?.open();
   VT.history?.buttons();
+  VT.tray?.sync();
 }
 $('#tabs').onclick = (e) => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
 $('aside').addEventListener('click', (e) => { const b = e.target.closest('.next'); if (b) { showTab(b.dataset.go); $('aside').scrollTop = 0; } });

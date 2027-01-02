@@ -9,7 +9,7 @@ function open(name, groupId) {
   places[now] = aside.scrollTop;
   now = name;
   for (const b of nav.children) { const on = b.dataset.seg === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; }
-  for (const d of panel.querySelectorAll('.seg')) d.classList.toggle('on', d.dataset.seg === name);
+  for (const d of document.querySelectorAll('.seg')) d.classList.toggle('on', d.dataset.seg === name);
   try { localStorage.setItem(KEY, name); } catch { /* จำได้แค่รอบนี้ */ }
   aside.scrollTop = places[name] || 0;
   window.dispatchEvent(new Event('vt-seg'));

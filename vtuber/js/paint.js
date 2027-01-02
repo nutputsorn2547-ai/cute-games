@@ -3,7 +3,7 @@
 (() => {
 const VT = window.VT, app = VT.app, el = app.el, clamp = app.clamp;
 const screen = document.querySelector('#paint');
-const panel = document.querySelector('#paintPanel');
+const panel = document.querySelector('#paintPanel'), side = document.querySelector('#paintTools'), rest = document.querySelector('#paintList'); // เครื่องมือ / รายการเลเยอร์ อยู่คนละแถบได้
 
 const TOOLS = [
   ['pen', 'M5 19l2-6L17 3l4 4-10 10-6 2zM14 6l4 4', 'ปากกา'], ['pencil', 'M4 20l1-4L16 5l3 3L8 19l-4 1zM4 20l4-1', 'ดินสอ'], ['marker', 'M4 20h6M9 16l-3-3 9-9 5 5-9 9zM6 13l-1 5 6-1', 'มาร์กเกอร์'], ['soft', 'M14 14l7-10-2-1-9 8zM10 11c-4 0-3 6-7 8 5 2 11 0 11-5z', 'พู่กันนุ่ม'], ['water', 'M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z', 'สีน้ำ'],
@@ -399,14 +399,15 @@ function render() {
     ...Object.entries(VT.PARTS).map(([key, p]) => el('option', { value: key, textContent: p.label })));
   kind.onchange = () => kind.value && addLayer(kind.value);
   const scroll = panel.querySelector('.paint-layers')?.scrollTop || 0;
-  panel.replaceChildren(
+  side.replaceChildren(
     tools, swatches,
     slider('ขนาดหัว', 'size', 1, 200, 1), slider('ความทึบ', 'opacity', 0.05, 1, 0.05), slider('จางชิ้นอื่น', 'fade', 0.1, 1, 0.05),
     check('ล็อกพื้นที่โปร่งใส (ลงสีทับเฉพาะที่มีอยู่)', 'lock'), check('วาดสมมาตรซ้าย-ขวา', 'mirror'),
     el('div', { className: 'row' },
       el('button', { textContent: '↶ เลิกทำ', onclick: () => swap(undoStack, redoStack) }),
       el('button', { textContent: '↷ ทำซ้ำ', onclick: () => swap(redoStack, undoStack) }),
-      el('button', { textContent: 'จัดจอ', onclick: () => { fit(); paintSoon(); } })),
+      el('button', { textContent: 'จัดจอ', onclick: () => { fit(); paintSoon(); } })));
+  rest.replaceChildren(
     el('h3', { textContent: 'เลือกเลเยอร์ที่จะวาด' }), list, kind,
     el('button', { className: 'wide', textContent: 'ลบเลเยอร์นี้', onclick: () => {
       if (!layer || doc().layers.length < 2 || !confirm(`ลบเลเยอร์ "${layer.name}" ?`)) return;

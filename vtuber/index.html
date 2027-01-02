@@ -7,11 +7,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/app-192.png?v=12bda702">
 <link rel="apple-touch-icon" href="img/app-180.png?v=689644b2">
-<meta name="build" content="f4186107ed">
+<meta name="build" content="5697abd9bf">
 <meta name="theme-color" content="#fffaf6">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=ff65ae64">
+<link rel="stylesheet" href="css/style.css?v=ae46e6a1">
 </head>
 <body>
 <header>
@@ -83,6 +83,7 @@
       </div>
       <button id="tpadBtn" title="แป้นลองหันหัว" aria-pressed="false">หันหัว</button>
       <button id="halfBtn" title="สลับครึ่งตัว / เต็มตัว">½</button>
+      <button id="trayBtn" type="button" aria-pressed="true" title="แถบเครื่องมือ: สองแถบ / แถบเดียว" aria-label="แสดงแถบเครื่องมือสองแถบ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.500" y="5" width="17" height="14" rx="2"/><path d="M16 5v14M11.500 5v14"/></svg></button>
       <button id="fitBtn" title="จัดตัวละครกลางจอ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M15 4h4a1 1 0 011 1v4M20 15v4a1 1 0 01-1 1h-4M9 20H5a1 1 0 01-1-1v-4"/></svg></button>
     </div>
     <div id="tpad" hidden>
@@ -127,44 +128,45 @@
     <div class="panel" data-panel="layers">
       <h2>ตั้งชื่อและเรียงลำดับ</h2>
       <p class="hint">บนสุด = อยู่หน้าสุด · ลาก ⠿ เพื่อย้าย · แตะแถวเพื่อดูตัวเลือกเพิ่ม</p>
-      <div class="xform-stick">
+      <div class="xform-stick" data-tray>
         <div id="xformPanel"></div>
         <div class="multi-bar"></div>
       </div>
       <ul id="layerList"></ul>
-      <button id="earHairBtn" class="wide">+ สร้างเลเยอร์ผมหลังหู (ซ้าย-ขวา)</button>
+      <button data-tray id="earHairBtn" class="wide">+ สร้างเลเยอร์ผมหลังหู (ซ้าย-ขวา)</button>
     <button class="next" data-go="paint">ถัดไป: วาดแก้ (ข้ามได้)</button>
     </div>
 
     <div class="panel" data-panel="parts">
       <h2>ระบุชิ้นส่วน</h2>
       <div id="missing"></div>
-      <p class="hint">ลากกรอบไปวางบนตัวละคร หรือบนแถวในรายการ · กรอบที่มี ✓ แตะเพื่อดูชิ้นนั้น</p>
+      <div class="see" role="group" aria-label="เลือกสิ่งที่จะดู"><button type="button" data-see="icons">ไอคอนชิ้นส่วน</button><button type="button" data-see="list">รายการเลเยอร์</button></div>
+      <p class="hint" data-tray>ลากกรอบไปวางบนตัวละคร หรือบนแถวในรายการ · กรอบที่มี ✓ แตะเพื่อดูชิ้นนั้น</p>
+      <div data-tray id="palKinds" class="chips"></div>
+      <div data-tray id="palette"></div>
       <button id="cutBtn" class="wide">แบ่งตา-คิ้ว ซ้าย-ขวาอัตโนมัติ</button>
       <button id="twinBtn" class="wide">ทำตาข้างเดียว แล้วก๊อปไปอีกฝั่ง</button>
       <div id="cutBox" hidden></div>
-      <div id="palKinds" class="chips"></div>
-      <div id="palette"></div>
-      <h3>เลเยอร์ทั้งหมด</h3>
-      <div class="multi-bar"></div>
-      <div class="row"><button id="findPart">หาชิ้นที่กำหนดไว้</button><button id="autoBtn">เดาจากชื่อใหม่</button></div>
-      <div id="partFilter"></div>
-      <ul id="assignList"></ul>
+      <h3 data-list>เลเยอร์ทั้งหมด</h3>
+      <div class="multi-bar" data-list></div>
+      <div class="row" data-list><button id="findPart">หาชิ้นที่กำหนดไว้</button><button id="autoBtn">เดาจากชื่อใหม่</button></div>
+      <div data-list id="partFilter"></div>
+      <ul data-list id="assignList"></ul>
     <button class="next" data-go="layers">ถัดไป: จัดเลเยอร์</button>
     </div>
 
-    <div class="panel" data-panel="paint"><h2>คัสต้อม: วาดแก้โมเดล</h2><div id="paintPanel"></div><button class="next" data-go="rig">ถัดไป: ปรับฟิสิก</button>
+    <div class="panel" data-panel="paint"><h2>คัสต้อม: วาดแก้โมเดล</h2><div id="paintPanel"><div id="paintTools" data-tray></div><div id="paintList"></div></div><button class="next" data-go="rig">ถัดไป: ปรับฟิสิก</button>
     </div>
 
     <div class="panel" data-panel="rig">
       <h2>ฟิสิกผมและการหัน</h2>
-      <div id="pointPanel"></div>
+      <div data-tray id="pointPanel"></div>
       <div id="physics"></div>
-      <h3>การเคลื่อนไหว</h3>
-      <div id="motion"></div>
-      <h3>ปรับแต่งชิ้นส่วน</h3>
-      <select id="tuneSelect"></select>
-      <div id="tune"></div>
+      <h3 data-tray>การเคลื่อนไหว</h3>
+      <div data-tray id="motion"></div>
+      <h3 data-tray>ปรับแต่งชิ้นส่วน</h3>
+      <select data-tray id="tuneSelect"></select>
+      <div data-tray id="tune"></div>
     <button class="next" data-go="live">ถัดไป: เริ่มใช้งาน</button>
     </div>
 
@@ -186,8 +188,8 @@
       <button class="wide" id="calBtn" disabled>ตั้งหน้าตรง</button>
       <button id="qrBtn" class="wide">เชื่อมกล้องมือถือด้วย QR</button>
       <div id="qrBox" hidden></div>
-      <h3>สีหน้า</h3>
-      <div class="chips" id="expr">
+      <h3 data-tray>สีหน้า</h3>
+      <div data-tray class="chips" id="expr">
         <button data-e="normal" data-key="1" class="on">ปกติ <kbd>1</kbd></button>
         <button data-e="happy" data-key="2">ตายิ้ม <kbd>2</kbd></button>
         <button data-e="closed" data-key="3">หลับตา <kbd>3</kbd></button>
@@ -199,18 +201,18 @@
         <button data-e="wink" data-key="9">ขยิบขวา <kbd>9</kbd></button>
         <button data-e="angry" data-key="8">โมโห <kbd>8</kbd></button>
       </div>
-      <button id="tongueQuick" type="button" class="wide" aria-pressed="false">แลบลิ้น <kbd>T</kbd></button>
-      <details class="group" id="showGroup" open><summary>ฉากไลฟ์: สลับหน้าจอด้วยปุ่มเดียว</summary>
+      <button data-tray id="tongueQuick" type="button" class="wide" aria-pressed="false">แลบลิ้น <kbd>T</kbd></button>
+      <details class="group" data-tray id="showGroup" open><summary>ฉากไลฟ์: สลับหน้าจอด้วยปุ่มเดียว</summary>
       <div id="showBox"></div>
       </details>
       <details class="group" id="partyGroup"><summary>ห้องคุยกับเพื่อน</summary>
       <div id="partyBox"></div>
       </details>
-      <details class="group"><summary>อีโมทคีย์ลัด</summary>
+      <details class="group" data-tray data-wide-open><summary>อีโมทคีย์ลัด</summary>
       <div id="emotes"></div>
       </details>
 
-      <details class="group"><summary>ท่าแขนและลำตัว</summary>
+      <details class="group" data-tray data-wide-open><summary>ท่าแขนและลำตัว</summary>
       <div class="chips" id="poses"><button data-p="stand" class="on">ยืนปกติ</button><button data-p="wave">โบกมือ</button><button data-p="up">ยกสองมือ</button><button data-p="hips">เท้าเอว</button></div>
       <label class="slider"><span>โน้มตัว</span><input type="range" id="mLean" min="-1" max="1" step="0.02" value="0"></label>
       <details><summary>ปรับแขนและมือทีละข้าง</summary>
@@ -258,38 +260,38 @@
       </details>
       </div>
       <div class="seg" data-seg="dress">
-<details class="group" open id="propGroup"><summary>ของตกแต่ง: หมวก แว่น ไมค์</summary>
+<details class="group" open data-tray id="propGroup"><summary>ของตกแต่ง: หมวก แว่น ไมค์</summary>
       <div id="propBox"></div>
       </details>
-<details class="group" id="wearGroup"><summary>ตู้เสื้อผ้า: ผม ชุด ของ</summary>
+<details class="group" data-wide-open id="wearGroup"><summary>ตู้เสื้อผ้า: ผม ชุด ของ</summary>
       <div id="wearBox"></div>
       </details>
       </div>
       <div class="seg" data-seg="scene">
-<details class="group" open id="lightGroup"><summary>แสงบนตัวละคร</summary>
+<details class="group" open data-tray id="lightGroup"><summary>แสงบนตัวละคร</summary>
       <div id="lightBox"></div>
       </details>
-<details class="group" id="sceneGroup"><summary>พื้นหลัง: ฉากแสง และรูป</summary>
+<details class="group" data-wide-open id="sceneGroup"><summary>พื้นหลัง: ฉากแสง และรูป</summary>
       <div id="sceneBox"></div>
       <div id="bgBox"></div>
       </details>
       </div>
       <div class="seg" data-seg="record">
-<details class="group" open id="capGroup"><summary>ถ่ายรูป / อัดคลิป</summary>
+<details class="group" open data-tray id="capGroup"><summary>ถ่ายรูป / อัดคลิป</summary>
       <div id="capBox"></div>
       </details>
-<details class="group" id="obsGroup"><summary>ส่งไป OBS แบบพื้นใส</summary>
+<details class="group" data-wide-open id="obsGroup"><summary>ส่งไป OBS แบบพื้นใส</summary>
       <div id="obsBox"></div>
       </details>
       </div>
       <div class="seg" data-seg="tune">
-<details class="group" open id="swayGroup"><summary>คอและตัวโยกแค่ไหน</summary>
+<details class="group" open data-tray id="swayGroup"><summary>คอและตัวโยกแค่ไหน</summary>
       <div id="weightBox"></div>
       </details>
-<details class="group"><summary>การหันและสีหน้า แรงแค่ไหน</summary>
+<details class="group" data-tray data-wide-open><summary>การหันและสีหน้า แรงแค่ไหน</summary>
       <div id="turnBox"></div>
       </details>
-      <details class="group" id="mouthGroup"><summary>ปาก: เขี้ยว ปากสำเร็จรูป และตำแหน่ง</summary>
+      <details class="group" data-wide-open id="mouthGroup"><summary>ปาก: เขี้ยว ปากสำเร็จรูป และตำแหน่ง</summary>
       <div id="fangBox"></div>
       <div id="readyBox"></div>
       <div id="catBox"></div>
@@ -318,6 +320,7 @@
       </div>
     </div>
   </aside>
+  <aside id="tray" aria-label="แถบไอคอนและเครื่องมือ" hidden></aside>
 </main>
 
 <script src="js/parts.js?v=46d45d1d"></script>
@@ -336,17 +339,17 @@
 <script src="js/tracker.js?v=3dfc6ba2"></script>
 <script src="js/phone-link.js?v=bfffdf04"></script>
 <script src="js/facemask.js?v=91da100c"></script>
-<script src="js/app.js?v=90d9375e"></script>
+<script src="js/app.js?v=a42150c3"></script>
 <script src="js/awake.js?v=d2ec203c"></script>
 <script src="js/picker.js?v=84eace55"></script>
 <script src="js/glue-ui.js?v=51f99e6f"></script>
 <script src="js/points.js?v=0f928d3e"></script>
-<script src="js/paint.js?v=6da39114"></script>
+<script src="js/paint.js?v=2ec8d84a"></script>
 <script src="js/web.js?v=8ba37b3e"></script>
 <script src="js/campage.js?v=7d4d97d0"></script>
 <script src="js/peer-link.js?v=45180f53"></script>
 <script src="js/multi.js?v=8e6bc913"></script>
-<script src="js/part-filter.js?v=5771ee34"></script>
+<script src="js/part-filter.js?v=5fd088b0"></script>
 <script src="js/transform.js?v=1828b599"></script>
 <script src="js/cut-sides.js?v=924678c2"></script>
 <script src="js/iris-fill.js?v=5bfd0624"></script>
@@ -356,7 +359,7 @@
 <script src="js/calibrate.js?v=bc325a9e"></script>
 <script src="js/library.js?v=71dde71d"></script>
 <script src="js/touch.js?v=aafc22be"></script>
-<script src="js/segments.js?v=da19270d"></script>
+<script src="js/segments.js?v=f26afdb8"></script>
 <script src="js/live-extras.js?v=40bb2f73"></script>
 <script src="js/wardrobe.js?v=20e11adc"></script>
 <script src="js/props.js?v=97e549ac"></script>
@@ -369,11 +372,12 @@
 <script src="js/backup.js?v=aeb04caf"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
 <script src="js/guide.js?v=3e26e5c0"></script>
-<script src="js/coach.js?v=9d187c70"></script>
+<script src="js/coach.js?v=fea653f2"></script>
 <script src="js/search.js?v=c8d0ce5b"></script>
 <script src="js/voice.js?v=01f3f74e"></script>
 <script src="js/desk.js?v=7187bf41"></script>
-<script src="js/popup.js?v=1b6e32d9"></script>
+<script src="js/tray.js?v=2e0bdb5b"></script>
+<script src="js/popup.js?v=30e4a9bf"></script>
 <script src="js/install.js?v=efaceb0d"></script>
 </body>
 </html>

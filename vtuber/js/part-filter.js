@@ -57,10 +57,11 @@ VT.partFilter = {
   render,
   // ชิ้นนี้แสดงอยู่ในรายการหรือไม่ (แท็บอื่นไม่กรอง)
   has: (l) => app.tab !== 'parts' || match(l),
-  only(key) { cat = key; part = text = search.value = ''; render(); box.scrollIntoView({ block: 'start' }); },
+  only(key) { VT.tray?.see('list'); cat = key; part = text = search.value = ''; render(); box.scrollIntoView({ block: 'start' }); },
   show(key) {
     const n = app.model.layers.filter((l) => l.part === key).length;
     if (!n) return app.status(`ยังไม่มีชิ้นที่กำหนดเป็น "${VT.PARTS[key].label}" ลากกรอบไปวางบนตัวละครได้เลย`, 4000);
+    VT.tray?.see('list');
     cat = ''; text = search.value = ''; part = key;
     render();
     box.scrollIntoView({ block: 'start', behavior: 'smooth' });

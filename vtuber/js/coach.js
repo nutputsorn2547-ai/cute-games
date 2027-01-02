@@ -19,7 +19,7 @@ const STEPS = [
     if (PSD()) return ['ตัวละครของคุณเปิดอยู่แล้ว', 'ใช้ตัวนี้ทำต่อ หรือเลือกไฟล์ PSD ใหม่ก็ได้', [['ใช้ตัวนี้', () => go(1), 1], ['เลือกไฟล์ PSD', pickFile]]];
     return ['มีไฟล์ PSD แยกเลเยอร์ไหม', 'ถ้ายังไม่มี ลองเล่นกับตัวอย่างให้เห็นภาพก่อนได้', [['มี เลือกไฟล์ PSD', pickFile, 1], ['ลองตัวอย่างก่อน', () => { sample = true; go(2); }], ['ต้องวาดอะไรบ้าง', () => VT.guide.open('start'), 2]]];
   } },
-  { name: 'เช็กชิ้นส่วน', enter: () => tab('parts'), target: () => $('#partFilter'), view() {
+  { name: 'เช็กชิ้นส่วน', enter: () => { tab('parts'); VT.tray?.see('list'); }, target: () => $('#partFilter'), view() {
     const L = app.model?.layers || [], none = L.filter((l) => l.part === 'other').length, has = (re) => L.some((l) => re.test(l.part)), ready = app.model?.settings.ready?.on;
     const lack = [['ใบหน้า', /^face$/], ['ตาขาว', /^eyewhite$/], ['ตาดำ', /^iris$/], ['ขนตา', /^(lash|lid_upper)$/], ['ผมหน้า', /^hair_front$/]].filter(([, re]) => !has(re)).map(([t]) => t), dumb = !has(MOUTH) && !ready;
     const say = [none ? `มี ${none} ชิ้นที่โปรแกรมไม่รู้ว่าเป็นส่วนไหน เลือกชนิดให้ในรายการ` : 'โปรแกรมรู้จักทุกชิ้นแล้ว ลองดูว่าถูกไหม', lack.length && `ยังไม่มี: ${lack.join(' ')}`, dumb && 'ไม่ได้วาดปาก ใช้ปากสำเร็จรูปได้'].filter(Boolean).join(' · ');
