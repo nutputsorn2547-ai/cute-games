@@ -11,12 +11,15 @@ if (onClaude || !window.isSecureContext || !location.protocol.startsWith('http')
 const load = (src) => new Promise((ok, fail) => document.head.append(Object.assign(document.createElement('script'), { src, onload: ok, onerror: () => fail(new Error('โหลดตัวเชื่อมไม่ได้ ตรวจอินเทอร์เน็ต')) })));
 const lib = () => (window.Peer ? Promise.resolve() : load('vendor/peerjs.min.js'));
 const KEYS = Object.keys(VT.neutralParams());
+// เสียงพูดชัดกว่าค่าเดิมของเบราว์เซอร์ (โดยปกติบีบไว้ราว 32 kbps)
+const clear = (sdp) => sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g, 'a=fmtp:$1 $2;maxaveragebitrate=96000');
 
 /* ---------- หน้าที่เปิดใน OBS ---------- */
 if (VT.obsPage) {
   const note = el('div', { id: 'obsNote', textContent: 'กำลังรอหน้า VTuber Maker …' });
   document.querySelector('#stage').append(note);
-  let peer = null, conn = null, again = 0, parts = [], heard = 0, count = 0;
+  const sound = el('audio', { autoplay: true }), tap = el('button', { type: 'button', id: 'obsTap', textContent: 'แตะเพื่อเปิดเสียง', onclick: () => sound.play().then(() => tap.remove(), () => {}) });
+  let voice = null, peer = null, conn = null, again = 0, parts = [], heard = 0, count = 0;
   const target = (VT.obsState = { params: { ...VT.neutralParams() }, shown: new Set() });
   async function got(d) {
     heard = performance.now();
@@ -37,6 +40,17 @@ if (VT.obsPage) {
     if (!peer || peer.destroyed) {
       const me = (peer = new window.Peer(window.VT_PEER_OPTIONS));
       me.on('open', dial);
+      // เสียงไมค์จากหน้าหลัก: รับเฉพาะจากเจ้าของลิงก์นี้
+      me.on('call', (m) => {
+        if (m.peer !== PREFIX + VT.obsPage) return m.close();
+        m.answer(undefined, { sdpTransform: clear });
+        m.on('stream', (s) => {
+          sound.srcObject = s; VT.obsSound = sound;
+          sound.play().then(() => tap.remove(), () => document.querySelector('#stage').append(tap)); // เปิดในเบราว์เซอร์ธรรมดาต้องแตะก่อน ใน OBS ดังเอง
+        });
+        m.on('close', () => { if (voice === m) { sound.srcObject = null; tap.remove(); } });
+        voice?.close(); voice = m;
+      });
       me.on('error', () => { if (peer === me) { clearTimeout(again); again = setTimeout(dial, 2500); } });
       me.on('disconnected', () => setTimeout(() => { if (peer === me && !me.destroyed) me.reconnect(); }, 1000));
       return;
@@ -95,6 +109,42 @@ app.hooks.frame.add((now) => {
   for (const c of conns) if (c.ready && c.open && waiting(c) < 40) { post(c, { t: 'p', v, s }); if (view !== sentView) post(c, { t: 'v', v: JSON.parse(view) }); }
   sentView = view;
 });
+/* ---------- เสียงไมค์ไปกับลิงก์ ---------- */
+const talk = { on: false, loud: 1, ...keep.get('vtm-obs-mic', {}) };
+let mute = false, pipe = null, calls = new Map(), micWas = null;
+function route() { // ต่อไมค์ → ความดัง → สายที่ส่งออก เปลี่ยนไมค์กลางทางได้โดยสายไม่หลุด
+  const src = VT.mic?.source;
+  if (pipe && pipe.src !== src) { try { pipe.src?.disconnect(pipe.gain); } catch { /* ไมค์เก่าปิดไปแล้ว */ } pipe.src = null; }
+  if (!src) return;
+  const ctx = src.context;
+  if (!pipe) { const gain = ctx.createGain(), end = ctx.createMediaStreamDestination(); end.channelCount = 1; gain.connect(end); pipe = { ctx, gain, end, src: null }; }
+  if (pipe.src !== src) { src.connect(pipe.gain); pipe.src = src; }
+  pipe.gain.gain.setTargetAtTime(talk.on && !mute ? talk.loud : 0, ctx.currentTime, 0.03);
+}
+function sound() {
+  const live = talk.on && !!VT.mic?.on;
+  route();
+  for (const [c, m] of calls) if (!live || !conns.has(c) || !m.open && performance.now() - m.at > 9000) { calls.delete(c); m.close(); }
+  if (live && pipe) for (const c of conns) if (c.ready && c.open && !calls.has(c)) { const m = host?.call(c.peer, pipe.end.stream, { sdpTransform: clear }); if (m) { m.at = performance.now(); calls.set(c, m); m.on('close', () => { if (calls.get(c) === m) calls.delete(c); }); m.on('error', () => { if (calls.get(c) === m) calls.delete(c); }); } }
+  const now = `${!!VT.mic?.on}${calls.size > 0}`; if (now !== micWas) { micWas = now; render(); }
+}
+setInterval(() => { if (state !== 'off' && (talk.on || calls.size)) sound(); }, 700);
+const saveTalk = (v) => { Object.assign(talk, v); keep.set('vtm-obs-mic', talk); sound(); };
+function talkRows() {
+  const t = el('input', { type: 'checkbox', checked: talk.on, onchange: async () => { saveTalk({ on: t.checked }); if (t.checked && !VT.mic?.on) await VT.startMic?.(true); sound(); render(); } });
+  const rows = [el('label', { className: 'check' }, t, ' ส่งเสียงไมค์ไปกับลิงก์ด้วย')];
+  if (!talk.on) return rows;
+  if (!VT.mic?.on) rows.push(el('p', { className: 'warn', textContent: '○ ไมค์ยังปิดอยู่ เสียงยังไม่ออก' }), btn('เปิดไมค์', async () => { await VT.startMic?.(true); sound(); render(); }, 'wide primary'));
+  else {
+    rows.push(el('p', { className: 'voicelamp' + (mute ? ' no' : calls.size ? ' me' : ''), textContent: mute ? '○ ปิดเสียงอยู่ คนดูไม่ได้ยิน' : calls.size ? '● เสียงของคุณกำลังออก' : 'ไมค์พร้อม รอ OBS เปิดลิงก์' }),
+      btn(mute ? 'เปิดเสียงต่อ' : 'ปิดเสียงชั่วคราว', () => { mute = !mute; route(); render(); }),
+      VT.ui.range('ความดัง', talk.loud, 0, 2, 0.05, (v) => saveTalk({ loud: v })));
+  }
+  rows.push(el('ul', { className: 'hint' }, ...['OBS: คลิกขวาที่ Browser source › Properties › ติ๊ก “Control audio via OBS”', 'ปิดเสียงช่อง Mic ตัวเดิมใน OBS ไม่งั้นเสียงจะซ้อนกัน', 'กล้องเสมือนของ OBS ส่งได้แต่ภาพ ถ้าไลฟ์ผ่านกล้องเสมือน ให้เลือกไมค์ในโปรแกรมไลฟ์เอง'].map((x) => el('li', { textContent: x }))));
+  return rows;
+}
+VT.obsTalk = { get state() { return { on: talk.on, mute, calls: calls.size, mic: !!VT.mic?.on }; }, route };
+
 function open() {
   const me = (host = new window.Peer(PREFIX + code, window.VT_PEER_OPTIONS));
   state = 'wait'; render();
@@ -122,7 +172,7 @@ function awake() {
 async function start() {
   try { await lib(); if (!code) { code = fresh(); keep.set('vtm-obs', code); } keep.set('vtm-obs-on', true); open(); } catch (err) { app.status(err.message, 7000); }
 }
-function stop() { const old = host; host = null; keep.set('vtm-obs-on', false); conns.clear(); awake(); old?.destroy(); state = 'off'; render(); }
+function stop() { const old = host; host = null; keep.set('vtm-obs-on', false); conns.clear(); calls.clear(); awake(); old?.destroy(); state = 'off'; render(); }
 const SAY = { wait: 'พร้อมแล้ว รอ OBS เปิดลิงก์', live: '● กำลังส่งตัวละครไป OBS', busy: 'มีแท็บอื่นของเว็บนี้ส่งอยู่แล้ว ปิดแท็บนั้นก่อน กำลังลองใหม่…', net: 'ต่ออินเทอร์เน็ตไม่ได้ กำลังลองใหม่…' };
 function render() {
   if (state === 'off') return box.replaceChildren(hint('ได้ตัวละครพื้นใสจริงใน OBS ไม่ต้องเจาะสีเขียว ขอบผมไม่ติดเขียว'), btn('สร้างลิงก์สำหรับ OBS', start, 'wide primary'));
@@ -130,9 +180,9 @@ function render() {
   input.setAttribute('aria-label', 'ลิงก์สำหรับ OBS');
   const steps = el('ol', { className: 'hint' }, ...['ใน OBS กด + ที่ Sources แล้วเลือก Browser', 'วางลิงก์นี้ในช่อง URL', 'ตั้ง Width 1080 Height 1920 (หรือเท่าจอไลฟ์) แล้วกด OK', 'เปิดหน้านี้ค้างไว้ระหว่างไลฟ์ ขยับที่นี่ ตัวใน OBS ขยับตาม'].map((t) => el('li', { textContent: t })));
   box.replaceChildren(el('p', { className: 'hint', textContent: SAY[state] }), input,
-    el('div', { className: 'row' }, btn('คัดลอกลิงก์', () => navigator.clipboard.writeText(link()).then(() => app.status('คัดลอกแล้ว', 2500), () => { input.focus(); input.select(); app.status('กดค้างที่ช่องลิงก์เพื่อคัดลอก', 4000); }), 'primary'), btn('หยุดส่ง', stop, '')), steps,
-    hint('ลิงก์นี้ใช้ได้ตลอด ตั้งใน OBS ครั้งเดียว · ใครมีลิงก์จะเห็นตัวละครของคุณได้ อย่าโชว์บนไลฟ์'),
-    btn('เปลี่ยนลิงก์ใหม่ (ลิงก์เก่าใช้ไม่ได้)', () => { const old = host; host = null; conns.clear(); awake(); old?.destroy(); code = fresh(); keep.set('vtm-obs', code); open(); }));
+    el('div', { className: 'row' }, btn('คัดลอกลิงก์', () => navigator.clipboard.writeText(link()).then(() => app.status('คัดลอกแล้ว', 2500), () => { input.focus(); input.select(); app.status('กดค้างที่ช่องลิงก์เพื่อคัดลอก', 4000); }), 'primary'), btn('หยุดส่ง', stop, '')), steps, ...talkRows(),
+    hint('ลิงก์นี้ใช้ได้ตลอด ตั้งใน OBS ครั้งเดียว · ใครมีลิงก์จะเห็นตัวละครของคุณได้' + (talk.on ? ' และได้ยินเสียงไมค์ด้วย' : '') + ' อย่าโชว์บนไลฟ์'),
+    btn('เปลี่ยนลิงก์ใหม่ (ลิงก์เก่าใช้ไม่ได้)', () => { const old = host; host = null; conns.clear(); calls.clear(); awake(); old?.destroy(); code = fresh(); keep.set('vtm-obs', code); open(); }));
 }
 render();
 if (keep.get('vtm-obs-on', false) && !/^#camera-/.test(location.hash)) start();
