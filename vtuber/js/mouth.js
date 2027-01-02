@@ -108,9 +108,12 @@ Object.assign(VT.Rig.prototype, {
       if (INNER.includes(part)) it.clipTo = inside.layer.id;
     }
     // ขอบคางของใบหน้า: ปากอ้าได้ไม่เกินนี้ และไม่วาดล้ำออกนอกหน้า
-    const face = this.items.filter((it) => it.layer.part === 'face' && it.layer.visible && it.layer.opacity > 0.5).sort((a, b) => b.layer.w * b.layer.h - a.layer.w * a.layer.h)[0];
+    const faces = this.items.filter((it) => it.layer.part === 'face' && it.layer.visible && it.layer.opacity > 0.5).sort((a, b) => b.layer.w * b.layer.h - a.layer.w * a.layer.h);
+    // ตัวที่ใช้ครอบตัดต้องมีสีเต็มตรงปากจริง ถ้าเป็นเลเยอร์เส้นขอบหน้าหรือเงา ปากจะหายทั้งปาก · ไม่มีชิ้นไหนเต็มเลย = ไม่ครอบ
+    const solid = (l, x, y) => { const q = VT.layerUV(l, x, y), c = l.canvas, i = Math.floor(q.u * c.width), j = Math.floor(q.v * c.height); return i >= 0 && j >= 0 && i < c.width && j < c.height && c.getContext('2d').getImageData(i, j, 1, 1).data[3] > 215; };
+    const skin = faces.find((it) => [-0.8, 0, 0.8].every((u) => [0, 0.35].every((v) => solid(it.layer, cx + u * W, cy + v * W)))), face = skin || faces[0];
     const jaw = face && VT.memoLast(face.layer, 'jaw', VT.layerSig(face.layer), () => profile(face.layer)).bottom, inFace = jaw && cy < jaw(cx) - this.head.ry * 0.08;
-    if (inFace) for (const it of all) if (!INNER.includes(it.layer.part)) it.clipTo = face.layer.id;
+    if (inFace && skin) for (const it of all) if (!INNER.includes(it.layer.part)) it.clipTo = skin.layer.id;
     this.mouthSet = { cx, cy, W, span, endY: [restU(cx - W), restU(cx + W)], chin: inFace ? (x) => jaw(x) - this.head.ry * 0.075 : null };
   },
 
