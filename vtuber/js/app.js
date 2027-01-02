@@ -23,6 +23,26 @@ function status(text, ms = 4000) {
   clearTimeout(status.t);
   if (text && ms) status.t = setTimeout(() => s.classList.remove('show'), ms);
 }
+// คำแนะนำที่ไม่ด่วน: รอให้ข้อความที่ค้างอยู่หายไปก่อน ไม่ทับเรื่องสำคัญ เช่น เปิดไฟล์ไม่ได้
+function later(text, ms = 6000, tries = 120) {
+  if (!$('#status').classList.contains('show') && !document.hidden) status(text, ms);
+  else if (tries > 0) setTimeout(() => later(text, ms, tries - 1), 1000);
+}
+const finger = matchMedia('(pointer: coarse)').matches; // จอสัมผัสเป็นหลัก: ใช้คำว่าแตะ/นิ้ว
+// ข้อผิดพลาดจากเบราว์เซอร์หรือตัวอ่านไฟล์เป็นอังกฤษ แปลให้รู้ว่าต้องทำอะไรต่อ
+function plain(err) {
+  const m = String(err?.message || err || '');
+  if (/[\u0e01-\u0e5b]/.test(m)) return m;
+  if (/color mode|bit depth|bitsPerChannel|16.?bit|32.?bit|cmyk/i.test(m)) return 'ไฟล์ไม่ใช่ RGB 8 บิต ตั้งโหมดสีเป็น RGB 8 บิตแล้วเซฟใหม่';
+  if (/json|unexpected|expected/i.test(m)) return 'ไฟล์เสียหรือโหลดมาไม่ครบ ลองส่งออกหรือดาวน์โหลดไฟล์ใหม่';
+  if (/psd|signature|offset|bounds|array length|version/i.test(m)) return 'ไฟล์ PSD เสียหรือไม่ครบ ลองเซฟเป็น PSD ใหม่จากโปรแกรมวาด';
+  if (/memory|allocat/i.test(m)) return 'ไฟล์ใหญ่เกินที่เครื่องนี้รับไหว ลองย่อภาพแล้วเซฟใหม่';
+  if (/fetch|import|network|load failed|script/i.test(m)) return 'โหลดไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง';
+  return 'เกิดข้อผิดพลาด ลองอีกครั้ง หรือโหลดหน้าใหม่';
+}
+function camError(err) {
+  return { NotAllowedError: 'ยังไม่ได้อนุญาตให้ใช้กล้อง กรุณาอนุญาตในเบราว์เซอร์', NotFoundError: 'ไม่พบกล้องในเครื่องนี้ ใช้มือถือเป็นกล้องแทนได้ (QR)', OverconstrainedError: 'ไม่พบกล้องที่เลือกไว้ ลองเลือกกล้องอื่น', NotReadableError: 'กล้องถูกโปรแกรมอื่นใช้อยู่ ปิดโปรแกรมนั้นแล้วลองใหม่' }[err?.name] || 'เปิดกล้องไม่ได้: ' + plain(err);
+}
 
 // ที่เก็บของโมเดลแต่ละตัว และจำว่าเปิดตัวไหนอยู่
 // settings.example: true = มะลิ, 'firefly' = หิ่งห้อย · งานที่แก้กับตัวเริ่มต้นเก็บแยกกันทีละตัว
@@ -107,7 +127,7 @@ async function openFile(file) {
     }
   } catch (err) {
     console.error(err);
-    status('เปิดไฟล์ไม่ได้: ' + err.message, 9000);
+    status('เปิดไฟล์ไม่ได้: ' + plain(err), 9000);
   }
 }
 // มือถือ/แท็บเล็ตมองว่า .psd เป็นรูปภาพ เลยเปิดคลังรูปให้: ไม่จำกัดชนิด จะได้เลือกจากที่เก็บไฟล์ได้
@@ -136,7 +156,7 @@ async function openExample(fresh, id = 'example') {
     return true;
   } catch (err) {
     console.error(err);
-    status('เปิดตัวอย่างไม่ได้: ' + err.message, 8000);
+    status('เปิดตัวอย่างไม่ได้: ' + plain(err), 8000);
   }
 }
 $('#sampleBtn').onclick = () => VT.library.open();
@@ -151,7 +171,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.rem
   const found = key?.startsWith('example') ? null : await VT.store.load(key || 'last').catch(() => null);
   if (found?.layers.length) { setModel(found, 'live', false); remember(found); VT.store.backup(key || 'last').catch(() => {}); }
   else if (!(key === 'example-firefly' && await openExample(false, 'firefly'))) await openExample(false);
-  status('ตามองตามเมาส์ · คลิกบนภาพเพื่อให้หันหัวตาม', 6000);
+  later(finger ? 'แตะ "หันหัว" เพื่อลองหันหน้า · สองนิ้วย่อ-ขยาย' : 'ตามองตามเมาส์ · คลิกบนภาพเพื่อให้หันหัวตาม', 6000, 5);
 })();
 VT.store.load('last').then((m) => {
   if (!m) return;
@@ -605,6 +625,7 @@ function setBg(color, save = true) {
   stage.classList.toggle('clear', clear);
   document.body.style.setProperty('--stage', clear ? '#ddd' : color);
   if (!clear) $('#bgColor').value = color;
+  $('#bgOne').style.setProperty('--s', clear ? '#fff' : color); $('#bgOne').classList.toggle('clear', clear);
   for (const b of $('#bgs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.bg === color);
   if (model) model.settings.bg = color;
   if (save && model) changed();
@@ -646,7 +667,7 @@ function showPad(on) {
   $('#tpadBtn').setAttribute('aria-pressed', on);
 }
 $('#tpadBtn').onclick = () => showPad($('#tpad').hidden);
-showPad(matchMedia('(pointer: coarse)').matches); // จอสัมผัสเปิดแป้นให้เลย
+showPad(finger && innerWidth > 760 && innerHeight > 620); // แท็บเล็ตเปิดแป้นให้เลย มือถือจอเล็กเปิดเมื่อกด จะได้ไม่บังตัวละคร
 $('#mOpen').oninput = (e) => (manual.open = +e.target.value);
 $('#mSmirk').oninput = (e) => (manual.smirk = +e.target.value);
 $('#mBrow').oninput = (e) => (manual.brow = +e.target.value);
@@ -698,7 +719,7 @@ function toward(px, py, reach) {
 function setFollow(on) {
   $('#follow').checked = on;
   try { localStorage.setItem('vtm-follow', on ? '1' : '0'); } catch { /* จำไม่ได้ก็ยังใช้ได้ */ }
-  status(on ? 'หัวหันตามเมาส์แล้ว · คลิกอีกครั้งเพื่อหยุด' : 'หยุดหันหัวตามเมาส์', 2500);
+  status(finger ? (on ? 'หัวหันตามนิ้วแล้ว · แตะภาพอีกครั้งเพื่อหยุด' : 'หยุดหันหัวตามนิ้ว') : on ? 'หัวหันตามเมาส์แล้ว · คลิกอีกครั้งเพื่อหยุด' : 'หยุดหันหัวตามเมาส์', 2500);
 }
 // จำไว้ข้ามการรีเฟรช · ครั้งแรกบนเครื่องที่มีเมาส์ให้หันตามเลย
 try { const kept = localStorage.getItem('vtm-follow'); $('#follow').checked = kept ? kept === '1' : matchMedia('(hover: hover) and (pointer: fine)').matches; } catch { /* ใช้ค่าเดิม */ }
@@ -721,6 +742,7 @@ function camUi() {
   $('#calBtn').disabled = !camOn && !VT.phone.active;
   $('#camFab').textContent = camOn ? 'ปิดกล้อง' : 'เปิดกล้อง';
   VT.faceMask.show(camOn || phoneOn, $('#showCam').checked);
+  VT.awake?.('cam', camOn || phoneOn);
 }
 async function startCam() {
   camOn = true; camUi();
@@ -734,7 +756,7 @@ async function startCam() {
   } catch (err) {
     console.error(err);
     tracker.stop(); camOn = false; camUi();
-    status(err.name === 'NotAllowedError' ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง กรุณาอนุญาตในเบราว์เซอร์' : 'เปิดกล้องไม่ได้: ' + err.message, 9000);
+    status(camError(err), 9000);
   }
 }
 $('#camBtn').onclick = () => {
@@ -745,7 +767,31 @@ $('#showCam').onchange = camUi;
 $('#mask').onclick = () => $('#showCam').click();
 // มือถือ: ปุ่มกล้องอยู่บนภาพเลย และไม่โชว์หน้าตัวเอง เห็นแต่โมเดลขยับ
 $('#camFab').onclick = () => $('#camBtn').click();
-if (matchMedia('(pointer: coarse)').matches) $('#showCam').checked = false;
+if (finger) $('#showCam').checked = false;
+// ค่ากล้องเป็นของเครื่องนี้ ไม่ใช่ของตัวละคร: จำไว้ข้ามการรีเฟรช
+{
+  const KEY = 'vtm-cam', ids = ['sens', 'faceSens', 'mirror', 'linkEyes', 'showCam'], val = (i) => (i.type === 'checkbox' ? 'checked' : 'value');
+  let kept = {};
+  try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* ใช้ค่าเริ่มต้น */ }
+  for (const id of ids) {
+    const i = $('#' + id);
+    if (id in kept && typeof kept[id] === (i.type === 'checkbox' ? 'boolean' : 'string')) i[val(i)] = kept[id];
+    i.addEventListener('change', () => { kept[id] = i[val(i)]; try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* ใช้ได้แค่รอบนี้ */ } });
+  }
+}
+// จอสัมผัส: คำบอกในหน้าพูดถึงนิ้ว ไม่พูดถึงเมาส์ และไม่โชว์ปุ่มคีย์บอร์ด
+if (finger) {
+  const walk = document.createTreeWalker($('aside'), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) { const n = walk.currentNode; if (/เมาส์|คลิก/.test(n.data)) n.data = n.data.replace('ล้อเมาส์หรือสองนิ้ว', 'สองนิ้ว').replace('เมาส์ และการขยับเอง', 'ตามนิ้ว และการขยับเอง').replace(/ตามเมาส์/g, 'ตามนิ้ว').replace(/คลิก/g, 'แตะ'); }
+  for (const p of document.querySelectorAll('aside p.hint')) if (p.querySelector('kbd')) p.hidden = true;
+}
+// จอเล็ก: สีพื้นหลังยุบเหลือปุ่มเดียว แตะแล้วค่อยกางออก
+{
+  const one = $('#bgOne'), box = $('#bgs'), open = (on) => { box.classList.toggle('open', on); one.setAttribute('aria-expanded', on); };
+  one.onclick = () => open(!box.classList.contains('open'));
+  box.addEventListener('click', (e) => { if (e.target.closest('button')) open(false); });
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#dock')) open(false); });
+}
 let phoneOn = false, neutralSource = null;
 // สลับสถานะเมื่อมือถือเชื่อมหรือหลุด
 function watchPhone() {
@@ -1001,7 +1047,7 @@ function restart() { level = bad = good = first = trial = 0; settled = false; pa
 function setLevel(n) {
   level = n; bad = good = 0;
   renderer.detail = lean() ? 0.75 : 1;
-  if (n > 1 && !told) { told = true; status('เครื่องเริ่มช้า เข้าโหมดประหยัดให้แล้ว · ปรับได้ที่ ปรับ > ความลื่นและโหมดประหยัด', 6000); }
+  if (n > 1 && !told) { told = true; later('เครื่องเริ่มช้า เข้าโหมดประหยัดให้แล้ว · ปรับได้ที่ ปรับ > ความลื่นและโหมดประหยัด', 6000); }
 }
 function pace(gap) {
   if (!model || !canvas.width || gap > 4000 || document.hidden) return calm();
@@ -1043,7 +1089,7 @@ function tellPace() {
 }
 $('#sharp').value = sharp;
 if (renderer.missing) setTimeout(() => status('เบราว์เซอร์นี้เปิด WebGL ไม่ได้ จึงแสดงตัวละครไม่ได้ · เปิด "ใช้การเร่งกราฟิก" ในตั้งค่าเบราว์เซอร์ > ระบบ หรือลอง Chrome', 0), 1500);
-if (gpu.software) setTimeout(() => !VT.app.camOnly && status('เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ภาพจะกระตุก · เปิดที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่', 15000), 4000);
+if (gpu.software) setTimeout(() => !VT.app.camOnly && later('เบราว์เซอร์ไม่ได้ใช้การ์ดจอ ภาพจะกระตุก · เปิดที่ตั้งค่าเบราว์เซอร์ > ระบบ > ใช้การเร่งกราฟิก แล้วเปิดเบราว์เซอร์ใหม่', 15000), 4000);
 $('#sharp').onchange = (e) => {
   sharp = e.target.value; restart(); renderer.detail = lean() ? 0.75 : 1; tellPace();
   try { localStorage.setItem('vtm-sharp', sharp); } catch { /* ใช้ได้แค่รอบนี้ */ }

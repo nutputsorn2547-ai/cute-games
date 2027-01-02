@@ -592,3 +592,39 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 button.danger:not(:disabled) { color:#b3261e; border-color:#e7b9b3; } button.danger:hover:not(:disabled) { background:#fdecea; }
 .cuts canvas { width:30px; height:30px; flex:none; border-radius:6px; background:repeating-conic-gradient(#e9e4ee 0 25%, #fff 0 50%) 0 0/10px 10px; } #cutBox .lead, #cutBox .chips { margin:0; }
 .fang { display:grid; gap:8px; padding-bottom:12px; margin-bottom:10px; border-bottom:1px solid var(--line); } .fang > * { margin:0 !important; } #fangGrip { cursor:grab; }
+
+/* จอสัมผัส: ปุ่มและแถบเลื่อนใหญ่พอสำหรับนิ้ว */
+#bgOne { display:none; width:40px; height:40px; padding:0; border-radius:50%; background:var(--s,#00ff00); border:3px solid #fff; box-shadow:0 0 0 1.5px var(--line); }
+#bgOne:hover:not(:disabled) { background:var(--s,#00ff00); }
+#bgOne.clear, #bgOne.clear:hover { background:repeating-conic-gradient(#c9c9d2 0 25%, #fff 0 50%) 0 0/12px 12px; }
+@media (pointer:coarse) {
+  #bgs { gap:8px; } #bgs button, #bgs input[type=color] { width:34px; height:34px; }
+  #tpadBtn { min-height:40px; padding:6px 12px; } #halfBtn, #fitBtn { width:40px; height:40px; }
+  #tpad button { min-height:36px; }
+  aside button, aside select, aside summary, aside .btnlike { min-height:38px; }
+  aside input[type=range], #tpad input[type=range] { height:30px; margin-top:0; margin-bottom:0; background:linear-gradient(#ead8c8,#ead8c8) center/100% 3px no-repeat; }
+  aside input[type=range]::-webkit-slider-thumb { width:22px; height:22px; }
+  aside input[type=range]::-moz-range-thumb { width:22px; height:22px; }
+  .slider, .panel .slider { margin:5px 0; }
+  .check { min-height:38px; margin:3px 0; } .check input { width:42px; height:24px; } .check input::after { width:20px; height:20px; } .check input:checked::after { transform:translateX(18px); }
+  aside kbd { display:none; }
+  li.layer button, #layerList li.layer > button { min-width:38px; min-height:36px; } li.layer input[type=text] { min-height:36px; }
+  .swatches { flex-wrap:wrap; } .swatches button { min-width:34px; min-height:34px; flex:none; }
+}
+@media (max-width:760px), (pointer:coarse) and (max-height:620px), (pointer:coarse) and (max-width:1100px) {
+  #bgOne { display:block; }
+  #bgs { position:absolute; left:50%; bottom:calc(100% + 8px); transform:translateX(-50%); display:none; padding:8px 10px; border-radius:14px; background:var(--panel); border:1px solid var(--line); box-shadow:0 2px 10px #0003; }
+  #bgs.open { display:flex; }
+}
+/* มือถือ: เก็บของที่บังตัวละคร · ข้อความแจ้งย้ายไปล่างจอ */
+@media (max-width:760px), (pointer:coarse) and (max-height:620px) {
+  #dock { gap:4px; padding:4px 6px; bottom:8px; }
+  #donateBtn { left:8px; bottom:10px; min-height:0; width:42px; height:42px; padding:0; justify-content:center; font-size:0; gap:0; } #donateBtn svg { width:20px; height:20px; }
+  #tpad { width:112px; right:8px; bottom:64px; }
+  body:not(.campage) #status { position:fixed; left:12px; right:12px; top:auto; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:40; max-width:none; text-align:center; padding:10px 14px; box-shadow:0 4px 16px #0004; }
+}
+@media (pointer:coarse) and (max-height:620px) {
+  #tpad { width:100px; bottom:60px; gap:3px; } #tpadArea { aspect-ratio:1.25; } #tpad button { min-height:30px; padding:2px; font-size:11px; }
+  #stage:has(#tpad:not([hidden])) #camFab { right:auto; left:10px; }
+  body:not(.campage) #status { left:auto; max-width:min(420px,52vw); }
+}

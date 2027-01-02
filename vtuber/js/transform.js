@@ -64,7 +64,7 @@ function render() {
   const l = current();
   if (!l) {
     sliders = null;
-    panel.replaceChildren(el('p', { className: 'hint', textContent: 'คลิกเลเยอร์ (ในรายการหรือบนภาพ) เพื่อย้าย หมุน หรือย่อขยาย' }));
+    panel.replaceChildren(el('p', { className: 'hint', textContent: 'แตะเลเยอร์ (ในรายการหรือบนภาพ) เพื่อย้าย หมุน หรือย่อขยาย' }));
     return;
   }
   const slider = (label, min, max, step, value, key) => {

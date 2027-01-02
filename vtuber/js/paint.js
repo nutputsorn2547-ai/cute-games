@@ -415,7 +415,7 @@ function render() {
       select(doc().layers.at(-1));
       app.changed();
     } }),
-    el('p', { className: 'hint', textContent: 'ล้อเมาส์ = ซูม · คลิกขวาลาก หรือ Space+ลาก = เลื่อน · [ ] = ปรับขนาด · ⌘Z = เลิกทำ · กดแท็บอื่นเพื่อดูผลขยับ' }),
+    el('p', { className: 'hint', textContent: matchMedia('(pointer: coarse)').matches ? 'สองนิ้ว = ซูมและเลื่อน · กดแท็บอื่นเพื่อดูผลขยับ' : 'ล้อเมาส์ = ซูม · คลิกขวาลาก หรือ Space+ลาก = เลื่อน · [ ] = ปรับขนาด · ⌘Z = เลิกทำ · กดแท็บอื่นเพื่อดูผลขยับ' }),
   );
   panel.querySelector('.paint-layers').scrollTop = scroll;
 }
