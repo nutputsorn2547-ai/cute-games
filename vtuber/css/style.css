@@ -661,3 +661,4 @@ body.clean #exitClean:not([hidden]) ~ #showBar:not(:empty) { display:flex; }
 #pop .shut { position:absolute; right:10px; top:10px; width:40px; height:40px; padding:0; border:0; background:none; }
 #pop .acts { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; } #pop .acts button { flex:1 1 110px; min-height:46px; } #pop .acts .primary { flex-grow:2; }
 #pop .acts .plain { flex:1 0 100%; order:9; min-height:38px; border:0; background:none; color:var(--dim); font-size:13px; }
+.steps { margin:6px 0; padding-left:22px; font-size:13px; line-height:1.6; } .steps li { margin:5px 0; } .steps a { color:var(--accent); font-weight:600; }

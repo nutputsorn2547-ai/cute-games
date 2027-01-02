@@ -706,11 +706,12 @@ $('#halfBtn').onclick = () => {
   }
   changed();
 };
-window.addEventListener('pointermove', (e) => { manual.mouse = { x: e.clientX, y: e.clientY }; });
-document.documentElement.addEventListener('pointerleave', () => { manual.mouse = null; });
+window.addEventListener('pointermove', (e) => { if (!VT.desk?.live) manual.mouse = { x: e.clientX, y: e.clientY }; });
+document.documentElement.addEventListener('pointerleave', () => { if (!VT.desk?.live) manual.mouse = null; });
 
 // ทิศจากจุดบนตัวโมเดล (พิกัดเอกสาร) ไปหาเมาส์ ในช่วง -1..1
 function toward(px, py, reach) {
+  if (manual.mouse.desk) reach = Math.max(reach, screen.width * 0.32); // เมาส์ไปได้ทั้งจอ: กระจายการหันให้ทั่ว ไม่สุดตั้งแต่ขอบหน้าต่าง
   const r = canvas.getBoundingClientRect(), dpr = canvas.width / r.width;
   const sx = r.left + (px * view.scale + view.x) / dpr, sy = r.top + (py * view.scale + view.y) / dpr;
   return { x: clamp((manual.mouse.x - sx) / reach, -1, 1), y: clamp((manual.mouse.y - sy) / reach, -1, 1) };
