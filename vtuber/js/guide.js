@@ -3,13 +3,18 @@
 (() => {
 const VT = window.VT, app = VT.app, el = app.el, box = document.querySelector('#guide');
 const MUST = 'จำเป็น', GOOD = 'ควรมี', MAY = 'ถ้ามี';
-const pic = (name) => `img/guide/${name}.webp`;
+// ภาพขยับ: มีไฟล์ .anim.webp คู่กับภาพนิ่ง · คนที่ตั้งเครื่องให้ลดการเคลื่อนไหว หรือกดหยุด จะเห็นภาพนิ่ง
+const MOVES = new Set('accessory ahoge blush brow charm cloth_back coat collar_back cord deco ear ear_all ear_back ear_fluff ear_inner ear_rim eyewhite face face_item finger foot forearm full hair_back hair_front hair_side hand hat hat_back iris joint lash lash_lower lash_strand lt_candle lt_golden lt_magic lt_neon mouth_talk neck nose pr_headphones pr_mic pr_mustache pr_santa pr_scarf pr_sunglasses r_cat r_cat_open r_frown r_o r_open r_sad r_smile r_smirk r_wide ready_fang ready_flat ready_frown ready_shark sc_aurora sc_golden sc_sakura sc_sea shin shoulder skirt sleeve_back stage_item start_firefly start_mali tail tg_curl tg_roll tg_twist tg_u tg_uf tg_v tg_vf tg_wag thigh torso_lower torso_mid torso_upper tune_left tune_open tune_right tune_tilt tune_wink turn_ok u_layers u_live u_paint u_parts u_rig upperarm wing wing_flap'.split(' '));
+const { keep } = VT.ui;
+let moving = keep.get('vtm-guide-move') ?? (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1);
+const pic = (name) => `img/guide/${name}${moving && MOVES.has(name) ? '.anim' : ''}.webp`;
+const image = (name, more) => { const i = el('img', { src: pic(name), loading: 'lazy', ...more }); i.dataset.pic = name; return i; };
 
 /* ---------- เนื้อหา ---------- */
 // การ์ดชิ้นส่วน: [รูป, ชื่อ, ระดับ, วิธีวาด, ชื่อเลเยอร์ที่ระบบรู้จัก]
 const card = ([img, title, level, text, names], wide) => {
   const c = el('article', { className: 'g-card' + (wide ? ' g-face' : '') },
-    el('img', { src: pic(img), alt: `ตัวอย่าง: ${title}`, loading: 'lazy', width: wide ? 280 : 320, height: wide ? 200 : 320 }),
+    image(img, { alt: `ตัวอย่าง: ${title}`, width: wide ? 280 : 320, height: wide ? 200 : 320 }),
     el('div', {}, el('h4', { textContent: title }), ...(level ? [el('span', { className: `g-tag ${level === MUST ? 'must' : level === GOOD ? 'good' : ''}`, textContent: level })] : []), el('p', { textContent: text })));
   if (names) c.lastChild.append(el('p', { className: 'g-name' }, 'ตั้งชื่อ: ', ...names.flatMap((n, i) => [i ? ' หรือ ' : '', el('code', { textContent: n })])));
   return c;
@@ -19,7 +24,7 @@ const p = (text) => el('p', { textContent: text });
 const h = (text) => el('h3', { textContent: text });
 const list = (...items) => el('ul', {}, ...items.map((t) => el('li', { textContent: t })));
 const steps = (...items) => el('ol', {}, ...items.map((t) => el('li', { textContent: t })));
-const shots = (items, cls = '') => el('div', { className: 'g-shots ' + cls }, ...items.map(([img, text, mark]) => el('figure', { className: mark || '' }, el('img', { src: pic(img), alt: text, loading: 'lazy' }), el('figcaption', { textContent: text }))));
+const shots = (items, cls = '') => el('div', { className: 'g-shots ' + cls }, ...items.map(([img, text, mark]) => el('figure', { className: mark || '' }, image(img, { alt: text }), el('figcaption', { textContent: text }))));
 const table = (head, rows) => el('div', { className: 'g-scroll' }, el('table', {}, el('thead', {}, el('tr', {}, ...head.map((t) => el('th', { textContent: t })))), el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((t, i) => el(i ? 'td' : 'th', { textContent: t })))))));
 
 const PAGES = [
@@ -62,7 +67,7 @@ const PAGES = [
     ]),
     h('ขยิบตาทีละข้าง'),
     p('แยกตาขาว ตาดำ ขนตา เป็นซ้าย-ขวาคนละเลเยอร์ แล้วใส่ L กับ R ในชื่อ ปุ่มขยิบซ้าย-ขวาจะตรงกับชื่อที่ตั้ง ถ้าตาสองข้างอยู่เลเยอร์เดียวกัน พอกดขยิบ โปรแกรมจะแยกให้'),
-    shots([['tune_open', 'ลืมตา'], ['tune_wink', 'ขยิบข้างเดียว']]),
+    shots([['tune_open', 'กระพริบสองข้าง'], ['tune_wink', 'ขยิบข้างเดียว']]),
   ]],
   ['mouth', 'ปาก: เลือกได้ 3 แบบ', () => [
     p('เลือกทำแบบเดียวก็พอ ถ้าติ๊กใช้ปากสำเร็จรูป โปรแกรมใช้แบบนั้นก่อน รองลงมาคือแบบแยกละเอียด แล้วจึงเป็นแบบวาดเป็นภาพ'),
@@ -79,6 +84,7 @@ const PAGES = [
     p('ปากที่วาดมาจะถูกซ่อนไว้ ไม่ได้ลบ ปิดสวิตช์ก็กลับมา'),
     h('แบบที่ 2: วาดเป็นภาพ'),
     p('วาดทุกภาพซ้อนกันที่ตำแหน่งเดิม คนละเลเยอร์ จะซ่อนไว้ใน PSD ก็ได้ อย่างน้อยควรมี “ยิ้ม ปิด” กับ “ยิ้ม เปิด” ภาพที่ไม่มี โปรแกรมจะใช้ภาพใกล้เคียงแทน'),
+    shots([['mouth_talk', 'ตอนพูด โปรแกรมสลับภาพและยืดหดให้เอง']], 'one'),
     cards([
       ['mouth_smile_closed', 'ยิ้ม ปิด', MUST, 'ปากตอนปกติ เห็นบ่อยที่สุด', ['ปากยิ้ม ปิด', 'mouth smile closed']],
       ['mouth_smile_open', 'ยิ้ม เปิด', MUST, 'อ้าเล็กน้อย ใช้ตอนพูด', ['ปากยิ้ม เปิด', 'mouth smile open']],
@@ -204,7 +210,7 @@ const PAGES = [
     cards([
       ['wing', 'ปีก', MAY, 'วาดกางออก โคนปีกอยู่ด้านที่ติดตัวและซ่อนหลังตัว วางเลเยอร์ไว้หลังลำตัว วาดสองข้างในเลเยอร์เดียวได้ โปรแกรมแยกซ้าย-ขวาให้', ['ปีก', 'wing']],
     ]),
-    shots([['wing_up', 'กระพือขึ้น'], ['wing_rest', 'ท่าที่วาดมา'], ['wing_down', 'กระพือลง']]),
+    shots([['wing_rest', 'ท่าที่วาดมา'], ['wing_flap', 'โปรแกรมกระพือให้']]),
     p('ปรับความแรงและความเร็วได้ที่แท็บใช้งาน > ปรับ > ปีก มีปุ่มกระพือแรง และตั้งเป็นอีโมทปุ่มลัดได้'),
     p('ของที่อยากให้โผล่เฉพาะบางสีหน้า เช่น เหงื่อหรือน้ำตา วาดเป็นเลเยอร์แยก แล้วเลือกที่ “แสดงเลเยอร์” ในอีโมทคีย์ลัด'),
   ]],
@@ -231,11 +237,16 @@ const PAGES = [
   ['use', 'วิธีใช้แต่ละแท็บ', () => [
     el('button', { className: 'wide', textContent: 'ให้พาทำทีละขั้นจนถึงไลฟ์', onclick: () => { close(); VT.coach.start(0); } }),
     h('1 นำเข้า'), steps('กดเลือกไฟล์ PSD หรือลากไฟล์มาวางบนภาพ', 'งานที่เซฟเป็นไฟล์ไว้ เปิดด้วยปุ่ม “เปิดไฟล์ตัวละคร (.vtm) หรือไฟล์สำรอง”'),
-    h('2 ชิ้นส่วน'), steps('ดูกรอบที่มี ✓ ว่าครบหรือยัง', 'ถ้าเดาผิด ลากกรอบไปวางบนตัวละคร หรือเปลี่ยนในรายการ', 'ชิ้นเยอะ ใช้ “หาชิ้นที่กำหนดไว้” เพื่อกรองหรือค้นหา'),
+    h('2 ชิ้นส่วน'), steps('จอกว้างมีสองแถบ: ไอคอนอยู่ซ้าย รายการเลเยอร์อยู่ขวา มือถือกดสลับได้', 'ดูกรอบที่มี ✓ ว่าครบหรือยัง', 'ถ้าเดาผิด ลากกรอบไปวางบนตัวละคร หรือเปลี่ยนในรายการ', 'ชิ้นเยอะ ใช้ “หาชิ้นที่กำหนดไว้” เพื่อกรองหรือค้นหา'),
+    shots([['u_parts', 'ลากไอคอนไปวางบนตัวละคร']], 'cast'),
     h('3 เลเยอร์'), steps('คลิกชิ้นบนตัวละคร แล้วลากเพื่อย้าย ลากมุมเพื่อย่อขยาย ลากปุ่มกลมเพื่อหมุน', 'กดลูกศรเพื่อสลับหน้า-หลัง กดรูปตาเพื่อซ่อน', 'จัด ซ่อน หรือลบหลายชิ้นพร้อมกันด้วย “เลือกหลายชิ้น” ลบผิดกดย้อนกลับได้'),
+    shots([['u_layers', 'คลิกชิ้น ลากเพื่อย้าย เลื่อนเพื่อปรับขนาด']], 'cast'),
     h('4 วาด (ข้ามได้)'), steps('เลือกเลเยอร์ แปรง และสี แล้ววาดแก้ได้เลย', 'กดแท็บอื่นเพื่อดูผลตอนขยับ'),
+    shots([['u_paint', 'เลือกแปรง สี เลเยอร์ แล้ววาด']], 'cast'),
     h('5 ฟิสิก'), steps('ปรับความนุ่ม ความเด้ง และแรงแกว่งของผม หู หาง', 'สองชิ้นที่แยกออกจากกันตอนหัน ใช้ “กาว” ยึดไว้', 'แก้ทรงเฉพาะช่วง เช่น ตอนหลับตา ใช้ “ปรับทรงเอง”'),
+    shots([['u_rig', 'กำหนดจุด แล้วกดทดลองแกว่ง']], 'cast'),
     h('6 ใช้งาน'), table(['หมวด', 'มีอะไร'], [['เล่น', 'กล้อง ไมค์ สีหน้า อีโมท ท่าแขน ลิ้น'], ['แต่งตัว', 'หมวก แว่น ของตกแต่ง และตู้เสื้อผ้า'], ['แสง ฉาก', 'แสงบนตัวละคร ฉากหลัง และรูปพื้นหลัง'], ['บันทึก', 'ถ่ายรูป อัดคลิป และส่งไป OBS'], ['ปรับ', 'คอและตัวโยก แรงหัน ปาก ตาดำ ปีก เมาส์ และความคมของภาพ']]), steps('เปิดกล้อง หรือสแกน QR เพื่อใช้มือถือเป็นกล้อง', 'มองตรงแล้วกด “ตั้งหน้าตรง”', 'ปรับปาก ตาดำ และอีโมทตามชอบ ดูหัวข้อ “ปรับการขยับ”', 'กด “เซฟตัวละคร” แล้วกด “โหมดสตรีม” ตอนไลฟ์'),
+    shots([['u_live', 'กดสีหน้า แล้วเลือกแสงและฉาก']], 'cast'),
     h('เก็บงานและสลับตัวละคร'), list('“เซฟตัวละคร” เก็บไว้ในเบราว์เซอร์เครื่องนี้', '“เลือกตัวละคร” ใช้สลับตัว มีทั้งตัวเริ่มต้นและตัวที่เซฟเอง', 'ล้างข้อมูลเว็บแล้วงานหายหมด กด “สำรองทุกตัวละครเป็นไฟล์เดียว” ในหน้าเลือกตัวละครไว้เป็นประจำ', 'เปลี่ยนเครื่อง เปิดไฟล์สำรองด้วย “กู้คืนจากไฟล์สำรอง” ตัวที่มีอยู่แล้วจะไม่ถูกเขียนทับ'),
   ]],
   ['tune', 'ปรับการขยับ', () => [
@@ -372,9 +383,11 @@ function open(id) {
     nav = el('nav', { className: 'g-nav' }, ...PAGES.map(([, title], i) => el('button', { textContent: title, onclick: () => show(i, true) })));
     nav.setAttribute('aria-label', 'หัวข้อคู่มือ');
     view = el('div', { className: 'g-view' });
+    const stop = el('button', { type: 'button', className: 'g-stop' }), word = () => { stop.textContent = moving ? 'หยุดภาพขยับ' : 'เล่นภาพขยับ'; stop.setAttribute('aria-pressed', !moving); };
+    stop.onclick = () => { moving = moving ? 0 : 1; keep.set('vtm-guide-move', moving); word(); for (const i of view.querySelectorAll('img[data-pic]')) i.src = pic(i.dataset.pic); }; word();
     const shut = el('button', { className: 'shut', textContent: '✕', onclick: close });
     shut.setAttribute('aria-label', 'ปิดคู่มือ');
-    box.append(el('div', { className: 'g-box' }, el('div', { className: 'g-head' }, el('strong', { textContent: 'คู่มือ VTuber Maker' }), shut), nav, view));
+    box.append(el('div', { className: 'g-box' }, el('div', { className: 'g-head' }, el('strong', { textContent: 'คู่มือ VTuber Maker' }), stop, shut), nav, view));
   }
   box.hidden = false;
   show(id ? Math.max(0, PAGES.findIndex((q) => q[0] === id)) : now, true);
