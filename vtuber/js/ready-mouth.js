@@ -203,6 +203,22 @@ Object.assign(proto, {
   placeMouth(item, mouth) { if (!this.readyItem) was.place.call(this, item, mouth); },
 });
 
+/* ---------- เลือกแบบปาก: แท็บใช้งาน และหมวดปากในแท็บชิ้นส่วน ---------- */
+const KINDS = [['ready', 'สำเร็จรูป', () => 'ไม่ต้องวาด'], ['pics', 'แบบภาพ', (n) => (n.pics ? `มี ${n.pics} ภาพ` : 'ยังไม่มีภาพ')], ['split', 'แบบแยกส่วน', (n) => (n.split ? `มี ${n.split} ชิ้น` : 'ยังไม่มีชิ้น')]];
+// แบบที่ผู้ใช้ต้องการ อาจยังไม่มีชิ้นให้ใช้
+VT.mouthWant = (m) => (m.settings.ready?.on ? 'ready' : m.settings.mouthKind || VT.mouthKindOf(m));
+VT.mouthPick = () => {
+  const app = VT.app, el = app.el, m = app.model; if (!m) return;
+  const n = VT.mouthParts(m), want = VT.mouthWant(m), now = VT.mouthKindOf(m), name = (k) => KINDS.find((v) => v[0] === k)?.[1];
+  const choose = (k) => { const s = m.settings; s.ready = { ...VT.readyOf(s), on: k === 'ready' }; if (k !== 'ready') s.mouthKind = k; app.changed(); app.rebuild(); app.renderSettings(); if (app.tab === 'parts') app.renderLists(); app.status(`ใช้ปาก${name(k) === 'สำเร็จรูป' ? 'สำเร็จรูป' : name(k)}`, 2500); };
+  for (const spot of document.querySelectorAll('.mouth-kind')) {
+    const cards = el('div', { className: 'kinds' }, ...KINDS.map(([k, t, sub]) => { const b = el('button', { type: 'button', className: k === want ? 'on' : '', onclick: () => choose(k) }, el('strong', { textContent: t }), el('small', { textContent: sub(n) })); b.setAttribute('aria-pressed', k === want); return b; }));
+    const lack = want === 'pics' ? !n.pics : want === 'split' && !n.usable, both = (n.pics > 0) + (n.split > 0) + (want === 'ready') > 1;
+    const say = lack ? `${want === 'split' && n.split ? 'ยังขาดเส้นปากหรือริมฝีปาก' : 'ยังไม่มีชิ้นของแบบนี้'} กำหนดได้ในแท็บชิ้นส่วน หมวดปาก${now ? ` ตอนนี้ใช้${name(now)}ไปก่อน` : ''}` : both ? 'ปากแบบอื่นซ่อนไว้ ไม่ได้ลบ กดสลับกลับได้' : '';
+    spot.replaceChildren(el('h3', { textContent: 'ใช้ปากแบบไหน' }), cards, ...(say ? [el('p', { className: 'hint', textContent: say })] : []));
+  }
+};
+
 /* ---------- ตัวเลือกในแท็บใช้งาน ---------- */
 const TEETH = [['flat', 'เรียบ'], ['fang', 'มีเขี้ยว'], ['shark', 'ฉลาม']];
 VT.readyMouth = {
@@ -210,8 +226,8 @@ VT.readyMouth = {
     const app = VT.app, el = app.el, box = document.querySelector('#readyBox'), s = app.model?.settings;
     if (!s) return;
     const c = VT.readyOf(s), put = (v) => { s.ready = { ...c, ...s.ready, ...v }; app.changed(); };
-    const tick = el('input', { type: 'checkbox', checked: c.on, onchange: () => { put({ on: tick.checked }); app.rebuild(); app.renderSettings(); } });
-    const rows = [el('label', { className: 'check' }, tick, ' ใช้ปากสำเร็จรูป (ไม่ต้องวาดปาก)')];
+    VT.mouthPick();
+    const rows = [];
     if (c.on) {
       const chips = el('div', { className: 'chips' }, el('span', { className: 'hint', textContent: 'ฟัน' }), ...TEETH.map(([k, t]) => el('button', { textContent: t, className: k === c.teeth ? 'on' : '', onclick: () => { put({ teeth: k }); this.render(); } })));
       const color = (label, key) => { const i = el('input', { type: 'color', value: c[key], oninput: () => put({ [key]: i.value }) }); i.setAttribute('aria-label', label); return el('label', { className: 'tone' }, i, el('span', { textContent: label })); };
@@ -219,8 +235,7 @@ VT.readyMouth = {
       rows.push(el('div', { className: 'ready' }, chips,
         el('div', { className: 'tones' }, color('ลิ้น', 'tongue'), color('ในปาก', 'inside'), color('เส้น', 'line'), color('ฟัน', 'white')),
         slider('ขนาดปาก', 'size', 0.5, 2, true), slider('เลื่อน ↔', 'x', -0.4, 0.4, true), slider('เลื่อน ↕', 'y', -0.4, 0.4, true), slider('เส้น บาง–หนา', 'thick', 0.3, 3), slider('ฟันล่างสูงแค่ไหน', 'low', 0, 2),
-        el('button', { className: 'wide', textContent: 'คืนค่าเริ่มต้น', onclick: () => { s.ready = { ...VT.READY, on: true }; app.changed(); app.rebuild(); this.render(); } }),
-        el('p', { className: 'hint', textContent: 'ปากที่วาดมาถูกซ่อนไว้ ไม่ได้ลบ เอาติ๊กออกก็กลับมา' })));
+        el('button', { className: 'wide', textContent: 'คืนค่าเริ่มต้น', onclick: () => { s.ready = { ...VT.READY, on: true }; app.changed(); app.rebuild(); this.render(); } })));
     }
     box.replaceChildren(...rows);
   },

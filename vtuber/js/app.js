@@ -363,15 +363,18 @@ function renderPalette() {
   const used = new Set(model.layers.map((l) => l.part)), count = (key) => model.layers.filter((l) => l.part === key).length;
   const pick = PAL.find((k) => k[0] === palKind) || PAL[0];
   $('#palKinds').replaceChildren(...PAL.map(([id, label]) => { const b = el('button', { type: 'button', textContent: label, className: id === pick[0] ? 'on' : '', onclick: () => { palKind = id; renderPalette(); } }); b.setAttribute('aria-pressed', id === pick[0]); return b; }));
-  $('#palette').replaceChildren(...Object.entries(VT.PARTS).filter(([key]) => pick[2](key)).map(([key, p]) => {
+  // หมวดปาก: แสดงเฉพาะชิ้นของแบบที่เลือกใช้
+  const want = VT.mouthWant(model), hide = pick[0] !== 'mouth' ? null : want === 'split' ? /^mouth_/ : want === 'pics' ? /^mp_/ : null;
+  $('#kindParts').hidden = pick[0] !== 'mouth'; if (pick[0] === 'mouth') VT.mouthPick();
+  $('#palette').replaceChildren(...Object.entries(VT.PARTS).filter(([key]) => pick[2](key) && !hide?.test(key)).map(([key, p]) => {
     const card = el('div', { className: 'card' + (used.has(key) ? ' used' : ''), innerHTML: VT.icon(p.icon) + p.label });
     card.style.setProperty('--c', p.color);
     if (used.has(key)) { card.dataset.n = count(key) > 1 ? count(key) : ''; card.title = 'แตะเพื่อดูชิ้นที่กำหนดไว้'; }
     card.onpointerdown = (e) => dragCard(e, card, key);
     return card;
   }));
-  // ปากมีสองแบบ: ภาพเต็มรูปหลายแบบ หรือแยกชิ้น ถ้ามีชิ้นแยกแล้วให้เตือนเฉพาะชุดนั้น
-  const mouths = Object.keys(VT.PARTS).filter((k) => ([...used].some((u) => u.startsWith('mp_')) ? k.startsWith('mp_') : k.startsWith('mouth_') && k !== 'mouth_grin'));
+  // เตือนเฉพาะชิ้นของปากแบบที่เลือก ปากสำเร็จรูปไม่ต้องมีชิ้น
+  const mouths = Object.keys(VT.PARTS).filter((k) => (want === 'ready' ? false : want === 'split' ? k.startsWith('mp_') : k.startsWith('mouth_') && k !== 'mouth_grin'));
   const need = ['face', 'eyewhite', 'iris', 'lash', ...mouths, 'hair_front'];
   const lack = need.filter((k) => !used.has(k) && !(k === 'lash' && used.has('lid_upper'))).map((k) => VT.PARTS[k].label);
   $('#missing').textContent = lack.length ? 'ยังไม่มี: ' + lack.join(' · ') : '';

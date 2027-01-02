@@ -7,11 +7,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/app-192.png?v=12bda702">
 <link rel="apple-touch-icon" href="img/app-180.png?v=689644b2">
-<meta name="build" content="cefde552ef">
+<meta name="build" content="0f24b1a4d2">
 <meta name="theme-color" content="#fffaf6">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&family=Mali:wght@600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=561eab65">
+<link rel="stylesheet" href="css/style.css?v=c5fc7c58">
 </head>
 <body>
 <header>
@@ -143,6 +143,7 @@
       <div class="see" role="group" aria-label="เลือกสิ่งที่จะดู"><button type="button" data-see="icons">ไอคอนชิ้นส่วน</button><button type="button" data-see="list">รายการเลเยอร์</button></div>
       <p class="hint" data-tray>ลากกรอบไปวางบนตัวละคร หรือบนแถวในรายการ · กรอบที่มี ✓ แตะเพื่อดูชิ้นนั้น</p>
       <div data-tray id="palKinds" class="chips"></div>
+      <div data-tray id="kindParts" class="mouth-kind" hidden></div>
       <div data-tray id="palette"></div>
       <button id="cutBtn" class="wide">แบ่งตา-คิ้ว ซ้าย-ขวาอัตโนมัติ</button>
       <button id="twinBtn" class="wide">ทำตาข้างเดียว แล้วก๊อปไปอีกฝั่ง</button>
@@ -291,11 +292,12 @@
 <details class="group" data-tray data-wide-open><summary>การหันและสีหน้า แรงแค่ไหน</summary>
       <div id="turnBox"></div>
       </details>
-      <details class="group" data-wide-open id="mouthGroup"><summary>ปาก: เขี้ยว ปากสำเร็จรูป และตำแหน่ง</summary>
-      <div id="fangBox"></div>
+      <details class="group" data-wide-open id="mouthGroup"><summary>ปาก: เลือกแบบ ตำแหน่ง และเขี้ยว</summary>
+      <div id="mouthKind" class="mouth-kind"></div>
       <div id="readyBox"></div>
       <div id="catBox"></div>
       <div id="mouthPlace"></div>
+      <div id="fangBox"></div>
       </details>
 <details class="group"><summary>ตาดำมองได้ไกลแค่ไหน</summary>
       <div id="gazeBox"></div>
@@ -324,10 +326,10 @@
 </main>
 
 <script src="js/parts.js?v=46d45d1d"></script>
-<script src="js/model.js?v=d18c4175"></script>
+<script src="js/model.js?v=fbfd7349"></script>
 <script src="js/rig.js?v=252a21d9"></script>
-<script src="js/mouth.js?v=51abe830"></script>
-<script src="js/ready-mouth.js?v=de7ca03f"></script>
+<script src="js/mouth.js?v=27670ca8"></script>
+<script src="js/ready-mouth.js?v=83be497a"></script>
 <script src="js/tongue.js?v=881807c6"></script>
 <script src="js/fang.js?v=1b0026ef"></script>
 <script src="js/shape.js?v=680d1852"></script>
@@ -339,7 +341,7 @@
 <script src="js/tracker.js?v=3dfc6ba2"></script>
 <script src="js/phone-link.js?v=bfffdf04"></script>
 <script src="js/facemask.js?v=91da100c"></script>
-<script src="js/app.js?v=a42150c3"></script>
+<script src="js/app.js?v=b4b458ad"></script>
 <script src="js/awake.js?v=d2ec203c"></script>
 <script src="js/picker.js?v=84eace55"></script>
 <script src="js/glue-ui.js?v=51f99e6f"></script>
@@ -371,13 +373,13 @@
 <script src="js/party.js?v=b4a2f116"></script>
 <script src="js/backup.js?v=aeb04caf"></script>
 <script src="js/donate.js?v=7bdaa60c"></script>
-<script src="js/guide.js?v=c4f236a3"></script>
+<script src="js/guide.js?v=adc3275f"></script>
 <script src="js/coach.js?v=fea653f2"></script>
 <script src="js/search.js?v=c8d0ce5b"></script>
 <script src="js/voice.js?v=01f3f74e"></script>
 <script src="js/desk.js?v=7187bf41"></script>
 <script src="js/tray.js?v=2e0bdb5b"></script>
-<script src="js/popup.js?v=17ec6b4d"></script>
+<script src="js/popup.js?v=5b80c52b"></script>
 <script src="js/install.js?v=efaceb0d"></script>
 </body>
 </html>

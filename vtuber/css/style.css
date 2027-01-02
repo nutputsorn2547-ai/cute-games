@@ -686,3 +686,7 @@ body.two .lights { display:grid; grid-auto-flow:row; grid-template-rows:none; gr
 #trayBtn[hidden] { display:none; } #trayBtn svg { width:17px; height:17px; } #trayBtn[aria-pressed=true] { background:var(--tint); }
 .g-stop { margin-left:auto; margin-right:8px; min-height:36px; font-family:var(--body, inherit); font-size:13px; }
 .g-shots.cast { grid-template-columns:minmax(0,640px); } .g-shots.cast img { max-height:none; }
+.kinds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:8px; } .mouth-kind { margin-bottom:10px; } .mouth-kind h3 { margin-top:4px; }
+.kinds button { display:grid; gap:2px; align-content:center; min-height:58px; padding:8px 4px; text-align:center; } .kinds strong { font-size:13.5px; font-weight:600; } .kinds small { font-size:11.5px; color:var(--dim); }
+.kinds button.on, .kinds button.on:hover:not(:disabled) { background:var(--tint); border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.mouth-kind[hidden] { display:none; }

@@ -40,11 +40,22 @@ function profile(layer) {
   return { box, cx: box.x + box.w / 2, top: curve(top), bottom: curve(bottom), mid: curve(mid) };
 }
 
+// ปากมี 3 แบบ: ready สำเร็จรูป · pics ภาพเต็มรูป · split แยกส่วน · ผู้ใช้เลือกที่ settings.mouthKind ไม่ได้เลือก = ดูจากชิ้นที่มี
+const KEY_PART = /^mp_(line|lip)_/;
+VT.mouthParts = (model) => { const L = model.layers.filter((l) => l.visible), pics = L.filter((l) => /^mouth_/.test(l.part)).length, split = L.filter((l) => l.part.startsWith('mp_')).length; return { pics, split, usable: L.some((l) => KEY_PART.test(l.part)) }; };
+VT.mouthKindOf = (model) => {
+  const s = model.settings; if (s.ready?.on) return 'ready';
+  const n = VT.mouthParts(model); // แบบที่เลือกไม่มีชิ้นให้ใช้: ใช้แบบที่มีไปก่อน
+  if (s.mouthKind === 'pics' && n.pics) return 'pics';
+  return n.usable ? 'split' : n.pics ? 'pics' : '';
+};
 Object.assign(VT, { mouthProfile: profile, mouthLift: lift, mouthOmega: omega });
 
 Object.assign(VT.Rig.prototype, {
   prepareMouth() {
     this.mouthSet = null;
+    this.mouthKind = VT.mouthKindOf(this.model);
+    if (this.mouthKind !== 'split') return;
     const all = this.items.filter((it) => it.layer.part.startsWith('mp_') && it.layer.visible);
     const of = (part) => all.filter((it) => it.layer.part === part);
     if (!['mp_line_upper', 'mp_line_lower', 'mp_lip_upper', 'mp_lip_lower'].some((p) => of(p).length)) return;
@@ -181,7 +192,7 @@ Object.assign(VT.Rig.prototype, {
     // ตอนจัดเลเยอร์/วาด ให้เห็นภาพตามที่วาดมา
     if (this.rawMouth) { item.alpha = item.virtual ? 0 : 1; return; }
     item.alpha = 1;
-    if (!M) return;
+    if (!M) { if (this.mouthKind === 'pics') item.alpha = 0; return; } // ใช้ปากแบบภาพ: ชิ้นแยกส่วนไม่แสดง
     if (!item.along) { item.alpha = 0; return; } // ชิ้นที่ซ่อนไว้ ไม่ได้เตรียมรูปปาก
     const L = this.lips, a = item.along, b = item.off, n = a.length, box = item.shape.box;
     if (part === 'mp_inside' || INNER.includes(part)) item.alpha = clamp(L.v / 0.03, 0, 1);
