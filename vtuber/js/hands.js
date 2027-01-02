@@ -97,10 +97,12 @@ VT.handTokens = (set) => {
 
 /* ---------- พิมพ์นอกหน้าเว็บ: ตัวช่วยในเครื่อง บอกเลขปุ่มและจอยให้หน้านี้เท่านั้น ---------- */
 const PORT = 'http://127.0.0.1:47616/', KEY = 'vtm-hands-desk', here = location.hostname.endsWith('github.io') || /[?&]pwa\b/.test(location.search), win = /Win/i.test(navigator.platform) || /[?&]pwa\b/.test(location.search);
-const desk = { want: VT.ui.keep.get(KEY, 0) === 1, on: false, old: false, ok: here && win && !VT.obsPage, job: null, timer: 0, tries: 0 };
+const desk = { blocked: false, count: 0, last: '', want: VT.ui.keep.get(KEY, 0) === 1, on: false, old: false, ok: here && win && !VT.obsPage, job: null, timer: 0, tries: 0 };
+const seenText = () => (desk.count ? `ตัวช่วยเห็นการกดแล้ว ${desk.count} ครั้ง` : 'ลองกดปุ่มอะไรก็ได้ในโปรแกรมอื่น ตัวเลขตรงนี้จะเพิ่ม');
 function hear(line) {
   const old = line[0] !== 'k'; if (old !== desk.old) { desk.old = old; VT.props.render(); } if (old) return; // ตัวช่วยรุ่นแรกบอกแค่นิ้วกับแถว
   const [k, p = ''] = line.slice(1).split('|'), had = !!padOut, n = p.trim().split(' ').map(Number);
+  if (k.trim() && k !== desk.last) { desk.count++; const n = document.querySelector('#handsSeen'); if (n) n.textContent = seenText(); } desk.last = k;
   global = (k.match(/\d+/g) || []).map(Number).filter((v) => v < VT.KEYS.length).slice(0, 10);
   padOut = n.length === 7 && n.every(Number.isFinite) ? n : null; if (had !== !!padOut) VT.props.render();
 }
@@ -113,7 +115,9 @@ async function link() {
     const read = r.body.pipeThrough(new TextDecoderStream()).getReader();
     for (let rest = ''; ;) { const { value, done } = await read.read(); if (done) break; const lines = (rest + value).split('\n'); rest = lines.pop().slice(-200); if (lines.length) hear(lines.at(-1).trim()); }
   } catch { /* ตัวช่วยยังไม่เปิด */ }
-  const was = desk.on; global = []; padOut = null; if (desk.job === job) desk.job = null; desk.on = false; if (was) VT.props.render();
+  const was = desk.on, shut = desk.blocked; global = []; padOut = null; desk.last = ''; desk.blocked = false;
+  for (const name of ['loopback-network', 'local-network-access']) try { if ((await navigator.permissions.query({ name })).state === 'denied') desk.blocked = true; } catch { /* รุ่นนี้ไม่มีสิทธิ์ชื่อนี้ */ }
+  if (shut !== desk.blocked) VT.props.render(); if (desk.job === job) desk.job = null; desk.on = false; if (was) VT.props.render();
   if (desk.want && !job.signal.aborted) desk.timer = setTimeout(link, Math.min(5000, 1000 + 500 * ++desk.tries));
 }
 function turn(on) { desk.want = on; VT.ui.keep.set(KEY, on ? 1 : 0); if (on) link(); else { desk.job?.abort(); desk.job = null; clearTimeout(desk.timer); } VT.props.render(); }
@@ -141,25 +145,32 @@ VT.hands = {
     const { btn, hint, range } = VT.ui, el = app.el, o = clean(l.hands), put = (v) => { l.hands = { ...clean(l.hands), ...v }; refresh(l); };
     const tone = (t, k) => { const i = el('input', { type: 'color', value: o[k], oninput: () => put({ [k]: i.value }) }); i.setAttribute('aria-label', t); return el('label', { className: 'tone' }, i, el('span', { textContent: t })); };
     const keys = o.kind === 'keys', p = !keys && (pads() || padOut);
-    return [el('div', { className: 'tones' }, tone(keys ? 'สีคีย์บอร์ด' : 'สีจอย', 'color'), tone('สีผิว', 'skin'), tone('สีเล็บ', 'nail')),
+    return [el('div', { className: 'hands-far' }, ...outside()), el('div', { className: 'tones' }, tone(keys ? 'สีคีย์บอร์ด' : 'สีจอย', 'color'), tone('สีผิว', 'skin'), tone('สีเล็บ', 'nail')),
       range('เล็บ สั้น–ยาว', o.long, 0, 1, 0.01, (long) => put({ long })),
       el('div', { className: 'row' }, btn('ใช้สีผิวจากหน้า', () => { put({ skin: faceSkin() }); VT.props.render(); }, ''), btn('ทดลองขยับ 5 วินาที', () => { testing = performance.now() + 5000; }, 'primary')),
       ...(keys ? [app.el('div', { className: 'chips' }, ...[[false, 'ตัวอักษรหันหาคนดู'], [true, 'หันหาตัวละคร']].map(([v, t]) => el('button', { type: 'button', textContent: t, className: o.turn === v ? 'on' : '', onclick: () => { put({ turn: v }); VT.props.render(); } }))),
         VT.ui.tick('ซ่อนตัวที่กดจริง (นิ้วขยับ แต่ไปที่ปุ่มอื่น)', o.hide, (hide) => put({ hide })),
         app.el('p', { className: 'warn', textContent: 'คนดูเห็นว่ากดปุ่มไหน ก่อนพิมพ์รหัสผ่านหรือเรื่องส่วนตัว ให้เปิด “ซ่อนตัวที่กดจริง” หรือถอดมือออกก่อน' })]
-        : [el('p', { className: 'state' + (p ? ' good' : ''), textContent: p ? '● เจอจอยแล้ว' : '○ ยังไม่เจอจอย' }), hint('ต่อจอยกับคอมผ่านสายหรือบลูทูธ แล้วกดปุ่มไหนก็ได้หนึ่งครั้งตอนอยู่ที่หน้านี้')]), ...outside()];
+        : [el('p', { className: 'state' + (p ? ' good' : ''), textContent: p ? '● เจอจอยแล้ว' : '○ ยังไม่เจอจอย' }), hint('ต่อจอยกับคอมผ่านสายหรือบลูทูธ แล้วกดปุ่มไหนก็ได้หนึ่งครั้งตอนอยู่ที่หน้านี้')])];
   },
 };
 const dot = () => { const c = VT.makeCanvas(2, 2), g = c.getContext('2d'); g.fillRect(0, 0, 2, 2); return c; };
 function refresh(l) { paintInto(l); app.rebuildSoon(); app.changed(); }
 function outside() {
-  const el = app.el, { hint, tick } = VT.ui; if (!desk.ok) return [hint('ให้ขยับตอนกดนอกเว็บ เช่น ในเกม ทำได้ที่เว็บหลักบน Windows')];
+  const el = app.el, { hint, tick } = VT.ui; if (!here) return [el('p', { className: 'warn', textContent: 'หน้านี้ขยับได้เฉพาะตอนกดในเว็บ ถ้าจะให้ขยับตอนอยู่แอปอื่น ต้องเปิดเว็บหลัก: nutputsorn2547-ai.github.io/cute-games/vtuber' })];
+  if (!desk.ok) return [el('p', { className: 'warn', textContent: 'ขยับตอนอยู่แอปอื่นได้เฉพาะคอม Windows เครื่องนี้ขยับได้เฉพาะตอนกดในเว็บ' })];
   const rows = [tick('ขยับตลอด แม้กดนอกเว็บ (ในเกมหรือโปรแกรมอื่น)', desk.want, turn)];
-  const get = (t) => el('ol', { className: 'steps' }, el('li', {}, el('a', { href: 'tools/vtuber-hands.bat', download: 'vtuber-hands.bat', textContent: t })), el('li', { textContent: 'ดับเบิลคลิกไฟล์นั้น แล้วเปิดค้างไว้' }), el('li', { textContent: 'ถ้าเบราว์เซอร์ถามเรื่องเข้าถึงแอปในเครื่อง กด “อนุญาต”' }));
+  if (!desk.want) rows.push(hint('ตอนนี้ขยับเฉพาะตอนกดในหน้าเว็บนี้ เปิดสวิตช์นี้เพื่อให้ขยับตอนอยู่แอปอื่นด้วย'));
+  const get = (t) => el('ol', { className: 'steps' }, el('li', {}, el('a', { href: 'tools/vtuber-hands.bat', download: 'vtuber-hands.bat', textContent: t })), el('li', { textContent: 'ดับเบิลคลิกไฟล์นั้น ถ้า Windows เตือน กด “ข้อมูลเพิ่มเติม” แล้ว “เรียกใช้ต่อไป” แล้วเปิดค้างไว้ (ย่อได้)' }), el('li', { textContent: 'ถ้าเบราว์เซอร์ถามเรื่องเข้าถึงแอปในเครื่อง กด “อนุญาต”' }));
   if (desk.on && desk.old) rows.push(el('p', { className: 'warn', textContent: '○ ตัวช่วยเป็นรุ่นเก่า ปิดหน้าต่างเดิม แล้วโหลดใหม่' }), get('ดาวน์โหลดตัวช่วยมือรุ่นใหม่'));
-  else if (desk.on) rows.push(el('p', { className: 'state good', textContent: `● เชื่อมแล้ว${padOut ? ' · เห็นจอยแล้ว' : ''}` }), hint('อย่าย่อหน้าต่างเว็บนี้ และอย่าให้เกมเต็มจอบังจนมิด เบราว์เซอร์จะหยุดวาดภาพ · ถ้าส่งเข้า OBS ด้วยลิงก์ บังได้'));
-  else if (desk.want) rows.push(el('p', { className: 'warn', textContent: '○ ตัวช่วยยังไม่เปิด' }), get('ดาวน์โหลดตัวช่วยมือ'), hint('ตัวช่วยบอกหน้าเว็บนี้ในเครื่องคุณว่ากดปุ่มไหนอยู่ ไม่บันทึก และพยายามหยุดเองในช่องรหัสผ่าน แต่บางโปรแกรมไม่บอก จึงควรซ่อนเองด้วย · แอนตี้ไวรัสอาจเตือน เพราะตัวช่วยอ่านปุ่มที่กดทั้งเครื่อง ถ้าไม่สบายใจไม่ต้องใช้ก็ได้'));
+  else if (desk.on) rows.push(el('p', { className: 'state good', textContent: `● เชื่อมแล้ว${padOut ? ' · เห็นจอยแล้ว' : ''}` }), el('p', { className: 'hint', id: 'handsSeen', textContent: seenText() }), hint('อย่าย่อหน้าต่างเว็บนี้ และอย่าให้เกมเต็มจอบังจนมิด เบราว์เซอร์จะหยุดวาดภาพ · ถ้าส่งเข้า OBS ด้วยลิงก์ บังได้'));
+  else if (desk.want && desk.blocked) rows.push(el('p', { className: 'warn', textContent: '✕ เบราว์เซอร์บล็อกอยู่: กดไอคอนหน้าที่อยู่เว็บ › การตั้งค่าเว็บไซต์ › อนุญาต “แอปในอุปกรณ์” หรือ “เครือข่ายในเครื่อง” แล้วรีเฟรช' }));
+  else if (desk.want) rows.push(el('p', { className: 'warn', textContent: '○ ยังไม่ขยับตอนอยู่แอปอื่น เพราะตัวช่วยยังไม่เปิด ทำ 3 ข้อนี้' }), get('ดาวน์โหลดตัวช่วยมือ'), hint('ตัวช่วยบอกหน้าเว็บนี้ในเครื่องคุณว่ากดปุ่มไหนอยู่ ไม่บันทึก และพยายามหยุดเองในช่องรหัสผ่าน แต่บางโปรแกรมไม่บอก จึงควรซ่อนเองด้วย · แอนตี้ไวรัสอาจเตือน เพราะตัวช่วยอ่านปุ่มที่กดทั้งเครื่อง ถ้าไม่สบายใจไม่ต้องใช้ก็ได้'));
   return rows;
 }
+// กลับมาจากแอปอื่นแล้วมือไม่ได้ขยับ: บอกว่าต้องเปิดอะไร
+let told = 0, left = 0;
+window.addEventListener('blur', () => { left = performance.now(); });
+window.addEventListener('focus', () => { const now = performance.now(); if (!left || now - left < 4000 || VT.obsPage || desk.on || !has() || app.tab !== 'live' || (told && now - told < 600000)) return; told = now; app.status(desk.ok ? 'มือไม่ขยับตอนอยู่แอปอื่น เพราะยังไม่ได้เปิดตัวช่วย ดูที่ แต่งตัว > ของตกแต่ง > มือ' : here ? 'มือขยับตอนอยู่แอปอื่นได้เฉพาะคอม Windows' : 'มือขยับตอนอยู่แอปอื่นได้เฉพาะที่เว็บหลัก', 8000); });
 let seen = ''; setInterval(() => { if (VT.obsPage || !has('pad')) return; const p = pads(), id = p ? p.id : ''; if (id !== seen) { seen = id; VT.props.render(); if (id) app.status('เจอจอยแล้ว มือจะขยับตามที่กด', 4000); } }, 1000);
 })();
