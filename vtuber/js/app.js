@@ -1023,7 +1023,7 @@ function step(now) {
   if (rig.trouble) { status(`ชิ้น "${rig.trouble}" ขยับไม่ได้ ชิ้นอื่นยังใช้ได้ตามปกติ ส่งข้อความนี้ให้คนแก้โปรแกรมได้เลย`, 12000); rig.trouble = ''; }
   showMood(!!(camOn || phoneOn));
   const v = model.settings.view;
-  const fit = VT.party?.fit || 1, scale = Math.min(cw / model.width, ch / model.height) * 0.94 * v.zoom * fit; // มีเพื่อนในห้อง: ย่อให้พอดีสองคน
+  const fit = VT.party?.fit || 1, scale = Math.min(cw / model.width, ch / model.height) * 0.94 * v.zoom * fit; // มีเพื่อนในห้อง: ย่อให้พอดีทุกคน
   view = { scale, x: (cw - model.width * scale) / 2 + (v.x * fit + (VT.party?.shift || 0)) * cw, y: (ch - model.height * scale) / 2 + v.y * fit * ch };
   renderer.draw(rig, view, highlight);
   for (const f of hooks.frame) f(now, dt);

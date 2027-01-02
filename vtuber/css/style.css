@@ -574,6 +574,7 @@ body.obs header, body.obs aside, body.obs #stage > :not(#view):not(#obsNote) { d
 #partyBox input[type=text], .party-sheet input[type=text] { width:100%; min-width:0; box-sizing:border-box; }
 #partyBox .state, .party-sheet .state { margin:0; font-size:13.5px; font-weight:600; color:#a8480f; } #partyBox .state.good { color:#2f7a4c; }
 #partyGroup > summary.live { color:#2f7a4c; }
+.party-friend { border:1px solid var(--line, #e3dfee); border-radius:12px; padding:0 12px; } .party-friend > summary { min-height:44px; display:flex; align-items:center; font-size:13.5px; font-weight:600; color:#2f7a4c; cursor:pointer; overflow-wrap:anywhere; } .party-friend > summary::after { content:'⌄'; margin-left:auto; padding-left:8px; } .party-friend[open] > summary::after { content:'⌃'; } .party-friend[open] { padding-bottom:12px; } .party-friend > * + * { margin-top:8px !important; }
 .party-qr svg { display:block; width:200px; height:200px; margin:0 auto; border-radius:12px; background:#fff; }
 .party-sheet { position:fixed; inset:0; z-index:58; background:rgba(23,21,31,.55); display:flex; align-items:center; justify-content:center; padding:18px; }
 .party-sheet[hidden] { display:none; }
