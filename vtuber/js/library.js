@@ -140,6 +140,7 @@ async function render() {
     ...(spare ? [el('button', { className: 'wide', textContent: `กู้คืนงานฉบับ ${new Date(spare.at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}`, onclick: () => restoreSpare(spare) })] : []),
     el('h3', { textContent: 'ไฟล์ของตัวเดียว' }),
     el('button', { className: 'wide', textContent: 'ส่งออกเฉพาะตัวที่เปิดอยู่ (.vtm)', onclick: () => app.exportFile() }),
+    VT.psdBox(),
     el('button', { className: 'wide', textContent: 'เปิดจากไฟล์ .vtm', onclick: () => { close(); document.querySelector('#projFile').click(); } }),
     el('button', { className: 'wide', textContent: 'ปิด', onclick: close })));
 }

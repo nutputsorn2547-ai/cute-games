@@ -166,7 +166,7 @@ VT.loadPSD = async function (buffer) {
       const blend = blendOf(node) || group;
       if (blend) layer.blend = blend;
       // ปาก/ตาหลับที่ซ่อนไว้ใน PSD ยังต้องใช้ตอนขยับ
-      if (nodeHidden && /^(mouth_|mp_|eye_)/.test(layer.part)) layer.visible = true;
+      if (nodeHidden && /^(mouth_|mp_|eye_|tongue_out)/.test(layer.part)) layer.visible = true;
       layers.push(layer);
     }
   };

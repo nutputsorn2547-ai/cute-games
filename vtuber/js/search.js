@@ -14,7 +14,7 @@ function build() {
   const seen = new Set();
   const put = (node, text, path, go, weight) => { if (text.length < 2 || text.length > 64) return; const id = `${path}|${text}`; if (seen.has(id)) return; seen.add(id); index.push({ node, text, path, go, weight, key: norm(text), full: norm(`${text} ${path}`) }); };
   for (const b of document.querySelectorAll('header .tools button')) if (b !== opener) put(b, clean(b.textContent) || b.title, 'แถบบน', null, 3);
-  for (const [text, run] of [['สำรองทุกตัวละครเป็นไฟล์', () => VT.library.open()], ['กู้คืนงานจากไฟล์สำรอง', () => VT.library.open()], ['ส่งออกไฟล์ตัวละคร (.vtm)', () => VT.library.open()], ['สีพื้นหลัง เขียว น้ำเงิน พื้นใส', () => ($('#bgOne').offsetParent ? $('#bgOne') : $('#dock')).classList.add('found')]]) index.push({ run, text, path: text.startsWith('สี') ? 'แถบใต้ตัวละคร' : 'เลือกตัวละคร', weight: 1, key: norm(text), full: norm(text) });
+  for (const [text, run] of [['สำรองทุกตัวละครเป็นไฟล์', () => VT.library.open()], ['กู้คืนงานจากไฟล์สำรอง', () => VT.library.open()], ['ส่งออกไฟล์ตัวละคร (.vtm)', () => VT.library.open()], ['เซฟเป็น PSD แยกเลเยอร์', () => VT.savePSD()], ['สีพื้นหลัง เขียว น้ำเงิน พื้นใส', () => ($('#bgOne').offsetParent ? $('#bgOne') : $('#dock')).classList.add('found')]]) index.push({ run, text, path: text.startsWith('สี') ? 'แถบใต้ตัวละคร' : 'เลือกตัวละคร', weight: 1, key: norm(text), full: norm(text) });
   for (const panel of document.querySelectorAll('aside .panel')) {
     const tab = panel.dataset.panel, tabName = clean($(`nav [data-tab="${tab}"] span`)?.textContent || '');
     for (const n of panel.querySelectorAll('h2, h3, summary, legend, .lead, button, label')) {
