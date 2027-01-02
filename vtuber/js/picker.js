@@ -19,7 +19,7 @@ VT.partsAt = (p, any) => { // any = เจอชิ้นเดียวก็�
     const at = VT.meshFind(it, p.x, p.y);
     if (!at) continue;
     const c = it.layer.canvas, x = clamp(Math.floor(at.u * c.width), 0, c.width - 1), y = clamp(Math.floor(at.v * c.height), 0, c.height - 1);
-    if (c.getContext('2d').getImageData(x, y, 1, 1).data[3] > 40) { out.push(it.layer); if (any) return out; }
+    if (c.getContext('2d').getImageData(x, y, 1, 1).data[3] > 40) { const l = it.source || it.layer; if (!out.includes(l)) out.push(l); if (any) return out; }
   }
   return out;
 };

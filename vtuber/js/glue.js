@@ -174,7 +174,7 @@ Object.assign(VT.Rig.prototype, {
     this.glueItems = new Map(); // ชิ้น → จุดที่อยู่ในรอยกาว
     this.glueHold = new Map(); // ชิ้น → แต่ละจุดยึดแน่นแค่ไหน
     for (const glue of model.settings.glues || []) {
-      const [a, b] = VT.glueLayers(model, glue).map((l) => l && this.items.find((it) => it.layer === l));
+      const [a, b] = VT.glueLayers(model, glue).map((l) => l && this.items.find((it) => it.layer === l || (it.source === l && !it.armOf)));
       if (!a || !b || a === b || !glue.dots.length) continue;
       // รอยเล็กกว่าช่อง mesh ต้องโดนครบทั้งช่อง ไม่งั้นยึดไม่อยู่
       const cell = Math.max(cellOf(a.mesh), cellOf(b.mesh));

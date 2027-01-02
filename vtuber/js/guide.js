@@ -4,7 +4,7 @@
 const VT = window.VT, app = VT.app, el = app.el, box = document.querySelector('#guide');
 const MUST = 'จำเป็น', GOOD = 'ควรมี', MAY = 'ถ้ามี';
 // ภาพขยับ: มีไฟล์ .anim.webp คู่กับภาพนิ่ง · คนที่ตั้งเครื่องให้ลดการเคลื่อนไหว หรือกดหยุด จะเห็นภาพนิ่ง
-const MOVES = new Set('accessory ahoge blush brow charm cloth_back coat collar_back cord deco ear ear_all ear_back ear_fluff ear_inner ear_rim eyewhite face face_item finger foot forearm full hair_back hair_front hair_side hand hat hat_back iris joint lash lash_lower lash_strand lt_candle lt_golden lt_magic lt_neon mouth_talk neck nose pr_headphones pr_mic pr_mustache pr_santa pr_scarf pr_sunglasses r_cat r_cat_open r_frown r_o r_open r_sad r_smile r_smirk r_wide ready_fang ready_flat ready_frown ready_shark sc_aurora sc_golden sc_sakura sc_sea shin shoulder skirt sleeve_back stage_item start_firefly start_mali tail tg_curl tg_roll tg_twist tg_u tg_uf tg_v tg_vf tg_wag thigh torso_lower torso_mid torso_upper tune_left tune_open tune_right tune_tilt tune_wink turn_ok u_layers u_live u_paint u_parts u_rig upperarm wing wing_flap'.split(' '));
+const MOVES = new Set('h_pad h_keys accessory ahoge blush brow charm cloth_back coat collar_back cord deco ear ear_all ear_back ear_fluff ear_inner ear_rim eyewhite face face_item finger foot forearm full hair_back hair_front hair_side hand hat hat_back iris joint lash lash_lower lash_strand lt_candle lt_golden lt_magic lt_neon mouth_talk neck nose pr_headphones pr_mic pr_mustache pr_santa pr_scarf pr_sunglasses r_cat r_cat_open r_frown r_o r_open r_sad r_smile r_smirk r_wide ready_fang ready_flat ready_frown ready_shark sc_aurora sc_golden sc_sakura sc_sea shin shoulder skirt sleeve_back stage_item start_firefly start_mali tail tg_curl tg_roll tg_twist tg_u tg_uf tg_v tg_vf tg_wag thigh torso_lower torso_mid torso_upper tune_left tune_open tune_right tune_tilt tune_wink turn_ok u_layers u_live u_paint u_parts u_rig upperarm wing wing_flap'.split(' '));
 const { keep } = VT.ui;
 let moving = keep.get('vtm-guide-move') ?? (matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1);
 const pic = (name) => `img/guide/${name}${moving && MOVES.has(name) ? '.anim' : ''}.webp`;
@@ -245,7 +245,7 @@ const PAGES = [
     shots([['u_paint', 'เลือกแปรง สี เลเยอร์ แล้ววาด']], 'cast'),
     h('5 ฟิสิก'), steps('ปรับความนุ่ม ความเด้ง และแรงแกว่งของผม หู หาง', 'สองชิ้นที่แยกออกจากกันตอนหัน ใช้ “กาว” ยึดไว้', 'แก้ทรงเฉพาะช่วง เช่น ตอนหลับตา ใช้ “ปรับทรงเอง”'),
     shots([['u_rig', 'กำหนดจุด แล้วกดทดลองแกว่ง']], 'cast'),
-    h('ขาส่าย หรือชิ้นไหนพลิ้วทั้งที่ไม่ควรพลิ้ว'), steps('แท็บ “5 ฟิสิก” กด “เส้นกระดูก”', 'เลือก ขา แขน หรือ แข็ง ไม่แกว่ง แล้วแตะชิ้นนั้นบนตัวละคร', 'ลากจุดให้ตรงสะโพก เข่า ข้อเท้า แล้วกด “คัดลอกไปอีกข้าง”', 'กด “ทดลองขยับ” ดูผล'), p('ขาสองข้างอยู่ในเลเยอร์เดียวกันก็ได้ โปรแกรมใส่ให้ข้างละเส้น ถุงเท้าหรือรองเท้าที่แยกเลเยอร์ แตะสองครั้งเพื่อเพิ่มเข้ากระดูกเดียวกัน'),
+    h('ขาส่าย หรือชิ้นไหนพลิ้วทั้งที่ไม่ควรพลิ้ว'), steps('แท็บ “5 ฟิสิก” กด “เส้นกระดูก”', 'เลือก ขา แขน หรือ แข็ง ไม่แกว่ง', 'กดเลือกว่าเลเยอร์ไหนคือขาหรือแขนให้ครบทั้งซ้ายและขวา แล้วกด “วางเส้นกระดูก”', 'ลากจุดให้ตรงข้อ เช่น สะโพก เข่า ข้อเท้า หรือ ไหล่ ศอก ข้อมือ', 'กด “ทดลองขยับ” ดูผล'), p('ขาสองข้างอยู่ในเลเยอร์เดียวกันก็ได้ โปรแกรมใส่ให้ข้างละเส้น แขนเสื้อที่อยู่เลเยอร์เดียวกับตัวเสื้อ ให้เลือกเสื้อด้วย โปรแกรมแยกแขนเสื้อให้เอง ตัวเสื้อจะไม่ถูกดึง ถุงเท้าหรือรองเท้าที่แยกเลเยอร์ แตะสองครั้งเพื่อเพิ่มเข้ากระดูกเดียวกัน'),
     h('6 ใช้งาน'), table(['หมวด', 'มีอะไร'], [['เล่น', 'กล้อง ไมค์ สีหน้า อีโมท ท่าแขน ลิ้น'], ['แต่งตัว', 'หมวก แว่น ของตกแต่ง และตู้เสื้อผ้า'], ['แสง ฉาก', 'แสงบนตัวละคร ฉากหลัง และรูปพื้นหลัง'], ['บันทึก', 'ถ่ายรูป อัดคลิป และส่งไป OBS'], ['ปรับ', 'คอและตัวโยก แรงหัน ปาก ตาดำ ปีก เมาส์ และความคมของภาพ']]), steps('เปิดกล้อง หรือสแกน QR เพื่อใช้มือถือเป็นกล้อง', 'มองตรงแล้วกด “ตั้งหน้าตรง”', 'ปรับปาก ตาดำ และอีโมทตามชอบ ดูหัวข้อ “ปรับการขยับ”', 'กด “เซฟตัวละคร” แล้วกด “โหมดสตรีม” ตอนไลฟ์'),
     shots([['u_live', 'กดสีหน้า แล้วเลือกแสงและฉาก']], 'cast'),
     h('เก็บงานและสลับตัวละคร'), list('“เซฟตัวละคร” เก็บไว้ในเบราว์เซอร์เครื่องนี้', '“เลือกตัวละคร” ใช้สลับตัว มีทั้งตัวเริ่มต้นและตัวที่เซฟเอง', 'ล้างข้อมูลเว็บแล้วงานหายหมด กด “สำรองทุกตัวละครเป็นไฟล์เดียว” ในหน้าเลือกตัวละครไว้เป็นประจำ', 'เปลี่ยนเครื่อง เปิดไฟล์สำรองด้วย “กู้คืนจากไฟล์สำรอง” ตัวที่มีอยู่แล้วจะไม่ถูกเขียนทับ'),
@@ -287,6 +287,9 @@ const PAGES = [
   ['props', 'ของตกแต่งสำเร็จรูป', () => [
     p('แท็บ “6 ใช้งาน” > แต่งตัว > “ของตกแต่ง” แตะเพื่อใส่ แตะอีกครั้งเพื่อถอด โปรแกรมวางให้ตรงหัว ตา ปาก และคอของตัวละครเอง'),
     shots([['pr_santa', 'หมวกคริสต์มาส'], ['pr_sunglasses', 'แว่นกันแดด'], ['pr_mustache', 'หนวดโค้ง'], ['pr_headphones', 'หูฟัง'], ['pr_scarf', 'ผ้าพันคอ'], ['pr_mic', 'ไมค์ตั้ง']]),
+    h('มือถือจอย และมือพิมพ์คีย์บอร์ด'),
+    shots([['h_pad', 'ขยับตามปุ่มและก้านบนจอยจริง'], ['h_keys', 'กดปุ่มไหน นิ้วนั้นขยับ']]),
+    list('อยู่ในหมวด “มือ ขยับตามปุ่ม” ปรับสีจอยหรือคีย์บอร์ด สีผิว สีเล็บ และความยาวเล็บได้', 'จอย: ต่อกับคอมแล้วกดปุ่มหนึ่งครั้งตอนอยู่ที่หน้านี้', 'คีย์บอร์ด: ขยับทันทีตอนพิมพ์ที่หน้านี้ ถ้าอยากให้ขยับตอนอยู่ในเกมด้วย เปิด “ขยับตามคีย์บอร์ดทั้งเครื่อง” (Windows)', 'ตอนพิมพ์รหัสผ่านให้ซ่อนมือก่อน คนดูอาจเดาแถวของปุ่มได้'),
     h('ปรับแต่ง'),
     list('เลือกที่ “ปรับของที่ใส่ …” แล้วปรับสี ขนาด ตำแหน่ง หมุน หรือกลับซ้าย–ขวา', 'โดนผมบังหรือบังผม กด “ไว้หน้าขึ้น” หรือ “ไว้หลังลง”', 'อยากลากด้วยมือ กด “ลากจัดบนภาพ”'),
     h('ใช้รูปของคุณเอง'),

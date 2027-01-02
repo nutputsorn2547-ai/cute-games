@@ -52,7 +52,8 @@ const PROPS = [
   { id: 'tree', name: 'ต้นคริสต์มาส', at: 'side', c: '#3f9a63', box: [-130, -420, 130, 30], draw: (c) => { const ball = (x, y, a) => O(x, y, 11, 11, a, 3) + O(x - 3, y - 4, 3, 2.5, '#fff', 0); return [P('M-16 -30H16V4H-16Z', '#8a5a34') + P('M-42 0H42L32 26H-32Z', '#d8364a') + P('M0 -250L118 -40Q90 -22 62 -38Q30 -18 0 -36Q-30 -18 -62 -38Q-90 -22 -118 -40Z', dk(c, 0.12)) + P('M0 -320L94 -140Q66 -122 46 -138Q22 -120 0 -136Q-22 -120 -46 -138Q-66 -122 -94 -140Z', c) + P('M0 -392L68 -236Q48 -222 32 -234Q16 -220 0 -232Q-16 -220 -32 -234Q-48 -222 -68 -236Z', lt(c, 0.12)) + S('M-44 -262Q0 -240 48 -268M-62 -166Q0 -140 66 -172M-84 -68Q0 -40 90 -74', '#ffe08a', 5) + ball(-22, -284, '#ff6f7d') + ball(30, -212, '#5cc4e8') + ball(-42, -196, '#ffc83d') + ball(14, -152, '#ff6f7d') + ball(-70, -104, '#5cc4e8') + ball(60, -100, '#ffc83d') + ball(-10, -76, '#ff6f7d') + P(star(0, -392, 28), '#ffd84d')]; } },
   { id: 'balloons', name: 'ลูกโป่ง', at: 'side', c: '#ff7f9f', box: [-110, -420, 110, 10], draw: (c) => { const b = (x, y, a) => P(`M${x} ${y + 54}C${x - 54} ${y + 24} ${x - 46} ${y - 52} ${x} ${y - 52}C${x + 46} ${y - 52} ${x + 54} ${y + 24} ${x} ${y + 54}Z`, a) + P(`M${x - 7} ${y + 62}L${x} ${y + 52}L${x + 7} ${y + 62}Z`, a, 3) + S(`M${x - 24} ${y - 12}Q${x - 22} ${y - 32} ${x - 8} ${y - 38}`, '#fff', 7, 'opacity=".75"'); return [S('M-50 -254Q-24 -120 0 0M46 -230Q20 -110 0 0M0 -300Q6 -140 0 0', '#8c8296', 3) + b(0, -362, '#8ec9ff') + b(-50, -316, c) + b(46, -292, '#ffd166')]; } },
 ];
-const TABS = [['cap', 'หัว', ['cap']], ['face', 'หน้า', ['eyes', 'mouth', 'nose']], ['neck', 'คอ', ['neck']], ['stage', 'ตั้งหน้าฉาก', ['stage', 'desk', 'side']]];
+PROPS.push({ id: 'hands-pad', name: 'มือถือจอยเกม', at: 'hands', c: '#4b4f63', hands: 'pad' }, { id: 'hands-keys', name: 'มือพิมพ์คีย์บอร์ด', at: 'hands', c: '#3d4054', hands: 'keys' });
+const TABS = [['cap', 'หัว', ['cap']], ['face', 'หน้า', ['eyes', 'mouth', 'nose']], ['neck', 'คอ', ['neck']], ['stage', 'ตั้งหน้าฉาก', ['stage', 'desk', 'side']], ['hands', 'มือ ขยับตามปุ่ม', ['hands']]];
 const WHERE = [['hat', 'บนหัว'], ['face_item', 'บนหน้า'], ['deco', 'ติดเสื้อผ้า / ตัว'], ['charm', 'ห้อยแกว่ง'], ['stage_item', 'ตั้งหน้าฉาก'], ['behind', 'ข้างหลังตัว']];
 const propOf = (id) => PROPS.find((p) => p.id === id);
 const boxOf = (p, L) => (typeof p.box === 'function' ? p.box(L) : p.box);
@@ -110,7 +111,7 @@ async function build(p, c, flip) {
   }
   return out;
 }
-const PART = { cap: 'hat', eyes: 'face_item', mouth: 'face_item', nose: 'face_item', neck: 'deco', stage: 'stage_item', desk: 'stage_item', side: 'stage_item' };
+const PART = { cap: 'hat', eyes: 'face_item', mouth: 'face_item', nose: 'face_item', neck: 'deco', stage: 'stage_item', desk: 'stage_item', side: 'stage_item', hands: 'stage_item' };
 let sel = null, tab = 'cap', busy = false, attach = 'hat', cut = true;
 const items = () => (app.model?.settings.wear?.items || []).filter((i) => i.kind === 'item');
 const find = (id) => items().find((i) => i.id === id);
@@ -120,7 +121,7 @@ async function add(p) {
   if (had) { VT.wardrobe.wear(had); sel = VT.wardrobe.worn(had) ? had.id : null; return render(); }
   if (busy) return; busy = true;
   try {
-    const list = await build(p, p.c, false), W = VT.wardrobe;
+    const list = p.hands ? [VT.hands.make(p.hands, p.name)] : await build(p, p.c, false), W = VT.wardrobe;
     list.forEach((l, i) => { l.part = i && p.hang ? 'charm' : PART[p.at]; if (i) l.name += ' (ห้อย)'; });
     const at = slot(p.id === 'beard' ? 'beard' : p.at === 'side' ? 'behind' : PART[p.at]);
     app.model.layers.splice(at, 0, ...list);
@@ -196,20 +197,21 @@ function editor(it) {
   };
   const shift = (way) => { const L = app.model.layers, i = L.indexOf(way > 0 ? mine.at(-1) : mine[0]), j = i + way; if (j < 0 || j >= L.length) return; const [o] = L.splice(j, 1); L.splice(way > 0 ? L.indexOf(mine[0]) : L.indexOf(mine.at(-1)) + 1, 0, o); app.rebuild(); app.renderLists(); app.changed(); };
   const edge = (front) => { app.model.layers = app.model.layers.filter((l) => !mine.includes(l)); if (front) app.model.layers.push(...mine); else app.model.layers.unshift(...mine); app.rebuild(); app.renderLists(); app.changed(); };
-  const ink = it.prop && el('input', { type: 'color', value: it.prop.c, oninput: () => redraw(it, { c: ink.value }) });
+  const hands = mine[0].hands, ink = it.prop && !hands && el('input', { type: 'color', value: it.prop.c, oninput: () => redraw(it, { c: ink.value }) });
   const part = mine[0].part, where = el('select', {}, ...WHERE.filter(([k]) => k !== 'behind').map(([k, t]) => el('option', { value: k, textContent: t }))); where.value = WHERE.some(([k]) => k === part) ? part : '';
   where.setAttribute('aria-label', 'ขยับตาม'); where.onchange = () => { app.assignMany([mine[0]], where.value); render(); };
   return el('fieldset', { className: 'propedit' }, el('strong', { textContent: it.name }),
     range('ขนาด', 1, 0.3, 2.5, 0.01, (s) => move({ s })), range('เลื่อน ↔', 0, -2.5, 2.5, 0.01, (x) => move({ x })), range('เลื่อน ↕', 0, -2.5, 2.5, 0.01, (y) => move({ y })), range('หมุน', 0, -180, 180, 1, (r) => move({ r })),
+    ...(hands ? VT.hands.controls(mine[0]) : []),
     ...(ink ? [el('label', { className: 'tone' }, ink, el('span', { textContent: 'สี' }))] : []),
     el('label', { className: 'slider' }, el('span', { textContent: 'ขยับตาม' }), where),
     el('div', { className: 'row' }, btn('ไว้หน้าขึ้น', () => shift(1), ''), btn('ไว้หลังลง', () => shift(-1), '')),
     el('div', { className: 'row' }, btn('หน้าสุด', () => edge(true), ''), btn('หลังสุด', () => edge(false), '')),
-    el('div', { className: 'row' }, ...(it.prop ? [btn('กลับซ้าย–ขวา', () => redraw(it, { flip: !it.prop.flip }), '')] : []), btn('ลากจัดบนภาพ', () => { document.querySelector('#tabs [data-tab=layers]').click(); VT.transform.select(mine[0].id); }, '')),
+    el('div', { className: 'row' }, ...(it.prop ? [btn('กลับซ้าย–ขวา', () => (hands ? VT.hands.flip(mine[0]) : redraw(it, { flip: !it.prop.flip })), '')] : []), btn('ลากจัดบนภาพ', () => { document.querySelector('#tabs [data-tab=layers]').click(); VT.transform.select(mine[0].id); }, '')),
     el('div', { className: 'row' }, btn('ลบทิ้ง', () => { const W = app.model.settings.wear; W.items = W.items.filter((x) => x !== it); W.on.item = (W.on.item || []).filter((x) => x !== it.id); app.model.layers = app.model.layers.filter((l) => !mine.includes(l)); sel = null; done(); }, ''), btn('เสร็จ', () => { sel = null; render(); }, 'primary')));
 }
 const thumbs = new Map();
-const thumb = (p) => { if (!thumbs.has(p.id)) { const b = boxOf(p, p.id === 'desk' ? 190 : 300), s = Math.max(b[2] - b[0], b[3] - b[1]) * 1.06, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; thumbs.set(p.id, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(p.draw(p.c, p.id === 'desk' ? 190 : 300).join(''), [cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2], 120, 120))); } return thumbs.get(p.id); };
+const thumb = (p) => { if (p.hands) { if (!VT.hands) return ''; if (!thumbs.has(p.id)) thumbs.set(p.id, VT.hands.thumb(p.hands)); return thumbs.get(p.id); } if (!thumbs.has(p.id)) { const b = boxOf(p, p.id === 'desk' ? 190 : 300), s = Math.max(b[2] - b[0], b[3] - b[1]) * 1.06, cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2; thumbs.set(p.id, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(p.draw(p.c, p.id === 'desk' ? 190 : 300).join(''), [cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2], 120, 120))); } return thumbs.get(p.id); };
 function render() {
   if (!app.model || VT.obsPage) return;
   const worn = (i) => VT.wardrobe.worn(i), kinds = TABS.find((t) => t[0] === tab)[2], all = items(), it = find(sel);

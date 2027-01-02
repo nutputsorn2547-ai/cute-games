@@ -392,6 +392,7 @@ VT.Rig = class {
       if (def.bone === 'finger') item.pivot = VT.layerPoint(layer, bandCentre(layer, 0, 0.2), 0.12);
       return item;
     });
+    this.prepareHands?.();
     this.prepareRods?.();
     this.joinEars();
     for (const it of this.items) if (VT.isHang(it.layer.part)) this.hangOn(it); else if (it.layer.part === 'deco') this.stickOn(it);
@@ -1288,6 +1289,7 @@ VT.Rig = class {
     this.dt = dt;
     this.stepPhysics(dt, p);
     this.stepBounce(dt, p);
+    this.stepHands?.(dt);
     this.stepSway(dt, felt);
     this.stepFlick(dt, p);
     this.stepPuff(dt, p);
@@ -1343,7 +1345,7 @@ VT.Rig = class {
       if (def.group === 'mouth' && part !== 'tongue_out') this.placeMouth(item, mouth);
       if (def.group === 'eye') this.deformEye(item, p);
       if (part === 'brow') this.deformBrow(item, p);
-      if (item.bones && !item.rod) this.bend(item, P);
+      if (item.bones && (!item.rod || item.rodMixed)) this.bend(item, P);
       if (part === 'ear_fluff') {
         // ขนปุย: ปลายขนไหวตามหลังหูนิดหน่อย
         const c = this.chains[(item.lead || item).layer.id], push = clamp((c.v[0] || 0) * 0.02 + Math.sin(this.time * 2.3 + (item.side === 'L' ? 0 : 1)) * s.wind * 0.06, -0.12, 0.12) * (mesh.y1 - mesh.y0);
@@ -1380,7 +1382,7 @@ VT.Rig = class {
         for (let i = 1; i < P.length; i += 2) P[i] += jawDrop * clamp((P[i] - jawTop) / (H.ry * 0.6), 0, 1);
       }
       if (item.stick) item.turn = 0; // ตั้งใหม่ใน followHost
-      if (item.rodBind && item.alpha > 0) { this.bendRod(item); continue; }
+      if (item.rodBind && !item.rodMixed && item.alpha > 0) { this.bendRod(item); continue; }
       if (item.still && def.group === 'static' && item.rod[0].pts[0].y > H.neckY) { const r = item.rod[0].pts[0]; if (this.full) apply(bones.get(r.y > this.pelvis.y ? 'hips' : 'chest'), P); else { const q = trunk(r); for (let i = 0; i < P.length; i += 2) { P[i] += q.x - r.x; P[i + 1] += q.y - r.y; } } continue; }
       if (def.group === 'static' || item.alpha <= 0) continue;
 
@@ -1426,7 +1428,7 @@ VT.Rig = class {
         }
         apply(bones.head, P);
       } else if (def.group === 'limb') {
-        let m = bones.get(def.bone === 'finger' ? 'hand' : def.bone, item.side);
+        let m = bones.get(item.rodMixed && /^(shoulder|upperarm|forearm|hand|finger)$/.test(def.bone) ? 'chest' : def.bone === 'finger' ? 'hand' : def.bone, item.side);
         if (def.bone === 'finger') {
           const curl = clamp(item.side === 'L' ? p.curlL : p.curlR, 0, 1), c = item.pivot;
           for (let i = 1; i < P.length; i += 2) P[i] = c.y + (P[i] - c.y) * (1 - curl * 0.55);
@@ -1447,6 +1449,7 @@ VT.Rig = class {
           P[i + 1] = y + moveY - breath * H.r * 0.012 * clamp((bottom - y) / Math.max(1, this.body.h), 0, 1);
         }
       }
+      if (item.rodBind && item.rodMixed) this.bendRod(item);
       // ปกหลังคออยู่ลึกกว่าคอ: ขอบบนเลื่อนสวนทางที่หันนิดหน่อย ส่วนฐานติดเสื้อ
       if (part === 'collar_back') {
         const h = Math.max(1, mesh.y1 - mesh.y0), B = mesh.base;

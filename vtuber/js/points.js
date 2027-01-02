@@ -110,7 +110,7 @@ function render() {
 let shapeId = null, shapeKey = 'closed';
 const KEYS = VT.SHAPE_KEYS;
 const shapeLayer = () => app.model.layers.find((l) => l.id === shapeId);
-const shapeItem = () => app.rig.items.find((it) => it.layer === shapeLayer());
+const shapeItem = () => app.rig.items.find((it) => it.layer === shapeLayer() || (it.source && it.source === shapeLayer() && !it.armOf));
 const groupOf = (l) => { const g = l && VT.PARTS[l.part].group; return g === 'eye' ? 'ตา' : g === 'mouth' ? 'ปาก' : l?.part === 'brow' ? 'คิ้วและอารมณ์' : 'หันหัว'; };
 const defaultKey = (l) => ({ ตา: 'closed', ปาก: 'open', คิ้วและอารมณ์: 'brow_up' })[groupOf(l)] || 'right';
 let draft = null; // จุดที่ระบบวางให้ ยังไม่บันทึกจนกว่าจะลาก

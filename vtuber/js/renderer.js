@@ -404,10 +404,10 @@ c.rgb=mix(c.rgb, under.rgb*c.a, smoothstep(0.35,0.65,w.y)*under.a); c.rgb=min(c.
       if (plan?.skip.has(item)) continue;
       if (browsDue && layer.part === 'hat' && layer.visible) { brows(); browsDue = false; } // คิ้วทะลุผมได้ แต่ไม่ทะลุหมวก
       // highlight เป็นรหัสเลเยอร์เดียว หรือตาราง { รหัส: { tint, glow, alpha }, rest }
-      const mark = highlight && typeof highlight === 'object' ? highlight[layer.id] || highlight.rest : null;
+      const mark = highlight && typeof highlight === 'object' ? highlight[layer.id] || highlight[layer.from] || highlight.rest : null;
       const alpha = item.alpha * layer.opacity * (mark ? mark.alpha : 1);
       if (!layer.visible || alpha <= 0.001) continue;
-      const glow = mark ? mark.glow : highlight === layer.id ? 0.55 : 0;
+      const glow = mark ? mark.glow : (highlight === layer.id || (layer.from && highlight === layer.from)) ? 0.55 : 0;
       this.tint = mark ? mark.tint : [0.45, 0.35, 1];
       const clip = layer.clip || (rig.rawMouth ? null : item.clipTo);
       const base = clip ? byId.get(clip) : null;
