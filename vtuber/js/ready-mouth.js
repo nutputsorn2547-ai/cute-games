@@ -98,6 +98,7 @@ function paint(L, c) {
     // ลิ้น
     const top = L.lower(0) - Math.min(0.32, room * 0.42), rx = Math.min(0.5, L.w * 0.78), sx = L.look[0] * 0.6;
     g.fillStyle = c.tongue;
+    if (!c.noTongue) {
     g.beginPath();
     g.moveTo(sx - rx, top + 0.34);
     g.bezierCurveTo(sx - rx, top + 0.02, sx - rx * 0.45, top - 0.07, sx, top + 0.015);
@@ -105,6 +106,7 @@ function paint(L, c) {
     g.lineTo(sx + rx, top + 1); g.lineTo(sx - rx, top + 1); g.closePath(); g.fill();
     g.strokeStyle = shade(c.tongue, 0.8); g.lineWidth = 0.028; g.lineCap = 'round';
     g.beginPath(); g.moveTo(sx, top + 0.06); g.quadraticCurveTo(sx + 0.01, top + 0.14, sx, top + 0.22); g.stroke();
+    }
     // ฟันเกาะตามขอบปาก แต่โค้งน้อยกว่าขอบเล็กน้อย
     const follow = (edge, n, cat = L.cat) => (x) => { const t = clamp(x / L.w, -1, 1), a = lerp(edge(0), edge(L.gap), cat * 0.55), y = edge(t * 0.96); return lerp(a, y, n * (1 - 0.8 * cat)) + L.look[1] * 0.4; };
     g.translate(L.look[0], 0);
@@ -159,7 +161,7 @@ Object.assign(proto, {
     was.pose.call(this, p);
     const item = this.readyItem;
     if (!item) return;
-    const s = this.model.settings, c = VT.readyOf(s), M = this.mouthSet, R = this.head.r;
+    const s = this.model.settings, c = { ...VT.readyOf(s), noTongue: VT.tongueUse(s) === 'none' }, M = this.mouthSet, R = this.head.r;
     const all = this.mouthAt('all') || { x: 0, y: 0, w: 1, h: 1, d: 1, r: 0 }, T = this.mouthTilt;
     const open = clamp((p.mouthOpen - 0.03) / 0.97, 0, 1), o = smooth(p.mouthO) * clamp(p.mouthOpen / 0.12, 0, 1), grin = clamp(p.grin || 0, 0, 1);
     const form = clamp(p.mouthForm * s.mouthBend, -1, 1);
@@ -183,7 +185,7 @@ Object.assign(proto, {
     for (let i = -12; i <= 12; i++) { const t = i / 12; y0 = Math.min(y0, upper(t)); y1 = Math.max(y1, lower(t)); }
     const pad = 0.06 * c.thick + 0.02, hw = w + pad, hh = (y1 - y0) / 2 + pad, mid = [0, (y0 + y1) / 2], frame = LADDER.find((f) => f >= Math.max(hw, hh)) || Math.max(hw, hh);
     const L = (this.ready = { w, upper, lower, cat, gap, look, mid, frame, hw, hh, ox, oy, r: all.r });
-    const key = [w, corner, top, bot, ...k.slice(4), T, deep, gap, loose, flat, ...look].map((v) => v.toFixed(3)).join() + [c.teeth, c.tongue, c.inside, c.line, c.white, c.thick, c.low];
+    const key = [w, corner, top, bot, ...k.slice(4), T, deep, gap, loose, flat, ...look].map((v) => v.toFixed(3)).join() + [c.teeth, c.tongue, c.inside, c.line, c.white, c.thick, c.low, c.noTongue];
     if (key !== drawn) { drawn = key; paint(L, c); item.layer.version = canvas.turn = (canvas.turn || 0) + 1; }
   },
 

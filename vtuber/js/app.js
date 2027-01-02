@@ -979,6 +979,7 @@ function targetParams(now, dt) {
   if (manual.tongue) Object.assign(t, { tongue: 1, tongueX: tip.x, tongueWag: tip.wag, tongueRoll: tip.roll, tongueCurl: tip.curl, tongueTwist: tip.twist });
   if (VT.emotes) rig.shown = VT.emotes.apply(t);
   VT.handTokens?.(rig.shown ||= new Set());
+  if (VT.tongueUse(model.settings) !== 'all') t.tongue = 0; // ผู้ใช้เลือกไม่ใช้ลิ้น
   if (t.tongue > 0.02) { t.mouthOpen = Math.max(t.mouthOpen, tip.open * Math.min(1, t.tongue * 1.5)); t.grin = 0; t.mouthO *= 0.3; }
   if (look && now > look.until) look = null;
   if (look) {

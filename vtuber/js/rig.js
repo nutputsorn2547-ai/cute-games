@@ -1328,7 +1328,7 @@ VT.Rig = class {
 
       if (part === 'tongue_out') this.shapeTongue(item, mouth);
       else if (part === 'fang') this.shapeFang(item, mouth, p);
-      else if (part.startsWith('mp_')) this.shapeMouthPart(item);
+      else if (part.startsWith('mp_')) { this.shapeMouthPart(item); if (part === 'mp_tongue' && !this.rawMouth && VT.tongueUse(s) === 'none') item.alpha = 0; }
       else if (def.group === 'mouth') {
         item.alpha = part === mouth ? 1 : 0;
         const cx = (mesh.x0 + mesh.x1) / 2;

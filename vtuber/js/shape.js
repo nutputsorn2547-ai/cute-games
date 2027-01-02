@@ -48,6 +48,7 @@ function pin(m, u, v) {
   const c = Math.min(Math.floor(fu), m.cols - 1), r = Math.min(Math.floor(fv), m.rows - 1), x = fu - c, y = fv - r, i = r * (m.cols + 1) + c;
   return [[i, (1 - x) * (1 - y)], [i + 1, x * (1 - y)], [i + m.cols + 1, (1 - x) * y], [i + m.cols + 2, x * y]];
 }
+VT.meshPin = pin;
 VT.meshAt = (item, u, v) => pin(item.mesh, u, v).reduce((s, [k, w]) => ({ x: s.x + item.mesh.pos[k * 2] * w, y: s.y + item.mesh.pos[k * 2 + 1] * w }), { x: 0, y: 0 });
 // จุดบนจอ → u,v ของชิ้นที่ดัดอยู่
 VT.meshFind = function (item, x, y) {
@@ -101,6 +102,7 @@ function spread(points, axis) {
     return points.map((_, j) => b.reduce((s, v, i) => s + v * A[i][N + j], A[n][N + j]));
   };
 }
+VT.spreadPoints = spread;
 const place = (layer, pts) => pts.map((p) => VT.layerPoint(layer, p.u, p.v));
 // ระยะขยับ ณ ตำแหน่ง u,v จากจุดที่มีอยู่ (ใช้ตอนเพิ่มจุดใหม่ ทรงจะได้ไม่กระโดด)
 VT.shapeAt = function (layer, shape, u, v) {
@@ -119,6 +121,7 @@ VT.shapeFamily = (rig, item) => {
 Object.assign(VT.Rig.prototype, {
   prepareShapes() {
     this.shaped = [];
+    this.shapeRev = (this.shapeRev || 0) + 1;
     const add = (item, key, from, shape) => {
       const B = item.mesh.base, weigh = spread(place(from, shape.pts), shape.axis), n = shape.pts.length, table = new Float32Array((B.length / 2) * n);
       for (let i = 0; i < B.length / 2; i++) table.set(weigh({ x: B[i * 2], y: B[i * 2 + 1] }), i * n);
@@ -130,10 +133,15 @@ Object.assign(VT.Rig.prototype, {
       add(it, key, it.layer, shape);
       if (shape.follow) for (const o of VT.shapeFamily(this, it)) if (!o.layer.shapes?.[key] && !this.shaped.some((s) => s.item === o && s.key === key)) add(o, key, it.layer, shape);
     }
+    VT.addCages(this, (item, key, shape, cage) => {
+      const B = item.mesh.base, weigh = spread(shape.pts, null), n = shape.pts.length, table = new Float32Array((B.length / 2) * n);
+      for (let i = 0; i < B.length / 2; i++) table.set(weigh({ x: B[i * 2], y: B[i * 2 + 1] }), i * n);
+      this.shaped.push({ item, key, pts: shape.pts, table, cage });
+    });
     // ถ้ามีช่วงครึ่งทาง ช่วงเต็มจะเริ่มมีผลหลังผ่านครึ่งทางไปแล้ว
     for (const s of this.shaped) {
       const half = Object.keys(VT.SHAPE_KEYS).find((k) => VT.SHAPE_KEYS[k].half === s.key);
-      s.after = !!half && this.shaped.some((o) => o.item === s.item && o.key === half);
+      s.after = !!half && this.shaped.some((o) => o.item === s.item && o.cage === s.cage && o.key === half);
     }
   },
   // turn = มุมที่ชิ้นนั้นหมุนอยู่ เพื่อให้ทรงที่ปรับหมุนตามหัว/แขน
@@ -155,6 +163,7 @@ Object.assign(VT.Rig.prototype, {
         P[i * 2 + 1] += x * q + y * c;
       }
     }
+    VT.cageWatch?.(this); // ก่อนกาวดึง จุดจะได้อยู่ใต้นิ้วพอดี
   },
 });
 })();

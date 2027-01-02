@@ -6,6 +6,8 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 VT.TONGUE = { len: 1, width: 1, thick: 1, color: '', speed: 1, open: 0.5, x: 0, wag: 0.35, roll: 0, curl: 0, twist: 0, shape: 'U', fork: false, split: 0.5 };
+// use: 'all' ใช้ครบ · 'in' ไม่แลบ แต่มีลิ้นในปาก · 'none' ไม่มีลิ้นเลย
+VT.tongueUse = (s) => (['in', 'none'].includes(s?.tongue?.use) ? s.tongue.use : 'all');
 VT.tongueOf = (s) => ({ ...VT.TONGUE, ...s.tongue });
 const COLS = 18, ROWS = 26, BONES = 7, SUN = [-0.33, -0.5, 0.8], HALF = [-0.18, -0.3, 0.937];
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };

@@ -3,7 +3,7 @@
 (() => {
 const VT = window.VT, INK = '#3a2430', clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
 const mix = (hex, to, t) => { const p = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }, a = p(hex), b = p(to); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join()})`; };
-const BOX = { pad: [-226, -130, 226, 92], keys: [-212, -120, 212, 97] };
+const BOX = { pad: [-226, -130, 226, 92], keys: [-212, -116, 212, 130] };
 VT.HANDS = { pad: '#4b4f63', keys: '#3d4054', skin: '#ffe0d0', nail: '#ff6f9f', long: 0.45 };
 const V = (x, y) => ({ x, y });
 
@@ -81,27 +81,68 @@ function pad(g, o, st) {
   g.restore();
 }
 
-/* ---------- คีย์บอร์ด ---------- */
-const ROW = [66, 50, 34, 19, 4]; // แถวเลข … แถวเว้นวรรค (แถวเลขอยู่ใกล้คนดู)
-function keys(g, o, st) {
-  const c = tones(o), body = o.color, dark = mix(body, '#15101f', 0.45), cap = mix(body, '#ffffff', 0.3), L = o.long;
-  shape(g, 'M-166 -10Q-168 -16 -160 -17H160Q168 -16 166 -10L190 74Q192 82 182 82H-182Q-192 82 -190 74Z', body, INK, 3.5); shape(g, 'M-190 74Q-192 82 -182 82H182Q192 82 190 74L191 84Q190 92 180 92H-180Q-190 92 -191 84Z', dark, INK);
-  for (let r = 0; r < 5; r++) {
-    const y = ROW[r], w = lerp(158, 178, (y - 4) / 62), h = 12.5, n = [13, 13, 12, 11, 0][r], list = n ? Array.from({ length: n }, (_, i) => [-w + (2 * w * i) / n, (2 * w) / n]) : [[-w, 40], [-w + 42, 34], [-70, 140], [w - 76, 34], [w - 40, 40]];
-    for (const [x, kw] of list) { g.beginPath(); g.roundRect(x + 1.5, y - h / 2, kw - 3, h, 3.5); g.fillStyle = dark; g.fill(); g.beginPath(); g.roundRect(x + 2.5, y - h / 2 - 1.5, kw - 5, h - 2, 3); g.fillStyle = cap; g.fill(); }
+/* ---------- คีย์บอร์ดไทย-อังกฤษ (เกษมณี) ---------- */
+// ปุ่มทั้งหมดเรียงเป็นแถว: [รหัสปุ่ม, อังกฤษ, ไทย, ไทยกดชิฟต์, กว้าง, นิ้ว]  นิ้ว 0 ก้อยซ้าย … 4 โป้งซ้าย 5 โป้งขวา … 9 ก้อยขวา
+const LAYOUT = [
+  [5, [['Escape', 'esc', '', '', 1, 0], ...[0, 1, 2, 3, 3, 6, 6, 7, 8, 9, 9, 9].map((f, i) => [`F${i + 1}`, `F${i + 1}`, '', '', 1, f]), ['Delete', 'del', '', '', 1, 9]]],
+  [0, [['Backquote', '`', '_', '%', 1, 0], ['Digit1', '1', 'ๅ', '+', 1, 0], ['Digit2', '2', '/', '๑', 1, 1], ['Digit3', '3', '-', '๒', 1, 2], ['Digit4', '4', 'ภ', '๓', 1, 3], ['Digit5', '5', 'ถ', '๔', 1, 3], ['Digit6', '6', 'ุ', 'ู', 1, 6], ['Digit7', '7', 'ึ', '฿', 1, 6], ['Digit8', '8', 'ค', '๕', 1, 7], ['Digit9', '9', 'ต', '๖', 1, 8], ['Digit0', '0', 'จ', '๗', 1, 9], ['Minus', '-', 'ข', '๘', 1, 9], ['Equal', '=', 'ช', '๙', 1, 9], ['Backspace', '←', '', '', 2, 9]]],
+  [1, [['Tab', 'tab', '', '', 1.5, 0], ['KeyQ', 'Q', 'ๆ', '๐', 1, 0], ['KeyW', 'W', 'ไ', '"', 1, 1], ['KeyE', 'E', 'ำ', 'ฎ', 1, 2], ['KeyR', 'R', 'พ', 'ฑ', 1, 3], ['KeyT', 'T', 'ะ', 'ธ', 1, 3], ['KeyY', 'Y', 'ั', 'ํ', 1, 6], ['KeyU', 'U', 'ี', '๊', 1, 6], ['KeyI', 'I', 'ร', 'ณ', 1, 7], ['KeyO', 'O', 'น', 'ฯ', 1, 8], ['KeyP', 'P', 'ย', 'ญ', 1, 9], ['BracketLeft', '[', 'บ', 'ฐ', 1, 9], ['BracketRight', ']', 'ล', ',', 1, 9], ['Backslash', '\\', 'ฃ', 'ฅ', 1.5, 9]]],
+  [2, [['CapsLock', 'caps', '', '', 1.75, 0], ['KeyA', 'A', 'ฟ', 'ฤ', 1, 0], ['KeyS', 'S', 'ห', 'ฆ', 1, 1], ['KeyD', 'D', 'ก', 'ฏ', 1, 2], ['KeyF', 'F', 'ด', 'โ', 1, 3], ['KeyG', 'G', 'เ', 'ฌ', 1, 3], ['KeyH', 'H', '้', '็', 1, 6], ['KeyJ', 'J', '่', '๋', 1, 6], ['KeyK', 'K', 'า', 'ษ', 1, 7], ['KeyL', 'L', 'ส', 'ศ', 1, 8], ['Semicolon', ';', 'ว', 'ซ', 1, 9], ['Quote', "'", 'ง', '.', 1, 9], ['Enter', 'enter', '', '', 2.25, 9]]],
+  [3, [['ShiftLeft', 'shift', '', '', 2.25, 0], ['KeyZ', 'Z', 'ผ', '(', 1, 0], ['KeyX', 'X', 'ป', ')', 1, 1], ['KeyC', 'C', 'แ', 'ฉ', 1, 2], ['KeyV', 'V', 'อ', 'ฮ', 1, 3], ['KeyB', 'B', 'ิ', 'ฺ', 1, 3], ['KeyN', 'N', 'ื', '์', 1, 6], ['KeyM', 'M', 'ท', '?', 1, 6], ['Comma', ',', 'ม', 'ฒ', 1, 7], ['Period', '.', 'ใ', 'ฬ', 1, 8], ['Slash', '/', 'ฝ', 'ฦ', 1, 9], ['ShiftRight', 'shift', '', '', 1.75, 9], ['ArrowUp', '↑', '', '', 1, 7]]],
+  [4, [['ControlLeft', 'ctrl', '', '', 1.25, 0], ['MetaLeft', 'win', '', '', 1.25, 4], ['AltLeft', 'alt', '', '', 1.25, 4], ['Space', '', '', '', 6.25, 5], ['AltRight', 'alt', '', '', 1, 5], ['ControlRight', 'ctrl', '', '', 1, 9], ['ArrowLeft', '←', '', '', 1, 6], ['ArrowDown', '↓', '', '', 1, 7], ['ArrowRight', '→', '', '', 1, 8]]],
+];
+const ROW = [84, 64.5, 45, 25.5, 6, 100], TALL = [18.5, 18.5, 18.5, 18.5, 18.5, 11.5]; // แถวเลข … แถวเว้นวรรค แถว F (แถวไกลตัวละครอยู่ใกล้คนดู)
+const half = (y) => lerp(160, 183, (y - 6) / 94), FONT = '"IBM Plex Sans Thai Looped", "Leelawadee UI", "Noto Sans Thai", Thonburi, sans-serif';
+// ตำแหน่งบนภาพ: มือซ้ายของตัวละครอยู่ขวา แป้นจึงกลับซ้าย-ขวาเหมือนมองจากอีกฝั่งโต๊ะ
+const KEYS = (VT.KEYS = LAYOUT.flatMap(([r, list]) => { const all = list.reduce((n, k) => n + k[4], 0), y = ROW[r], W = half(y); let u = 0; return list.map(([code, en, th, up, w, f]) => { const a = W - (2 * W * u) / all, b = W - (2 * W * (u + w)) / all; u += w; return { code, en, th, up, f, r, l: b, w: a - b, x: (a + b) / 2, y }; }); }));
+VT.KEY_AT = new Map(KEYS.map((k, i) => [k.code, i]));
+// ที่พักของแต่ละนิ้ว: ASDF JKL; และแป้นเว้นวรรค
+const at = (c) => KEYS[VT.KEY_AT.get(c)], HOME = (VT.KEY_HOME = [...['KeyA', 'KeyS', 'KeyD', 'KeyF'].map((c) => V(at(c).x, at(c).y)), V(34, ROW[4] + 1), V(-2, ROW[4] + 1), ...['KeyJ', 'KeyK', 'KeyL', 'Semicolon'].map((c) => V(at(c).x, at(c).y))]);
+VT.keyTarget = (n) => { const k = KEYS[n]; return k.code === 'Space' ? HOME[5] : V(k.w > 30 ? clamp(HOME[k.f].x, k.l + 9, k.l + k.w - 9) : k.x, k.y - (k.r === 5 ? 0 : 1)); };
+const light = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r * 0.3 + g * 0.59 + b * 0.11 > 140; };
+function capOf(g, k, o, colors, press) {
+  const h = TALL[k.r], y = k.y - h / 2, x = k.l + 1, w = k.w - 2, d = 1.8 * (1 - press), [cap, dark, ink] = colors;
+  g.beginPath(); g.roundRect(x, y + 1, w, h - 1, 3); g.fillStyle = dark; g.fill();
+  g.beginPath(); g.roundRect(x + 0.8, y + 0.6 + 1.6 * press, w - 1.6, h - 3.2, 2.6); g.fillStyle = cap; g.fill();
+  const cx = k.l + k.w / 2, cy = y + 0.6 + 1.6 * press + (h - 3.2) / 2, hw = w / 2 - 2.6, hh = (h - 3.2) / 2;
+  g.save(); g.translate(cx, cy); if (o.flip) g.scale(-1, 1); if (o.turn) g.rotate(Math.PI);
+  g.fillStyle = ink; g.textBaseline = 'middle';
+  if (!k.th) { g.textAlign = 'center'; g.font = `600 ${k.r === 5 ? 6 : k.en.length > 1 ? 6.2 : 9}px ${FONT}`; g.fillText(k.en, 0, 0.4, w - 4); }
+  else {
+    g.textAlign = 'left'; g.font = `700 8.4px ${FONT}`; g.fillText(k.en, -hw, -hh + 4.9);
+    // สระและวรรณยุกต์ลอย: วางบนช่องว่าง ไม่มีวงกลมประ
+    const mark = (t) => /[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/.test(t), thai = (t, x2, y2, size, a) => { g.globalAlpha = a; g.textAlign = 'center'; const m = mark(t), z = m ? size * 1.55 : size; g.font = `${m ? 700 : 600} ${z}px ${FONT}`; g.fillText(m ? '\u00a0' + t : t, x2 + (m ? z * 0.02 : 0), y2 + (m ? (/[\u0e38-\u0e3a]/.test(t) ? -z * 0.34 : z * 0.44) : 0)); };
+    thai(k.th, hw - 3.4, hh - 4.4, 9, 1); thai(k.up, hw - 2.6, -hh + 4.2, 5.6, 0.75);
   }
+  g.restore();
+}
+const paints = (o) => { const cap = mix(o.color, '#ffffff', 0.3), ink = light(cap) ? '#2a2130' : '#ffffff'; return [cap, mix(o.color, '#15101f', 0.45), ink]; };
+// แป้นที่ไม่ได้กดวาดเก็บไว้ครั้งเดียว ใช้ซ้ำทุกเฟรม
+const boards = new Map();
+function board(g, o) {
+  const W = g.canvas.width, H = g.canvas.height, id = [W, H, o.color, !!o.flip, !!o.turn, document.fonts?.status].join(); let c = boards.get(id);
+  if (!c) {
+    if (boards.size > 5) boards.clear(); c = VT.makeCanvas(W, H); const q = c.getContext('2d'); q.setTransform(g.getTransform()); q.lineJoin = q.lineCap = 'round';
+    shape(q, 'M-172 -10Q-174 -14 -166 -15H166Q174 -14 172 -10L197 106Q199 115 189 115H-189Q-199 115 -197 106Z', o.color, INK, 3.5); shape(q, 'M-197 106Q-199 115 -189 115H189Q199 115 197 106L198 117Q197 126 187 126H-187Q-197 126 -198 117Z', mix(o.color, '#15101f', 0.45), INK);
+    const P = paints(o); for (const k of KEYS) capOf(q, k, o, P, 0); boards.set(id, c);
+  }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
+}
+function keys(g, o, st) {
+  const c = tones(o), L = o.long, P = paints(o), hit = mix(o.nail, '#ffffff', 0.35);
+  board(g, o);
+  KEYS.forEach((k, i) => { const p = st.g[i]; if (p > 0.03) { g.globalAlpha = Math.min(1, p * 1.5); capOf(g, k, o, [hit, P[1], light(hit) ? '#2a2130' : '#ffffff'], p); g.globalAlpha = 1; } });
   for (const s of [1, -1]) mirror(g, s, () => {
-    // นิ้วของมือนี้ 0 ก้อย … 3 ชี้ 4 โป้ง · มือซ้ายของตัวละครอยู่ขวา
-    const F = s > 0 ? st.f.slice(0, 5) : st.f.slice(5).reverse(), down = F.reduce((n, f) => n + f.p, 0), lean = F.reduce((n, f, i) => n + f.p * (i - 2), 0), rows = F.reduce((n, f) => n + f.p * (ROW[f.r] - 34), 0) / Math.max(1, down);
-    const mx = 84 - lean * 1.5, my = -46 + rows * 0.45 + Math.min(1, down) * 2.5;
+    // นิ้วของมือนี้ 0 ก้อย … 3 ชี้ 4 โป้ง · มือซ้ายของตัวละครอยู่ขวา · ปลายนิ้วไปที่ปุ่มจริง ฝ่ามือเลื่อนตามครึ่งทาง
+    const ids = s > 0 ? [0, 1, 2, 3, 4] : [9, 8, 7, 6, 5], F = ids.map((n) => st.f[n]), H = s > 0 ? st.h.slice(0, 2) : st.h.slice(2), T = ids.map((n) => V(s * (HOME[n].x + st.f[n].x), HOME[n].y + st.f[n].y)), down = Math.min(1, F.reduce((n, f) => n + f.p, 0));
+    const mx = (s > 0 ? 84 : 50) + s * H[0], my = -44 + H[1] * 0.72 + down * 2;
     // นิ้วโป้งอยู่ใต้ฝ่ามือ
-    const t = F[4]; nail(g, limb(g, [V(mx - 24, my - 6), V(mx - 46, my + 18 + t.p * 3), V(mx - 52, lerp(my + 42, ROW[4] + 1, 0.75) + t.p * 5)], 12.5, 9.5, c, { joint: 0.55 }), c, L * 0.7, { w: 0.68 });
+    const t = F[4], q = T[4]; nail(g, limb(g, [V(mx - 24, my - 6), V(lerp(mx - 46, q.x, 0.3), my + 18 + t.p * 3), V(q.x, q.y - 3 - (1 - t.p) * 4)], 12.5, 9.5, c, { joint: 0.55 }), c, L * 0.7, { w: 0.68 });
     const hand = new Path2D(`M${mx - 24} ${my - 38}C${mx - 36} ${my - 24} ${mx - 42} ${my - 4} ${mx - 36} ${my + 14}C${mx - 18} ${my + 26} ${mx + 30} ${my + 26} ${mx + 44} ${my + 10}C${mx + 50} ${my - 8} ${mx + 46} ${my - 26} ${mx + 36} ${my - 40}C${mx + 24} ${my - 62} ${mx - 10} ${my - 62} ${mx - 24} ${my - 38}Z`);
     shape(g, hand, c.skin, c.ink);
     F.slice(0, 4).forEach((f, i) => {
-      const bx = mx + 34 - i * 21.5, by = my + [6, 11, 12, 9][i], reach = lerp(34, ROW[f.r], f.a), tx = mx + 47 - i * 27.5 + (i === 3 ? -f.a * (f.r === 4 ? 0 : 3) : 0), ty = reach - [5, 0, 0, 2][i] - (1 - f.p) * 5;
-      if (f.p > 0.05) { g.globalAlpha = f.p * 0.75; g.beginPath(); g.ellipse(tx, ty + 9, 15, 7, 0, 0, 7); g.fillStyle = '#fff'; g.fill(); g.globalAlpha = 1; }
-      const up = (1 - f.p) * 5 + 3; nail(g, limb(g, [V(bx, by - 8), V(lerp(bx, tx, 0.5) + 2, lerp(by, ty, 0.42) - up), V(tx, ty)], [10.5, 12, 12.5, 12][i], [8.5, 9.5, 10, 9.8][i], c, { joint: 0.5, open: true }), c, L, {});
+      const bx = mx + 34 - i * 21.5, by = my + [6, 11, 12, 9][i], tx = T[i].x, ty = T[i].y - 4 - L * 5 - (1 - f.p) * 5, up = (1 - f.p) * 5 + 3;
+      nail(g, limb(g, [V(bx, by - 8), V(lerp(bx, tx, 0.5) + 2, lerp(by, ty, 0.42) - up), V(tx, ty)], [10.5, 12, 12.5, 12][i], [8, 9, 9.4, 9.2][i], c, { joint: 0.5, open: true }), c, L, {});
     });
     // กลบรอยต่อโคนนิ้ว แล้วเติมข้อนิ้ว
     shape(g, `M${mx - 26} ${my + 2}Q${mx + 4} ${my + 10} ${mx + 34} ${my - 2}`, null, c.skin, 13); g.globalAlpha = 0.6;
@@ -110,7 +151,7 @@ function keys(g, o, st) {
 }
 
 VT.handsBox = (kind) => BOX[kind];
-VT.handsRest = () => ({ b: new Float32Array(17), x: [0, 0, 0, 0], t: [0, 0], aim: [0, 0], bob: 0, f: Array.from({ length: 10 }, () => ({ p: 0, r: 2, a: 0 })) });
+VT.handsRest = () => ({ b: new Float32Array(17), x: [0, 0, 0, 0], t: [0, 0], aim: [0, 0], bob: 0, f: Array.from({ length: 10 }, () => ({ p: 0, k: -1, x: 0, y: 0, on: [] })), h: [0, 0, 0, 0], g: new Float32Array(KEYS.length) });
 VT.drawHands = (canvas, hands, st) => {
   const o = { ...VT.HANDS, ...hands }, b = BOX[o.kind], g = canvas.getContext('2d'); o.color = o.color || VT.HANDS[o.kind];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);

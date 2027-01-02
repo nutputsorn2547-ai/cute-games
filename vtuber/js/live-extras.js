@@ -27,7 +27,8 @@ VT.saveFile = async (filename, blob) => {
 
 /* ---------- แลบลิ้น ---------- */
 const tongueBox = $('#tongueBox');
-function setTongue(on) { app.manual.tongue = on; renderTongue(); }
+const tongueOn = () => VT.tongueUse(app.model?.settings) === 'all';
+function setTongue(on) { if (on && !tongueOn()) app.status('ตั้งไว้ว่าไม่ใช้ลิ้น เปิดได้ที่ ใช้งาน > เล่น > ลิ้น', 3500); app.manual.tongue = on && tongueOn(); renderTongue(); }
 VT.toggleTongue = () => setTongue(!app.manual.tongue);
 const LOOKS = [['ห้อยเฉย ๆ', { wag: 0, roll: 0, curl: 0, twist: 0, x: 0 }], ['ส่าย', { wag: 0.9, roll: 0, curl: 0, twist: 0, x: 0 }], ['ห่อลิ้น', { wag: 0.1, roll: 0.85, curl: 0, twist: 0, x: 0 }], ['ม้วนปลาย', { wag: 0.1, roll: 0, curl: 0.85, twist: 0, x: 0 }], ['กลิ้งลิ้น', { wag: 0.25, roll: 0, curl: 0, twist: 0.9, x: 0 }]];
 function renderTongue() {
@@ -39,7 +40,10 @@ function renderTongue() {
   const same = (v) => Object.entries(v).every(([k, x]) => Math.abs(c[k] - x) < 0.011);
   const color = el('input', { type: 'color', value: c.color || s.ready?.tongue || '#ee7f90', oninput: () => put({ color: color.value }, true) });
   const file = el('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg', hidden: true, onchange: () => { if (file.files[0]) ownTongue(file.files[0]); } });
-  tongueBox.replaceChildren(
+  const use = VT.tongueUse(s), pick = el('div', { className: 'chips' }, ...[['all', 'ใช้ลิ้น'], ['in', 'ไม่แลบลิ้น'], ['none', 'ไม่มีลิ้นเลย']].map(([k, t]) => el('button', { type: 'button', textContent: t, className: use === k ? 'on' : '', onclick: () => { s.tongue = { ...s.tongue, use: k }; if (k !== 'all') app.manual.tongue = false; app.changed(); renderTongue(); } })));
+  $('#tongueCamBox').hidden = $('#tongueQuick').hidden = use !== 'all';
+  if (use !== 'all') return tongueBox.replaceChildren(pick, hint(use === 'in' ? 'ปุ่ม T อีโมท และกล้องจะไม่ทำให้แลบลิ้น ลิ้นในปากตอนอ้ายังอยู่' : 'ไม่แลบลิ้น และซ่อนลิ้นในปากตอนอ้าด้วย'));
+  tongueBox.replaceChildren(pick,
     btn(on ? 'เก็บลิ้น (T)' : 'แลบลิ้น (T)', () => setTongue(!on), 'wide' + (on ? ' primary' : '')),
     el('div', { className: 'chips' }, ...LOOKS.map(([t, v]) => el('button', { type: 'button', textContent: t, className: same(v) ? 'on' : '', onclick: () => { put(v); setTongue(true); } }))),
     ...(mine ? [] : [el('p', { className: 'lead', textContent: 'ทรงลิ้น' }), el('div', { className: 'chips' }, ...[['ปลายมน U', { shape: 'U', fork: false }], ['ปลายแหลม V', { shape: 'V', fork: false }], ['U มีแฉก', { shape: 'U', fork: true }], ['V มีแฉก (งู)', { shape: 'V', fork: true }]].map(([t, v]) => el('button', { type: 'button', textContent: t, className: c.shape === v.shape && c.fork === v.fork ? 'on' : '', onclick: () => { put(v, true); setTongue(true); } }))), ...(c.fork ? [row('แฉกตื้น–ลึก', 'split', 0.25, 1, true)] : [])]),

@@ -1,9 +1,12 @@
 @echo off
 title VTuber Maker hands helper
 echo.
-echo   VTuber Maker hands helper
-echo   Tells the VTuber Maker web page on this computer WHICH FINGER moves (0-9) and which row.
-echo   It does not record keys, does not send letters, and nothing leaves this computer.
+echo   VTuber Maker hands helper 2
+echo   While this window is open, the hands in VTuber Maker follow your keyboard and
+echo   game controller in every program.
+echo   It tells ONLY the VTuber Maker web page open on this computer which key is down.
+echo   It saves nothing. It tries to pause in password boxes, but not every program
+echo   reports them: close this window or hide the hands before typing a password.
 echo   Close this window to stop.
 echo.
 set "VTM_FILE=%~f0"
@@ -11,21 +14,60 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = [IO.File]::ReadAllT
 pause
 exit /b
 #BEGIN
-$map = '192:0 49:0 50:5 51:10 52:15 53:15 54:30 55:30 56:35 57:40 48:45 189:45 187:45 8:45 9:1 81:1 87:6 69:11 82:16 84:16 89:31 85:31 73:36 38:36 79:41 80:46 219:46 221:46 220:46 20:2 65:2 83:7 68:12 70:17 71:17 72:32 74:32 75:37 76:42 186:47 222:47 13:47 160:3 90:3 226:3 88:8 67:13 86:18 66:18 78:33 77:33 37:33 188:38 40:38 190:43 39:43 191:48 161:48 162:4 164:24 91:24 32:29 165:29 163:49'
+$map = '27:0 112:1 113:2 114:3 115:4 116:5 117:6 118:7 119:8 120:9 121:10 122:11 123:12 46:13 192:14 49:15 50:16 51:17 52:18 53:19 54:20 55:21 56:22 57:23 48:24 189:25 187:26 8:27 9:28 81:29 87:30 69:31 82:32 84:33 89:34 85:35 73:36 79:37 80:38 219:39 221:40 220:41 20:42 65:43 83:44 68:45 70:46 71:47 72:48 74:49 75:50 76:51 186:52 222:53 13:54 160:55 90:56 88:57 67:58 86:59 66:60 78:61 77:62 188:63 190:64 191:65 161:66 38:67 162:68 91:69 164:70 32:71 165:72 163:73 37:74 40:75 39:76 96:24 97:15 98:16 99:17 100:18 101:19 102:20 103:21 104:22 105:23 106:22 107:26 109:25 110:64 111:65 226:41 92:72'
 Add-Type -TypeDefinition @'
-using System.Collections.Generic; using System.Runtime.InteropServices;
+using System; using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class VtmHands {
   [DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
+  [StructLayout(LayoutKind.Sequential)] struct Pad { public uint packet; public ushort buttons; public byte lt; public byte rt; public short lx; public short ly; public short rx; public short ry; }
+  [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")] static extern int XNew(int i, out Pad s);
+  [DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")] static extern int XOld(int i, out Pad s);
+  [DllImport("winmm.dll")] static extern int joyGetPosEx(IntPtr id, [In, Out] uint[] info);
+  [DllImport("winmm.dll", CharSet = CharSet.Unicode)] static extern int joyGetDevCapsW(IntPtr id, [Out] byte[] caps, int size);
   static List<int[]> keys = new List<int[]>();
+  static int xpad = -1, joy = -1, kind = 0, look = 0;
+  static readonly int[,] X = { {0x1000,0},{0x2000,1},{0x4000,2},{0x8000,3},{0x100,4},{0x200,5},{0x20,8},{0x10,9},{0x40,10},{0x80,11},{1,12},{2,13},{4,14},{8,15},{0x400,16} };
+  static readonly int[] Sony = { 2, 0, 1, 3, 4, 5, -1, -1, 8, 9, 10, 11, 16 };
   public static void Load(string map) { foreach (string p in map.Split(' ')) { string[] a = p.Split(':'); keys.Add(new int[] { int.Parse(a[0]), int.Parse(a[1]) }); } }
-  public static string Fingers() { SortedDictionary<int, bool> on = new SortedDictionary<int, bool>(); foreach (int[] k in keys) if ((GetAsyncKeyState(k[0]) & 0x8000) != 0) on[k[1]] = true; List<string> o = new List<string>(); foreach (int n in on.Keys) o.Add(n.ToString()); return string.Join(" ", o.ToArray()); }
+  public static string Keys() { List<string> o = new List<string>(); foreach (int[] k in keys) if ((GetAsyncKeyState(k[0]) & 0x8000) != 0) { string n = k[1].ToString(); if (!o.Contains(n)) o.Add(n); } return string.Join(" ", o.ToArray()); }
+  static int Get(int i, out Pad s) { s = new Pad(); if (kind == 0) { try { return XNew(i, out s); } catch { kind = 1; } } if (kind == 1) { try { return XOld(i, out s); } catch { kind = 2; } } return -1; }
+  static int N(double v) { if (Math.Abs(v) < 0.14) return 0; int n = (int)Math.Round(v * 9); return n > 9 ? 9 : n < -9 ? -9 : n; }
+  static double C(uint v) { return ((double)v - 32767.5) / 32767.5; }
+  public static string PadState() {
+    Pad s; bool find = look-- <= 0; if (find) look = 120;
+    if (xpad >= 0 && Get(xpad, out s) != 0) xpad = -1;
+    if (xpad < 0 && find) for (int i = 0; i < 4 && xpad < 0; i++) if (Get(i, out s) == 0) xpad = i;
+    if (xpad >= 0 && Get(xpad, out s) == 0) {
+      int b = 0; for (int i = 0; i < X.GetLength(0); i++) if ((s.buttons & X[i, 0]) != 0) b |= 1 << X[i, 1];
+      return string.Join(" ", new string[] { b.ToString(), N(s.lx / 32767.0).ToString(), N(-s.ly / 32767.0).ToString(), N(s.rx / 32767.0).ToString(), N(-s.ry / 32767.0).ToString(), N(s.lt / 255.0).ToString(), N(s.rt / 255.0).ToString() });
+    }
+    return SonyState(find);
+  }
+  static string SonyState(bool find) {
+    try {
+      if (joy < 0 && !find) return "";
+      uint[] q = new uint[13]; q[0] = 52; q[1] = 255;
+      if (joy >= 0 && joyGetPosEx((IntPtr)joy, q) != 0) joy = -1;
+      if (joy < 0 && find) for (int i = 0; i < 4 && joy < 0; i++) { byte[] c = new byte[728]; if (joyGetDevCapsW((IntPtr)i, c, 728) == 0 && BitConverter.ToUInt16(c, 0) == 0x054C && joyGetPosEx((IntPtr)i, q) == 0) joy = i; }
+      if (joy < 0) return "";
+      int b = 0; for (int i = 0; i < Sony.Length; i++) if (Sony[i] >= 0 && (q[8] & (1u << i)) != 0) b |= 1 << Sony[i];
+      uint v = q[10]; if (v <= 36000) { if (v > 27000 || v < 9000) b |= 1 << 12; if (v > 0 && v < 18000) b |= 1 << 15; if (v > 9000 && v < 27000) b |= 1 << 13; if (v > 18000 && v < 36000) b |= 1 << 14; }
+      return string.Join(" ", new string[] { b.ToString(), N(C(q[2])).ToString(), N(C(q[3])).ToString(), N(C(q[4])).ToString(), N(C(q[5])).ToString(), N(q[6] / 65535.0).ToString(), N(q[7] / 65535.0).ToString() });
+    } catch { return ""; }
+  }
 }
 '@
 [VtmHands]::Load($map)
+$share = [hashtable]::Synchronized(@{ secret = $false })
+try {
+  $watch = [powershell]::Create()
+  [void]$watch.AddScript('param($share) Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; while ($true) { try { $share.secret = [System.Windows.Automation.AutomationElement]::FocusedElement.Current.IsPassword } catch { $share.secret = $false }; Start-Sleep -Milliseconds 150 }').AddArgument($share)
+  [void]$watch.BeginInvoke()
+} catch { }
 $site = 'https://nutputsorn2547-ai.github.io'
 $port = 47616
 $server = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loopback), $port
-try { $server.Start() } catch { Write-Host '  Already running in another window. You can close this one.'; return }
+try { $server.Start() } catch { Write-Host '  Already running in another window. Close that one first if it is an older version.'; return }
 Write-Host '  Ready. Go back to the web page.'
 while ($true) {
   $client = $server.AcceptTcpClient()
@@ -40,7 +82,8 @@ while ($true) {
     $bytes = [System.Text.Encoding]::ASCII.GetBytes($head); $stream.Write($bytes, 0, $bytes.Length)
     $last = 'x'; $idle = 0
     while (-not $server.Pending()) {
-      $now = [VtmHands]::Fingers()
+      $k = ''; if (-not $share.secret) { $k = [VtmHands]::Keys() }
+      $now = 'k ' + $k + '|' + [VtmHands]::PadState()
       if (($now -ne $last) -or ($idle -ge 60)) { $bytes = [System.Text.Encoding]::ASCII.GetBytes($now + "`n"); $stream.Write($bytes, 0, $bytes.Length); $last = $now; $idle = 0 } else { $idle++ }
       [System.Threading.Thread]::Sleep(16)
     }
