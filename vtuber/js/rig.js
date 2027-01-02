@@ -392,6 +392,7 @@ VT.Rig = class {
       if (def.bone === 'finger') item.pivot = VT.layerPoint(layer, bandCentre(layer, 0, 0.2), 0.12);
       return item;
     });
+    this.prepareRods?.();
     this.joinEars();
     for (const it of this.items) if (VT.isHang(it.layer.part)) this.hangOn(it); else if (it.layer.part === 'deco') this.stickOn(it);
     const hair = this.items.filter((it) => /^(hair_|ahoge)/.test(it.layer.part));
@@ -1164,9 +1165,10 @@ VT.Rig = class {
   plantLegs(M, p, W) {
     const J = this.joints;
     for (const side of ['L', 'R']) {
-      const hip = J[`thigh_${side}`], end = this.soles[side];
+      const top = J[`thigh_${side}`], hip = top || J[`shin_${side}`], end = this.soles[side];
+      if (!hip && J[`foot_${side}`]) M[`foot_${side}`] = move(0, 0);
       if (!hip || !end) continue;
-      const sign = side === 'L' ? 1 : -1, knee = J[`shin_${side}`], stand = rotAt(hip, sign * (side === 'L' ? p.legL : p.legR) * 0.5);
+      const sign = side === 'L' ? 1 : -1, knee = top && J[`shin_${side}`], stand = rotAt(hip, sign * (side === 'L' ? p.legL : p.legR) * 0.5);
       const K = knee ? rotAt(knee, -sign * 0.2 * Math.max(0, W * sign)) : null; // ปลายขาหุบเข้า เข่าจึงกางออก
       const at = (m, q) => ({ x: m[0] * q.x + m[2] * q.y + m[4], y: m[1] * q.x + m[3] * q.y + m[5] });
       // หมุน (และยืดหดไม่ถึงสองเปอร์เซ็นต์) ให้โคนขาติดสะโพก ปลายขาอยู่ที่เดิม
@@ -1304,6 +1306,12 @@ VT.Rig = class {
     const headBob = -breath * H.r * 0.006 + moveY;
     const bottom = this.body.y + this.body.h;
     const bones = this.pose(p, bodyShiftX, headBob, breath);
+    // จุดบนลำตัวตรงนี้เลื่อนไปไหน (โคนของเส้นกระดูกเกาะอยู่ตรงนั้น)
+    const trunk = (q) => {
+      if (this.full) { const m = bones.get(q.y > this.pelvis.y - H.r * 0.3 ? 'hips' : 'chest'); return { x: m[0] * q.x + m[2] * q.y + m[4], y: m[1] * q.x + m[3] * q.y + m[5] }; }
+      return { x: q.x + bodyShiftX * clamp((bottom - q.y) / Math.max(1, bottom - H.neckY), 0, 1), y: q.y + moveY - breath * H.r * 0.012 * clamp((bottom - q.y) / Math.max(1, this.body.h), 0, 1) };
+    };
+    if (this.rods?.length) this.poseRods(p, bones, trunk);
 
     // ชิ้นไหนผิดพลาดให้อยู่นิ่งตามที่วาด ไม่ทำให้ทั้งตัวค้าง
     for (const item of this.items) try {
@@ -1335,7 +1343,7 @@ VT.Rig = class {
       if (def.group === 'mouth' && part !== 'tongue_out') this.placeMouth(item, mouth);
       if (def.group === 'eye') this.deformEye(item, p);
       if (part === 'brow') this.deformBrow(item, p);
-      if (item.bones) this.bend(item, P);
+      if (item.bones && !item.rod) this.bend(item, P);
       if (part === 'ear_fluff') {
         // ขนปุย: ปลายขนไหวตามหลังหูนิดหน่อย
         const c = this.chains[(item.lead || item).layer.id], push = clamp((c.v[0] || 0) * 0.02 + Math.sin(this.time * 2.3 + (item.side === 'L' ? 0 : 1)) * s.wind * 0.06, -0.12, 0.12) * (mesh.y1 - mesh.y0);
@@ -1352,7 +1360,7 @@ VT.Rig = class {
           P[i * 2 + 1] = c.y - dx * sa + dy * ca;
         }
       }
-      if (puffing) {
+      if (puffing && !item.rod) {
         if (part.startsWith('hair_')) {
           const bang = part === 'hair_front';
           for (let i = 0; i < P.length; i += 2) {
@@ -1372,6 +1380,8 @@ VT.Rig = class {
         for (let i = 1; i < P.length; i += 2) P[i] += jawDrop * clamp((P[i] - jawTop) / (H.ry * 0.6), 0, 1);
       }
       if (item.stick) item.turn = 0; // ตั้งใหม่ใน followHost
+      if (item.rodBind && item.alpha > 0) { this.bendRod(item); continue; }
+      if (item.still && def.group === 'static' && item.rod[0].pts[0].y > H.neckY) { const r = item.rod[0].pts[0]; if (this.full) apply(bones.get(r.y > this.pelvis.y ? 'hips' : 'chest'), P); else { const q = trunk(r); for (let i = 0; i < P.length; i += 2) { P[i] += q.x - r.x; P[i + 1] += q.y - r.y; } } continue; }
       if (def.group === 'static' || item.alpha <= 0) continue;
 
       if (['head', 'eye', 'mouth', 'hair'].includes(def.group)) {

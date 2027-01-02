@@ -33,7 +33,7 @@ VT.points = {
   render,
   close() {
     if (!mode) return;
-    still();
+    still(); VT.rodUI.close();
     mode = null; sway = false; peek = null; lastTap = null; unTap = null;
     overlay.hidden = true;
     cancelAnimationFrame(raf);
@@ -47,6 +47,7 @@ function open(next) {
   still();
   mode = next; sway = false;
   if (mode === 'glue') VT.glueUI.reset();
+  if (mode === 'rod') VT.rodUI.open();
   if (mode === 'bones' && !current()) layerId = layers().at(-1)?.id ?? null;
   overlay.hidden = false;
   sel = 0;
@@ -62,6 +63,7 @@ function render() {
   const row = el('div', { className: 'row modes' },
     el('button', { textContent: 'กำหนดจุดฟิสิก', className: mode === 'bones' ? 'on' : '', onclick: () => open('bones') }),
     el('button', { textContent: 'กำหนดข้อต่อ', className: mode === 'joints' ? 'on' : '', onclick: () => open('joints') }),
+    el('button', { textContent: 'เส้นกระดูก', className: mode === 'rod' ? 'on' : '', onclick: () => open('rod') }),
     el('button', { textContent: 'กาว', className: mode === 'glue' ? 'on' : '', onclick: () => open('glue') }),
     el('button', { textContent: 'ปรับทรงเอง', className: mode === 'shape' ? 'on' : '', onclick: () => open('shape') }));
   box.append(row);
@@ -99,6 +101,7 @@ function render() {
       el('button', { className: 'wide', textContent: 'คืนค่าข้อต่ออัตโนมัติ', onclick: () => { app.model.settings.joints = {}; app.rebuild(); app.changed(); } }));
   }
   if (mode === 'glue') box.append(...VT.glueUI.panel({ render, sway, toggleTest() { sway = !sway; if (!sway) still(); render(); } }));
+  if (mode === 'rod') box.append(...VT.rodUI.panel({ render, sway, toggleTest() { sway = !sway; if (!sway) still(); render(); } }));
   if (mode === 'shape') box.append(...shapePanel());
   panel.replaceChildren(box);
 }
@@ -232,7 +235,7 @@ function toDoc(e) {
 }
 const points = () => {
   if (mode === 'shape') { const it = shapeItem(); return it && it.alpha > 0.01 ? shapeNow().pts.map((p) => VT.meshAt(it, p.u, p.v)) : []; }
-  if (mode === 'glue') return [];
+  if (mode === 'glue' || mode === 'rod') return [];
   if (mode === 'joints') return Object.entries(app.rig.joints).map(([key, p]) => ({ key, ...p }));
   const l = current();
   return l ? bonesOf(l).map((b) => ({ ...VT.layerPoint(l, b.u, b.v), w: b.w })) : [];
@@ -288,8 +291,9 @@ function draw() {
   const g = overlay.getContext('2d'), dpr = Math.min(devicePixelRatio || 1, 2);
   if (!sway || !wiped) g.clearRect(0, 0, overlay.width, overlay.height);
   wiped = sway;
-  if (sway) { app.highlight = null; if (mode === 'glue') test(); return; } // ไม่ไฮไลต์ตอนทดลอง เลเยอร์จะได้วาดรวมกัน ลื่นกว่า
+  if (sway) { app.highlight = null; if (mode === 'glue' || mode === 'rod') test(); return; } // ไม่ไฮไลต์ตอนทดลอง เลเยอร์จะได้วาดรวมกัน ลื่นกว่า
   if (mode === 'glue') return VT.glueUI.draw(g, dpr, overlay);
+  if (mode === 'rod') return VT.rodUI.draw(g, dpr);
   app.highlight = peek ?? (mode === 'bones' ? layerId : null);
   const pts = points().map((p) => ({ ...p, ...toScreen(p) }));
   g.lineWidth = 3 * dpr;
@@ -344,6 +348,7 @@ function draw() {
 
 overlay.onpointerdown = (e) => {
   if (mode === 'glue') { if (!sway) VT.glueUI.down(e, overlay, toDoc, render); return; }
+  if (mode === 'rod') { if (!sway && !e.button) VT.rodUI.down(e, overlay, toDoc, render, isDouble(e)); return; }
   const at = toDoc(e), reach = (16 * at.dpr) / app.view.scale;
   const pts = points(), undo = unTap;
   unTap = null;

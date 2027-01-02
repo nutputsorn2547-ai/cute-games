@@ -238,7 +238,7 @@ VT.Renderer = class {
   // เลเยอร์แสง เงา ลาย ที่ครอบตัดอยู่บนชิ้นเดียวกันและขยับเหมือนกัน วาดรวมทีเดียวได้ ไม่ต้องวาดซ้อนทีละชั้น
   planFor(rig) {
     if (this.plan?.rig === rig) return this.plan;
-    const s = rig.model.settings, own = new Set([...(s.glues || []).flatMap((g) => [g.a, g.b])]), shows = new Set((s.emotes || []).map((e) => e.show).filter(Boolean));
+    const s = rig.model.settings, own = new Set([...(s.glues || []).flatMap((g) => [g.a, g.b]), ...VT.rodsOf(rig.model).flatMap((r) => r.keys)]), shows = new Set((s.emotes || []).map((e) => e.show).filter(Boolean));
     const free = (l) => !l.shapes && !shows.has(l.name) && !(l.key && own.has(l.key));
     const clips = new Map(), skip = new Set(), items = rig.items;
     for (let i = 0; i < items.length; i++) {
