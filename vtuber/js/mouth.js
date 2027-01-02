@@ -6,9 +6,9 @@ const VT = window.VT;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-// ปรับตำแหน่งตอนอ้าปาก: settings.mouthAt[ทั้งปาก 'all' หรือชนิดชิ้น] = { x, y (เท่าของรัศมีหัว), w, h (เท่า), r (องศา), d (อ้าลงล่าง เท่า ใช้กับทั้งปาก) }
+// ปรับตำแหน่งปาก: settings.mouthAt[ทั้งปาก 'all' หรือชนิดชิ้น] = { x, y (เท่าของรัศมีหัว), w, h (เท่า), r (องศา), d (อ้าลงล่าง เท่า ใช้กับทั้งปาก) }
 VT.MOUTH_AT = { x: 0, y: 0, w: 1, h: 1, r: 0, d: 1 };
-VT.mouthAtWeight = (open, o = 0) => smooth(open / lerp(0.5, 0.35, o)); // ปากหุบ = ไม่มีผล ค่อย ๆ มีผลเต็มที่เมื่ออ้าครึ่งหนึ่ง
+VT.mouthAtWeight = (open, o = 0) => smooth(open / lerp(0.5, 0.35, o)); // ค่าตอนอ้า: ปากหุบ = ไม่มีผล ค่อย ๆ มีผลเต็มที่เมื่ออ้าครึ่งหนึ่ง
 // ปากเอียงยกมุมเดียว: ระยะที่ยกขึ้น ณ ตำแหน่ง t (-1 = มุมซ้าย, 1 = มุมขวา) มุมที่ยิ้มงอนขึ้นมากกว่า อีกมุมแค่ลดลงนิดเดียว
 const lift = (T, t) => { const up = Math.max(0, t * Math.sign(T)); return T * 0.16 * t + Math.abs(T) * 0.3 * up * up; };
 const liftSlope = (T, t) => T * 0.16 + T * 0.6 * Math.max(0, t * Math.sign(T));
@@ -109,11 +109,12 @@ Object.assign(VT.Rig.prototype, {
     // ค่าที่ผู้ใช้ปรับไว้ คูณตามที่ปากอ้าอยู่
     // ปากโอมีค่าของตัวเอง ('o:' นำหน้า) ถ้ายังไม่ได้ปรับให้ใช้ค่าเดียวกับปากปกติ
     const oh = smooth(p.mouthO) * clamp(p.mouthOpen / 0.12, 0, 1), k = VT.mouthAtWeight(p.mouthOpen, oh), R = this.head.r;
+    // 'g:' = ทุกตอนพร้อมกัน · 'c:' = ตอนปิดปาก · ไม่มีคำนำหน้า = ตอนอ้า · 'o:' = ปากโอ
     const at = (key) => {
-      const a = s.mouthAt?.[key], b = s.mouthAt?.['o:' + key];
-      if ((!a && !(b && oh > 0)) || k <= 0.001) return null;
-      const mix = (n) => { const u = a?.[n] ?? VT.MOUTH_AT[n]; return b ? lerp(u, b[n] ?? VT.MOUTH_AT[n], oh) : u; }, size = (n) => 1 + (mix(n) - 1) * k;
-      return { x: mix('x') * k * R, y: mix('y') * k * R, w: size('w'), h: size('h'), d: size('d'), r: (mix('r') * k * Math.PI) / 180 };
+      const S = s.mouthAt, a = S?.[key], b = S?.['o:' + key], c = S?.['c:' + key], g = S?.['g:' + key];
+      if (!g && (!c || k >= 0.999) && ((!a && !(b && oh > 0)) || k <= 0.001)) return null;
+      const D = VT.MOUTH_AT, mix = (n) => { const u = a?.[n] ?? D[n], v = b ? lerp(u, b[n] ?? D[n], oh) : u; return lerp(c?.[n] ?? D[n], v, k); }, sum = (n) => mix(n) + (g?.[n] ?? 0), size = (n) => mix(n) * (g?.[n] ?? 1);
+      return { x: sum('x') * R, y: sum('y') * R, w: size('w'), h: size('h'), d: size('d'), r: (sum('r') * Math.PI) / 180 };
     };
     this.mouthNow = null;
     this.mouthAt = at;
