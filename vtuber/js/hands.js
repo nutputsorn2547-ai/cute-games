@@ -3,13 +3,16 @@
 // ท่ามือเดินทางไปกับ rig.shown เป็นข้อความสั้น ๆ (@k เลขปุ่ม · @p ปุ่มจอย) จึงขยับบน OBS และห้องเพื่อนด้วย · คนดูเห็นปุ่มที่กดจริง จึงมีตัวเลือกซ่อนตัวที่กด และไม่ขยับในช่องรหัสผ่าน
 (() => {
 const VT = window.VT, app = VT.app, clamp = app.clamp, KINDS = ['pad', 'keys'], HEX = /^#[0-9a-f]{6}$/i;
-const clean = (h) => { const o = { kind: KINDS.includes(h?.kind) ? h.kind : 'pad', flip: !!h?.flip, turn: !!h?.turn, hide: !!h?.hide, long: clamp(Number.isFinite(h?.long) ? h.long : VT.HANDS.long, 0, 1) }; for (const k of ['color', 'skin', 'nail']) o[k] = HEX.test(h?.[k]) ? h[k] : VT.HANDS[k] || VT.HANDS[o.kind]; return o; };
+const clean = (h) => { const o = { kind: KINDS.includes(h?.kind) ? h.kind : 'pad', flip: !!h?.flip, turn: !!h?.turn, hide: !!h?.hide, num: h?.num !== false, long: clamp(Number.isFinite(h?.long) ? h.long : VT.HANDS.long, 0, 1) }; for (const k of ['color', 'skin', 'nail']) o[k] = HEX.test(h?.[k]) ? h[k] : VT.HANDS[k] || VT.HANDS[o.kind]; return o; };
 const has = (kind) => !!app.model?.layers.some((l) => l.hands && l.visible && (!kind || l.hands.kind === kind));
 
-// แป้นรุ่นแรกเตี้ยกว่านี้: ยืดผืนภาพลงล่างโดยขอบบนอยู่ที่เดิม
+// ผืนภาพไม่ตรงกับแบบที่ตั้งไว้ (รุ่นเก่า หรือเพิ่งเปิด-ปิดแป้นเลข): เปลี่ยนขนาดผืน โดยมือและแป้นหลักอยู่ที่เดิม
 function fit(l) {
-  const b = VT.handsBox(clean(l.hands).kind), h = Math.round((l.canvas.width * (b[3] - b[1])) / (b[2] - b[0])); if (Math.abs(h - l.canvas.height) < 3) return;
-  const top = l.y + l.h / 2 - (l.h * l.scale) / 2; l.canvas = VT.makeCanvas(l.canvas.width, h); l.h = h; l.y = top - h / 2 + (h * l.scale) / 2; VT.drawHands(l.canvas, clean(l.hands), VT.handsRest()); l.version++;
+  const o = clean(l.hands), b = VT.handsBox(o), W = l.canvas.width, H = l.canvas.height, wide = (q) => (q[2] - q[0]) / (q[3] - q[1]); if (Math.abs(wide(b) - W / H) < 0.03) return;
+  const was = (o.kind === 'keys' ? [[-212, -120, 212, 97], VT.handsBox('keys'), VT.handsBox({ kind: 'keys', num: true })] : [b]).sort((x, y) => Math.abs(wide(x) - W / H) - Math.abs(wide(y) - W / H))[0];
+  const k = W / (was[2] - was[0]), at = (q) => VT.layerPoint(l, ((o.flip ? q[2] : -q[0]) * k) / l.w, (-q[1] * k) / l.h), from = at(was);
+  l.canvas = VT.makeCanvas(Math.round((b[2] - b[0]) * k), Math.round((b[3] - b[1]) * k)); l.w = l.canvas.width; l.h = l.canvas.height; const to = at(b); l.x += from.x - to.x; l.y += from.y - to.y;
+  VT.drawHands(l.canvas, o, VT.handsRest()); l.version++;
 }
 /* ---------- วาดตามท่า ---------- */
 Object.assign(VT.Rig.prototype, {
@@ -38,8 +41,8 @@ Object.assign(VT.Rig.prototype, {
         // มือขวาไปอยู่ที่ลูกศร: ใช้โป้งซ้ายกดเว้นวรรค
         const SPACE = VT.KEY_AT.get('Space'), away = on.some((n) => VT.KEYS[n].f > 5 && Math.abs(VT.keyTarget(n).x - VT.KEY_HOME[VT.KEYS[n].f].x) > 40);
         const at = s.f.map((f, i) => { const mine = on.filter((n) => (n === SPACE ? (away ? 4 : 5) : VT.KEYS[n].f) === i), k = mine.find((n) => !f.on.includes(n)) ?? (mine.includes(f.k) ? f.k : mine.at(-1)); f.on = mine; if (k === undefined) return null; if (k !== f.k) { f.k = k; f.p *= 0.35; } const o = VT.KEY_HOME[i], t = k === SPACE ? o : VT.keyTarget(k); return [t.x - o.x, t.y - o.y]; });
-        for (const q of [0, 1]) { const L = at.slice(q * 5, q * 5 + 5).filter(Boolean), m = (n) => (L.length ? L.reduce((a, v) => a + v[n], 0) / L.length : 0); s.h[q * 2] += (m(0) * 0.6 - s.h[q * 2]) * ease(L.length ? 24 : 7); s.h[q * 2 + 1] += (m(1) * 0.6 - s.h[q * 2 + 1]) * ease(L.length ? 24 : 7); }
-        s.f.forEach((f, i) => { const t = at[i], q = i < 5 ? 0 : 2, far = i === 4 || i === 5 ? 0.3 : 1; f.p += ((t ? 1 : 0) - f.p) * (t ? quick : ease(20)); f.x += ((t ? t[0] : s.h[q] * far) - f.x) * (t ? quick : ease(12)); f.y += ((t ? t[1] : s.h[q + 1] * far) - f.y) * (t ? quick : ease(12)); });
+        for (const q of [0, 1]) { const L = at.slice(q * 5, q * 5 + 5).filter(Boolean), m = (n) => (L.length ? L.reduce((a, v) => a + v[n], 0) / L.length : 0); const mx = m(0); s.h[q * 2] += (mx * clamp(0.6 + (Math.abs(mx) - 60) / 200, 0.6, 0.95) - s.h[q * 2]) * ease(L.length ? 24 : 7); s.h[q * 2 + 1] += (m(1) * 0.6 - s.h[q * 2 + 1]) * ease(L.length ? 24 : 7); }
+        s.f.forEach((f, i) => { const t = at[i], q = i < 5 ? 0 : 2, far = i === 4 || i === 5 ? clamp(0.3 + (Math.abs(s.h[q]) - 30) / 80, 0.3, 1) : 1; f.p += ((t ? 1 : 0) - f.p) * (t ? quick : ease(20)); f.x += ((t ? t[0] : s.h[q] * far) - f.x) * (t ? quick : ease(12)); f.y += ((t ? t[1] : s.h[q + 1] * far) - f.y) * (t ? quick : ease(12)); });
       } else {
         const v = G ? G.split('.').map(Number) : [], bits = v[0] | 0, x = [1, 2, 3, 4].map((i) => clamp((v[i] || 0) / 9, -1, 1)), t = [clamp((v[5] || 0) / 9, 0, 1), clamp((v[6] || 0) / 9, 0, 1)];
         for (let i = 0; i < 17; i++) s.b[i] += (((bits >> i) & 1) - s.b[i]) * quick;
@@ -59,8 +62,9 @@ Object.assign(VT.Rig.prototype, {
 });
 
 /* ---------- อ่านปุ่มที่กด ---------- */
-// เลขปุ่ม = ลำดับใน VT.KEYS · แป้นตัวเลขด้านขวานับเป็นแถวตัวเลข
-const PADKEY = { NumpadEnter: 'Enter', NumpadAdd: 'Equal', NumpadSubtract: 'Minus', NumpadDivide: 'Slash', NumpadDecimal: 'Period', NumpadMultiply: 'Digit8', MetaRight: 'AltRight', ContextMenu: 'AltRight', IntlBackslash: 'Backslash', ...Object.fromEntries([...'0123456789'].map((n) => [`Numpad${n}`, `Digit${n}`])) };
+// เลขปุ่ม = ลำดับใน VT.KEYS · ปิดแป้นเลขไว้ ให้ไปกดปุ่มเดียวกันบนแป้นหลัก
+const PADKEY = { MetaRight: 'AltRight', ContextMenu: 'AltRight', IntlBackslash: 'Backslash' }, MAIN = { NumpadEnter: 'Enter', NumpadAdd: 'Equal', NumpadSubtract: 'Minus', NumpadDivide: 'Slash', NumpadDecimal: 'Period', NumpadMultiply: 'Digit8', ...Object.fromEntries([...'0123456789'].map((n) => [`Numpad${n}`, `Digit${n}`])) };
+const mainOf = (n) => (VT.KEYS[n].num ? VT.KEY_AT.get(MAIN[VT.KEYS[n].code]) ?? -1 : n);
 const keyOf = (code) => VT.KEY_AT.get(PADKEY[code] || code), secret = (e) => e.composedPath?.()[0]?.type === 'password';
 const down = new Map(), HOLD = 90; // แตะสั้นมากก็ต้องเห็นนิ้วกด
 let global = [], padOut = null, testing = 0;
@@ -73,7 +77,7 @@ function pads() {
 }
 const tap = { bits: 0, until: 0 };
 const masks = new Map();
-function mask(n) { const now = performance.now(), m = masks.get(n); if (m && now - m.at < 400) { m.at = now; return m.to; } const L = VT.KEYS.flatMap((k, i) => (k.f === VT.KEYS[n].f && k.r < 4 && k.w < 30 ? [i] : [])), to = L.length ? L[Math.floor(Math.random() * L.length)] : n; masks.set(n, { to, at: now }); return to; }
+function mask(n) { const now = performance.now(), m = masks.get(n); if (m && now - m.at < 400) { m.at = now; return m.to; } const L = VT.KEYS.flatMap((k, i) => (i !== n && k.f === VT.KEYS[n].f && !k.num === !VT.KEYS[n].num && (k.num || (k.r < 4 && k.w < 30)) ? [i] : [])), to = L.length ? L[Math.floor(Math.random() * L.length)] : n; masks.set(n, { to, at: now }); return to; }
 // เติมท่ามือลงในสิ่งที่ส่งไปทุกเฟรม
 VT.handTokens = (set) => {
   const now = performance.now(), t = now / 1000, test = testing > now;
@@ -82,6 +86,7 @@ VT.handTokens = (set) => {
     on.push(...global); if (test) for (const [i, c] of [...'สวัสดีค่ะ hello '].entries()) if (Math.floor(t * 7) % 16 === i) { const n = VT.KEYS.findIndex((k) => (c === ' ' ? k.code === 'Space' : k.th === c || k.en.toLowerCase() === c)); if (n >= 0) on.push(n); }
     // ซ่อนตัวที่กดจริง: เปลี่ยนเป็นปุ่มอื่นของนิ้วเดียวกัน
     if (app.model.layers.some((l) => l.hands?.hide && l.visible)) on.forEach((n, i) => { on[i] = mask(n); });
+    if (!app.model.layers.some((l) => l.hands?.kind === 'keys' && l.visible && clean(l.hands).num)) { const main = on.map(mainOf).filter((n) => n >= 0); on.length = 0; on.push(...main); }
     if (on.length) set.add('@k' + [...new Set(on)].slice(0, 10).join('.'));
   }
   if (has('pad')) {
@@ -100,7 +105,7 @@ const PORT = 'http://127.0.0.1:47616/', KEY = 'vtm-hands-desk', here = location.
 const desk = { blocked: false, count: 0, last: '', want: VT.ui.keep.get(KEY, 0) === 1, on: false, old: false, ok: here && win && !VT.obsPage, job: null, timer: 0, tries: 0 };
 const seenText = () => (desk.count ? `ตัวช่วยเห็นการกดแล้ว ${desk.count} ครั้ง` : 'ลองกดปุ่มอะไรก็ได้ในโปรแกรมอื่น ตัวเลขตรงนี้จะเพิ่ม');
 function hear(line) {
-  const old = line[0] !== 'k'; if (old !== desk.old) { desk.old = old; VT.props.render(); } if (old) return; // ตัวช่วยรุ่นแรกบอกแค่นิ้วกับแถว
+  const old = line[0] !== 'k' && line[0] !== 'm'; if (desk.pad3 !== (line[0] === 'k')) { desk.pad3 = line[0] === 'k'; VT.props.render(); } if (old !== desk.old) { desk.old = old; VT.props.render(); } if (old) return; // ตัวช่วยรุ่นแรกบอกแค่นิ้วกับแถว
   const [k, p = ''] = line.slice(1).split('|'), had = !!padOut, n = p.trim().split(' ').map(Number);
   if (k.trim() && k !== desk.last) { desk.count++; const n = document.querySelector('#handsSeen'); if (n) n.textContent = seenText(); } desk.last = k;
   global = (k.match(/\d+/g) || []).map(Number).filter((v) => v < VT.KEYS.length).slice(0, 10);
@@ -131,24 +136,25 @@ function faceSkin() {
   if (!got.length) return VT.HANDS.skin;
   got.sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]); return '#' + got[got.length >> 1].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
-function paintInto(l) { VT.drawHands(l.canvas, clean(l.hands), VT.handsRest()); l.version++; }
+function paintInto(l) { fit(l); VT.drawHands(l.canvas, clean(l.hands), VT.handsRest()); l.version++; }
 VT.hands = {
   make(kind, name) {
-    const s = VT.props.spots(), H = s.H, b = VT.handsBox(kind), k = s.stage.k * 0.92, w = (b[2] - b[0]) * k, h = (b[3] - b[1]) * k, ss = clamp((kind === 'keys' ? 1300 : 900) / w, 0.5, 3), canvas = VT.makeCanvas(Math.round(w * ss), Math.round(h * ss));
+    const s = VT.props.spots(), H = s.H, b = VT.handsBox(clean({ kind })), k = s.stage.k * 0.92, w = (b[2] - b[0]) * k, h = (b[3] - b[1]) * k, ss = clamp((kind === 'keys' ? 1560 : 900) / w, 0.5, 3), canvas = VT.makeCanvas(Math.round(w * ss), Math.round(h * ss));
     const l = { ...VT.makeLayer(name, dot()), canvas, w: canvas.width, h: canvas.height, scale: 1 / ss, hands: clean({ kind, skin: faceSkin() }) };
-    const x = H.cx, y = Math.min(s.stage.y + H.r * 1.15, app.model.height - h * 0.5);
+    const x = H.cx + ((b[0] + b[2]) / 2) * k, y = Math.min(s.stage.y + H.r * 1.15, app.model.height - h * 0.5);
     Object.assign(l, { x: x - l.w / 2, y: y - l.h / 2 }); paintInto(l); return l;
   },
-  thumb(kind) { const b = VT.handsBox(kind), c = VT.makeCanvas(240, 240), d = VT.makeCanvas(240, Math.round((240 * (b[3] - b[1])) / (b[2] - b[0]))); VT.drawHands(d, clean({ kind }), VT.handsRest()); c.getContext('2d').drawImage(d, 0, (240 - d.height) / 2); return c.toDataURL(); },
+  thumb(kind) { const b = VT.handsBox(clean({ kind })), c = VT.makeCanvas(240, 240), d = VT.makeCanvas(240, Math.round((240 * (b[3] - b[1])) / (b[2] - b[0]))); VT.drawHands(d, clean({ kind }), VT.handsRest()); c.getContext('2d').drawImage(d, 0, (240 - d.height) / 2); return c.toDataURL(); },
   flip(l) { l.hands = { ...l.hands, flip: !l.hands.flip }; refresh(l); },
   controls(l) {
     const { btn, hint, range } = VT.ui, el = app.el, o = clean(l.hands), put = (v) => { l.hands = { ...clean(l.hands), ...v }; refresh(l); };
     const tone = (t, k) => { const i = el('input', { type: 'color', value: o[k], oninput: () => put({ [k]: i.value }) }); i.setAttribute('aria-label', t); return el('label', { className: 'tone' }, i, el('span', { textContent: t })); };
     const keys = o.kind === 'keys', p = !keys && (pads() || padOut);
-    return [el('div', { className: 'hands-far' }, ...outside()), el('div', { className: 'tones' }, tone(keys ? 'สีคีย์บอร์ด' : 'สีจอย', 'color'), tone('สีผิว', 'skin'), tone('สีเล็บ', 'nail')),
+    return [el('div', { className: 'hands-far' }, ...outside(keys && o)), el('div', { className: 'tones' }, tone(keys ? 'สีคีย์บอร์ด' : 'สีจอย', 'color'), tone('สีผิว', 'skin'), tone('สีเล็บ', 'nail')),
       range('เล็บ สั้น–ยาว', o.long, 0, 1, 0.01, (long) => put({ long })),
       el('div', { className: 'row' }, btn('ใช้สีผิวจากหน้า', () => { put({ skin: faceSkin() }); VT.props.render(); }, ''), btn('ทดลองขยับ 5 วินาที', () => { testing = performance.now() + 5000; }, 'primary')),
       ...(keys ? [app.el('div', { className: 'chips' }, ...[[false, 'ตัวอักษรหันหาคนดู'], [true, 'หันหาตัวละคร']].map(([v, t]) => el('button', { type: 'button', textContent: t, className: o.turn === v ? 'on' : '', onclick: () => { put({ turn: v }); VT.props.render(); } }))),
+        VT.ui.tick('มีแป้นเลขด้านขวา', o.num, (num) => put({ num })),
         VT.ui.tick('ซ่อนตัวที่กดจริง (นิ้วขยับ แต่ไปที่ปุ่มอื่น)', o.hide, (hide) => put({ hide })),
         app.el('p', { className: 'warn', textContent: 'คนดูเห็นว่ากดปุ่มไหน ก่อนพิมพ์รหัสผ่านหรือเรื่องส่วนตัว ให้เปิด “ซ่อนตัวที่กดจริง” หรือถอดมือออกก่อน' })]
         : [el('p', { className: 'state' + (p ? ' good' : ''), textContent: p ? '● เจอจอยแล้ว' : '○ ยังไม่เจอจอย' }), hint('ต่อจอยกับคอมผ่านสายหรือบลูทูธ แล้วกดปุ่มไหนก็ได้หนึ่งครั้งตอนอยู่ที่หน้านี้')])];
@@ -156,14 +162,14 @@ VT.hands = {
 };
 const dot = () => { const c = VT.makeCanvas(2, 2), g = c.getContext('2d'); g.fillRect(0, 0, 2, 2); return c; };
 function refresh(l) { paintInto(l); app.rebuildSoon(); app.changed(); }
-function outside() {
+function outside(o) {
   const el = app.el, { hint, tick } = VT.ui; if (!here) return [el('p', { className: 'warn', textContent: 'หน้านี้ขยับได้เฉพาะตอนกดในเว็บ ถ้าจะให้ขยับตอนอยู่แอปอื่น ต้องเปิดเว็บหลัก: nutputsorn2547-ai.github.io/cute-games/vtuber' })];
   if (!desk.ok) return [el('p', { className: 'warn', textContent: 'ขยับตอนอยู่แอปอื่นได้เฉพาะคอม Windows เครื่องนี้ขยับได้เฉพาะตอนกดในเว็บ' })];
   const rows = [tick('ขยับตลอด แม้กดนอกเว็บ (ในเกมหรือโปรแกรมอื่น)', desk.want, turn)];
   if (!desk.want) rows.push(hint('ตอนนี้ขยับเฉพาะตอนกดในหน้าเว็บนี้ เปิดสวิตช์นี้เพื่อให้ขยับตอนอยู่แอปอื่นด้วย'));
   const get = (t) => el('ol', { className: 'steps' }, el('li', {}, el('a', { href: 'tools/vtuber-hands.bat', download: 'vtuber-hands.bat', textContent: t })), el('li', { textContent: 'ดับเบิลคลิกไฟล์นั้น ถ้า Windows เตือน กด “ข้อมูลเพิ่มเติม” แล้ว “เรียกใช้ต่อไป” แล้วเปิดค้างไว้ (ย่อได้)' }), el('li', { textContent: 'ถ้าเบราว์เซอร์ถามเรื่องเข้าถึงแอปในเครื่อง กด “อนุญาต”' }));
   if (desk.on && desk.old) rows.push(el('p', { className: 'warn', textContent: '○ ตัวช่วยเป็นรุ่นเก่า ปิดหน้าต่างเดิม แล้วโหลดใหม่' }), get('ดาวน์โหลดตัวช่วยมือรุ่นใหม่'));
-  else if (desk.on) rows.push(el('p', { className: 'state good', textContent: `● เชื่อมแล้ว${padOut ? ' · เห็นจอยแล้ว' : ''}` }), el('p', { className: 'hint', id: 'handsSeen', textContent: seenText() }), hint('อย่าย่อหน้าต่างเว็บนี้ และอย่าให้เกมเต็มจอบังจนมิด เบราว์เซอร์จะหยุดวาดภาพ · ถ้าส่งเข้า OBS ด้วยลิงก์ บังได้'));
+  else if (desk.on) rows.push(...(desk.pad3 && o?.num ? [el('p', { className: 'warn', textContent: 'ตัวช่วยที่เปิดอยู่ยังไม่รู้จักแป้นเลข นิ้วจะไปกดเลขแถวบนแทน ปิดหน้าต่างเดิม แล้วโหลดใหม่' }), get('ดาวน์โหลดตัวช่วยมือรุ่นใหม่')] : []), el('p', { className: 'state good', textContent: `● เชื่อมแล้ว${padOut ? ' · เห็นจอยแล้ว' : ''}` }), el('p', { className: 'hint', id: 'handsSeen', textContent: seenText() }), hint('อย่าย่อหน้าต่างเว็บนี้ และอย่าให้เกมเต็มจอบังจนมิด เบราว์เซอร์จะหยุดวาดภาพ · ถ้าส่งเข้า OBS ด้วยลิงก์ บังได้'));
   else if (desk.want && desk.blocked) rows.push(el('p', { className: 'warn', textContent: '✕ เบราว์เซอร์บล็อกอยู่: กดไอคอนหน้าที่อยู่เว็บ › การตั้งค่าเว็บไซต์ › อนุญาต “แอปในอุปกรณ์” หรือ “เครือข่ายในเครื่อง” แล้วรีเฟรช' }));
   else if (desk.want) rows.push(el('p', { className: 'warn', textContent: '○ ยังไม่ขยับตอนอยู่แอปอื่น เพราะตัวช่วยยังไม่เปิด ทำ 3 ข้อนี้' }), get('ดาวน์โหลดตัวช่วยมือ'), hint('ตัวช่วยบอกหน้าเว็บนี้ในเครื่องคุณว่ากดปุ่มไหนอยู่ ไม่บันทึก และพยายามหยุดเองในช่องรหัสผ่าน แต่บางโปรแกรมไม่บอก จึงควรซ่อนเองด้วย · แอนตี้ไวรัสอาจเตือน เพราะตัวช่วยอ่านปุ่มที่กดทั้งเครื่อง ถ้าไม่สบายใจไม่ต้องใช้ก็ได้'));
   return rows;

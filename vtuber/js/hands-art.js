@@ -3,7 +3,7 @@
 (() => {
 const VT = window.VT, INK = '#3a2430', clamp = (v, a, b) => (v < a ? a : v > b ? b : v), lerp = (a, b, t) => a + (b - a) * t;
 const mix = (hex, to, t) => { const p = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [n >> 16, (n >> 8) & 255, n & 255]; }, a = p(hex), b = p(to); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join()})`; };
-const BOX = { pad: [-226, -130, 226, 92], keys: [-212, -116, 212, 130] };
+const BOX = { pad: [-226, -130, 226, 92], keys: [-212, -116, 212, 130], num: [-318, -116, 212, 130] };
 VT.HANDS = { pad: '#4b4f63', keys: '#3d4054', skin: '#ffe0d0', nail: '#ff6f9f', long: 0.45 };
 const V = (x, y) => ({ x, y });
 
@@ -91,17 +91,20 @@ const LAYOUT = [
   [3, [['ShiftLeft', 'shift', '', '', 2.25, 0], ['KeyZ', 'Z', 'ผ', '(', 1, 0], ['KeyX', 'X', 'ป', ')', 1, 1], ['KeyC', 'C', 'แ', 'ฉ', 1, 2], ['KeyV', 'V', 'อ', 'ฮ', 1, 3], ['KeyB', 'B', 'ิ', 'ฺ', 1, 3], ['KeyN', 'N', 'ื', '์', 1, 6], ['KeyM', 'M', 'ท', '?', 1, 6], ['Comma', ',', 'ม', 'ฒ', 1, 7], ['Period', '.', 'ใ', 'ฬ', 1, 8], ['Slash', '/', 'ฝ', 'ฦ', 1, 9], ['ShiftRight', 'shift', '', '', 1.75, 9], ['ArrowUp', '↑', '', '', 1, 7]]],
   [4, [['ControlLeft', 'ctrl', '', '', 1.25, 0], ['MetaLeft', 'win', '', '', 1.25, 4], ['AltLeft', 'alt', '', '', 1.25, 4], ['Space', '', '', '', 6.25, 5], ['AltRight', 'alt', '', '', 1, 5], ['ControlRight', 'ctrl', '', '', 1, 9], ['ArrowLeft', '←', '', '', 1, 6], ['ArrowDown', '↓', '', '', 1, 7], ['ArrowRight', '→', '', '', 1, 8]]],
 ];
+// แป้นตัวเลขด้านขวา: [รหัส, ตัวอักษร, คอลัมน์, กว้าง, แถวบน, แถวล่าง, นิ้ว]
+const NUMPAD = [['NumLock', 'num', 0, 1, 0, 0, 6], ['NumpadDivide', '/', 1, 1, 0, 0, 7], ['NumpadMultiply', '*', 2, 1, 0, 0, 8], ['NumpadSubtract', '-', 3, 1, 0, 0, 9], ['Numpad7', '7', 0, 1, 1, 1, 6], ['Numpad8', '8', 1, 1, 1, 1, 7], ['Numpad9', '9', 2, 1, 1, 1, 8], ['NumpadAdd', '+', 3, 1, 1, 2, 9], ['Numpad4', '4', 0, 1, 2, 2, 6], ['Numpad5', '5', 1, 1, 2, 2, 7], ['Numpad6', '6', 2, 1, 2, 2, 8], ['Numpad1', '1', 0, 1, 3, 3, 6], ['Numpad2', '2', 1, 1, 3, 3, 7], ['Numpad3', '3', 2, 1, 3, 3, 8], ['NumpadEnter', 'enter', 3, 1, 3, 4, 9], ['Numpad0', '0', 0, 2, 4, 4, 5], ['NumpadDecimal', '.', 2, 1, 4, 4, 8]];
 const ROW = [84, 64.5, 45, 25.5, 6, 100], TALL = [18.5, 18.5, 18.5, 18.5, 18.5, 11.5]; // แถวเลข … แถวเว้นวรรค แถว F (แถวไกลตัวละครอยู่ใกล้คนดู)
 const half = (y) => lerp(160, 183, (y - 6) / 94), FONT = '"IBM Plex Sans Thai Looped", "Leelawadee UI", "Noto Sans Thai", Thonburi, sans-serif';
 // ตำแหน่งบนภาพ: มือซ้ายของตัวละครอยู่ขวา แป้นจึงกลับซ้าย-ขวาเหมือนมองจากอีกฝั่งโต๊ะ
 const KEYS = (VT.KEYS = LAYOUT.flatMap(([r, list]) => { const all = list.reduce((n, k) => n + k[4], 0), y = ROW[r], W = half(y); let u = 0; return list.map(([code, en, th, up, w, f]) => { const a = W - (2 * W * u) / all, b = W - (2 * W * (u + w)) / all; u += w; return { code, en, th, up, f, r, l: b, w: a - b, x: (a + b) / 2, y }; }); }));
+for (const [code, en, col, w, r, r2, f] of NUMPAD) { const y = (ROW[r] + ROW[r2]) / 2, W = half(y), u = 15.4 + col, a = W - (2 * W * u) / 15, b = W - (2 * W * (u + w)) / 15; KEYS.push({ code, en, th: '', up: '', f, r, l: b, w: a - b, x: (a + b) / 2, y, h: Math.abs(ROW[r] - ROW[r2]) + 18.5, num: true }); }
 VT.KEY_AT = new Map(KEYS.map((k, i) => [k.code, i]));
 // ที่พักของแต่ละนิ้ว: ASDF JKL; และแป้นเว้นวรรค
 const at = (c) => KEYS[VT.KEY_AT.get(c)], HOME = (VT.KEY_HOME = [...['KeyA', 'KeyS', 'KeyD', 'KeyF'].map((c) => V(at(c).x, at(c).y)), V(34, ROW[4] + 1), V(-2, ROW[4] + 1), ...['KeyJ', 'KeyK', 'KeyL', 'Semicolon'].map((c) => V(at(c).x, at(c).y))]);
 VT.keyTarget = (n) => { const k = KEYS[n]; return k.code === 'Space' ? HOME[5] : V(k.w > 30 ? clamp(HOME[k.f].x, k.l + 9, k.l + k.w - 9) : k.x, k.y - (k.r === 5 ? 0 : 1)); };
 const light = (c) => { const [r, g, b] = c.match(/\d+/g).map(Number); return r * 0.3 + g * 0.59 + b * 0.11 > 140; };
 function capOf(g, k, o, colors, press) {
-  const h = TALL[k.r], y = k.y - h / 2, x = k.l + 1, w = k.w - 2, d = 1.8 * (1 - press), [cap, dark, ink] = colors;
+  const h = k.h || TALL[k.r], y = k.y - h / 2, x = k.l + 1, w = k.w - 2, d = 1.8 * (1 - press), [cap, dark, ink] = colors;
   g.beginPath(); g.roundRect(x, y + 1, w, h - 1, 3); g.fillStyle = dark; g.fill();
   g.beginPath(); g.roundRect(x + 0.8, y + 0.6 + 1.6 * press, w - 1.6, h - 3.2, 2.6); g.fillStyle = cap; g.fill();
   const cx = k.l + k.w / 2, cy = y + 0.6 + 1.6 * press + (h - 3.2) / 2, hw = w / 2 - 2.6, hh = (h - 3.2) / 2;
@@ -120,18 +123,18 @@ const paints = (o) => { const cap = mix(o.color, '#ffffff', 0.3), ink = light(ca
 // แป้นที่ไม่ได้กดวาดเก็บไว้ครั้งเดียว ใช้ซ้ำทุกเฟรม
 const boards = new Map();
 function board(g, o) {
-  const W = g.canvas.width, H = g.canvas.height, id = [W, H, o.color, !!o.flip, !!o.turn, document.fonts?.status].join(); let c = boards.get(id);
+  const W = g.canvas.width, H = g.canvas.height, id = [W, H, o.color, !!o.flip, !!o.turn, !!o.num, document.fonts?.status].join(); let c = boards.get(id);
   if (!c) {
-    if (boards.size > 5) boards.clear(); c = VT.makeCanvas(W, H); const q = c.getContext('2d'); q.setTransform(g.getTransform()); q.lineJoin = q.lineCap = 'round';
-    shape(q, 'M-172 -10Q-174 -14 -166 -15H166Q174 -14 172 -10L197 106Q199 115 189 115H-189Q-199 115 -197 106Z', o.color, INK, 3.5); shape(q, 'M-197 106Q-199 115 -189 115H189Q199 115 197 106L198 117Q197 126 187 126H-187Q-197 126 -198 117Z', mix(o.color, '#15101f', 0.45), INK);
-    const P = paints(o); for (const k of KEYS) capOf(q, k, o, P, 0); boards.set(id, c);
+    if (boards.size > 5) boards.clear(); c = VT.makeCanvas(W, H); const q = c.getContext('2d'); q.setTransform(g.getTransform()); q.lineJoin = q.lineCap = 'round'; const a = o.num ? -268 : -172, z = o.num ? -305 : -197;
+    shape(q, `M${a} -10Q${a - 2} -14 ${a + 6} -15H166Q174 -14 172 -10L197 106Q199 115 189 115H${z + 8}Q${z - 2} 115 ${z} 106Z`, o.color, INK, 3.5); shape(q, `M${z} 106Q${z - 2} 115 ${z + 8} 115H189Q199 115 197 106L198 117Q197 126 187 126H${z + 10}Q${z} 126 ${z - 1} 117Z`, mix(o.color, '#15101f', 0.45), INK);
+    const P = paints(o); for (const k of KEYS) if (o.num || !k.num) capOf(q, k, o, P, 0); boards.set(id, c);
   }
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); g.restore();
 }
 function keys(g, o, st) {
   const c = tones(o), L = o.long, P = paints(o), hit = mix(o.nail, '#ffffff', 0.35);
   board(g, o);
-  KEYS.forEach((k, i) => { const p = st.g[i]; if (p > 0.03) { g.globalAlpha = Math.min(1, p * 1.5); capOf(g, k, o, [hit, P[1], light(hit) ? '#2a2130' : '#ffffff'], p); g.globalAlpha = 1; } });
+  KEYS.forEach((k, i) => { const p = st.g[i]; if (p > 0.03 && (o.num || !k.num)) { g.globalAlpha = Math.min(1, p * 1.5); capOf(g, k, o, [hit, P[1], light(hit) ? '#2a2130' : '#ffffff'], p); g.globalAlpha = 1; } });
   for (const s of [1, -1]) mirror(g, s, () => {
     // นิ้วของมือนี้ 0 ก้อย … 3 ชี้ 4 โป้ง · มือซ้ายของตัวละครอยู่ขวา · ปลายนิ้วไปที่ปุ่มจริง ฝ่ามือเลื่อนตามครึ่งทาง
     const ids = s > 0 ? [0, 1, 2, 3, 4] : [9, 8, 7, 6, 5], F = ids.map((n) => st.f[n]), H = s > 0 ? st.h.slice(0, 2) : st.h.slice(2), T = ids.map((n) => V(s * (HOME[n].x + st.f[n].x), HOME[n].y + st.f[n].y)), down = Math.min(1, F.reduce((n, f) => n + f.p, 0));
@@ -150,10 +153,11 @@ function keys(g, o, st) {
   });
 }
 
-VT.handsBox = (kind) => BOX[kind];
+// รับชนิด หรือค่าของมือทั้งชุด (คีย์บอร์ดมีแป้นเลขจะกว้างกว่า)
+VT.handsBox = (h) => { const k = h?.kind || h; return BOX[k === 'keys' && h?.num ? 'num' : k]; };
 VT.handsRest = () => ({ b: new Float32Array(17), x: [0, 0, 0, 0], t: [0, 0], aim: [0, 0], bob: 0, f: Array.from({ length: 10 }, () => ({ p: 0, k: -1, x: 0, y: 0, on: [] })), h: [0, 0, 0, 0], g: new Float32Array(KEYS.length) });
 VT.drawHands = (canvas, hands, st) => {
-  const o = { ...VT.HANDS, ...hands }, b = BOX[o.kind], g = canvas.getContext('2d'); o.color = o.color || VT.HANDS[o.kind];
+  const o = { ...VT.HANDS, ...hands }, b = VT.handsBox(o), g = canvas.getContext('2d'); o.color = o.color || VT.HANDS[o.kind];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, canvas.width, canvas.height);
   const k = canvas.width / (b[2] - b[0]); g.setTransform(o.flip ? -k : k, 0, 0, k, o.flip ? b[2] * k : -b[0] * k, -b[1] * k); g.lineJoin = g.lineCap = 'round';
   (o.kind === 'pad' ? pad : keys)(g, o, st);

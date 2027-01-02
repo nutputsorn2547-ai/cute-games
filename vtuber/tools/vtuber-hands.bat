@@ -1,7 +1,7 @@
 @echo off
 title VTuber Maker hands helper
 echo.
-echo   VTuber Maker hands helper 3
+echo   VTuber Maker hands helper 4
 echo   While this window is open, the hands in VTuber Maker follow your keyboard and
 echo   game controller in every program.
 echo   It tells ONLY the VTuber Maker web page open on this computer which key is down.
@@ -14,7 +14,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = [IO.File]::ReadAllT
 pause
 exit /b
 #BEGIN
-$map = '27:0 112:1 113:2 114:3 115:4 116:5 117:6 118:7 119:8 120:9 121:10 122:11 123:12 46:13 192:14 49:15 50:16 51:17 52:18 53:19 54:20 55:21 56:22 57:23 48:24 189:25 187:26 8:27 9:28 81:29 87:30 69:31 82:32 84:33 89:34 85:35 73:36 79:37 80:38 219:39 221:40 220:41 20:42 65:43 83:44 68:45 70:46 71:47 72:48 74:49 75:50 76:51 186:52 222:53 13:54 160:55 90:56 88:57 67:58 86:59 66:60 78:61 77:62 188:63 190:64 191:65 161:66 38:67 162:68 91:69 164:70 32:71 165:72 163:73 37:74 40:75 39:76 96:24 97:15 98:16 99:17 100:18 101:19 102:20 103:21 104:22 105:23 106:22 107:26 109:25 110:64 111:65 226:41 92:72'
+$map = '27:0 112:1 113:2 114:3 115:4 116:5 117:6 118:7 119:8 120:9 121:10 122:11 123:12 46:13 192:14 49:15 50:16 51:17 52:18 53:19 54:20 55:21 56:22 57:23 48:24 189:25 187:26 8:27 9:28 81:29 87:30 69:31 82:32 84:33 89:34 85:35 73:36 79:37 80:38 219:39 221:40 220:41 20:42 65:43 83:44 68:45 70:46 71:47 72:48 74:49 75:50 76:51 186:52 222:53 13:54 160:55 90:56 88:57 67:58 86:59 66:60 78:61 77:62 188:63 190:64 191:65 161:66 38:67 162:68 91:69 164:70 32:71 165:72 163:73 37:74 40:75 39:76 144:77 111:78 106:79 109:80 103:81 104:82 105:83 107:84 100:85 101:86 102:87 97:88 98:89 99:90 96:92 110:93 226:41 92:72'
 $keySource = @'
 using System.Collections.Generic; using System.Runtime.InteropServices;
 public static class VtmKeys {
@@ -94,7 +94,7 @@ while ($true) {
     $last = 'x'; $idle = 0
     while (-not $server.Pending()) {
       $k = ''; if (-not $share.secret) { $k = [VtmKeys]::Keys() }
-      $now = 'k ' + $k + '|'; if ($pads) { $now += [VtmPad]::PadState() }
+      $now = 'm ' + $k + '|'; if ($pads) { $now += [VtmPad]::PadState() }
       if (($now -ne $last) -or ($idle -ge 60)) { $bytes = [System.Text.Encoding]::ASCII.GetBytes($now + "`n"); $stream.Write($bytes, 0, $bytes.Length); $last = $now; $idle = 0 } else { $idle++ }
       [System.Threading.Thread]::Sleep(16)
     }
